@@ -440,6 +440,8 @@ fn forecast_sheet(s: &mut Session, p: &Json) -> Result<Json> {
                 smooth: false,
                 trendlines: Vec::new(),
                 label_number_format: None,
+                number_format: None,
+                innermost_categories: false,
             })
             .collect();
         sheet.charts.push(Chart {

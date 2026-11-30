@@ -1133,6 +1133,20 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "An equation can have at most 2500 matrix cells (rows times the widest row)." => {
             "Ekuazio batek gehienez 2500 matrize-gelaxka izan ditzake (errenkadak bider errenkada zabalena)."
         }
+        "Copy Cells" => "Kopiatu gelaxkak",
+        "Fill Series" => "Bete seriea",
+        "Fill Formatting Only" => "Bete formatua soilik",
+        "Fill Without Formatting" => "Bete formaturik gabe",
+        "Fill Days" => "Bete egunak",
+        "Fill Weekdays" => "Bete lanegunak",
+        "Fill Months" => "Bete hilabeteak",
+        "Fill Years" => "Bete urteak",
+        "Auto Fill Options" => "Betetze automatikoaren aukerak",
+        "Linear Trend" => "Joera lineala",
+        "Growth Trend" => "Hazkunde-joera",
+        "More entries not shown" => "Sarrera gehiago ez dira erakusten",
+        "Paste Special|Add" => "Batu",
+        "Text to Columns|Comma" => "Koma",
         _ => return None,
     })
 }

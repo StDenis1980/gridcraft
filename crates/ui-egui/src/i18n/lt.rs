@@ -1321,6 +1321,20 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "An equation can have at most 2500 matrix cells (rows times the widest row)." => {
             "Lygtyje gali būti ne daugiau kaip 2500 matricos langelių (eilutės, padaugintos iš plačiausios eilutės)."
         }
+        "Copy Cells" => "Kopijuoti langelius",
+        "Fill Series" => "Užpildyti seką",
+        "Fill Formatting Only" => "Užpildyti tik formatavimą",
+        "Fill Without Formatting" => "Užpildyti be formatavimo",
+        "Fill Days" => "Užpildyti dienas",
+        "Fill Weekdays" => "Užpildyti darbo dienas",
+        "Fill Months" => "Užpildyti mėnesius",
+        "Fill Years" => "Užpildyti metus",
+        "Auto Fill Options" => "Automatinio užpildymo parinktys",
+        "Linear Trend" => "Tiesinė tendencija",
+        "Growth Trend" => "Augimo tendencija",
+        "More entries not shown" => "Daugiau įrašų nerodoma",
+        "Paste Special|Add" => "Sudėti",
+        "Text to Columns|Comma" => "Kablelis",
         _ => return None,
     })
 }

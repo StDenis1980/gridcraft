@@ -270,6 +270,8 @@ fn set_chart_series(s: &mut Session, sheet: &str, series: &[(String, String, Str
             smooth: false,
             trendlines: Vec::new(),
             label_number_format: None,
+            number_format: None,
+            innermost_categories: false,
         })
         .collect();
     true

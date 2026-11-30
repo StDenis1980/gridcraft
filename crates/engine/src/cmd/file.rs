@@ -3,12 +3,12 @@
 use serde_json::{Value as Json, json};
 
 use super::{CommandSpec, Result, Session, always, bad, bool_param, cmd, edit, has_doc, ok, str_param, target_sheet, u32_param};
-use crate::DocState;
+use crate::{DocState, EngineError};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(noundo "file.new", "New Workbook", ["File"], Some("Cmd+N"), "{sample?: \"budget\"|\"sales\"|\"grades\"}", always, new_workbook),
-        cmd!(noundo "file.open", "Open…", ["File"], Some("Cmd+O"), "{path} | {name, base64}, plus {password} for a password-protected workbook and {csvAsText?: bool} to keep every csv/tsv/txt field as text, with no number or date conversion (xlsx, xlsm, xls import, xlsb and ods data import, csv, tsv, txt, json)", always, open),
+        cmd!(noundo "file.open", "Open…", ["File"], Some("Cmd+O"), "{path} | {name, base64}, plus {password} for a password-protected workbook, {modifyPassword} for one with a password to modify (or {readOnly: true} to open it without; Save then asks for a new file), and {csvAsText?: bool} to keep every csv/tsv/txt field as text, with no number or date conversion (xlsx, xlsm, xls import, xlsb and ods data import, csv, tsv, txt, json)", always, open),
         cmd!(noundo "file.save", "Save", ["File"], Some("Cmd+S"), "{path?} (xlsx by default; .csv/.tsv/.json/.html/.pdf by extension)", has_doc, save),
         cmd!(noundo "file.saveAs", "Save As…", ["File"], Some("Cmd+Shift+S"), "{path, password?} (.xlsx, .csv, .tsv, .json, .html, or .pdf: a PDF of the active sheet; `password` encrypts an .xlsx with it, and an empty one saves it without)", has_doc, save_as),
         cmd!(noundo "file.encrypt", "Encrypt with Password", ["File", "Info", "Protect Workbook"], None, "{password, confirmPassword?} → {encrypted}: the password the workbook's .xlsx saves are encrypted with, as Excel's File › Info › Protect Workbook › Encrypt with Password; an empty password removes it. Takes effect on the next save", has_doc, encrypt),
@@ -60,6 +60,19 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     };
     let encrypted = gridcraft_xlsx::sniff(&bytes) == gridcraft_xlsx::Format::Encrypted;
     let (mut wb, warnings) = crate::io::open_bytes_with(&name, &bytes, str_param(p, "password"), bool_param(p, "csvAsText").unwrap_or(false))?;
+    // A password to modify: the right one or a read-only open, or the workbook doesn't open.
+    let mut read_only = false;
+    if let Some(hash) = wb.write_reservation.as_ref().and_then(|r| r.password.as_ref()) {
+        read_only = bool_param(p, "readOnly").unwrap_or(false);
+        match str_param(p, "modifyPassword") {
+            _ if read_only => {}
+            None => return Err(EngineError::Other(format!("'{name}' {}", crate::io::MODIFY_PASSWORD_REQUIRED))),
+            Some(pw) if !hash.verify(pw).map_err(|e| bad("file.open", e))? => {
+                return Err(EngineError::Other(crate::io::WRONG_PASSWORD.into()));
+            }
+            Some(_) => {}
+        }
+    }
     wb.source_dir = str_param(p, "path").and_then(crate::io::source_dir);
     // What `CELL("filename")` reports (#1489). A workbook opened from bytes knows its name but
     // never a folder, so it reports `[name]Sheet` with none; an import reports the file it came
@@ -78,7 +91,7 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     };
     // An import has no save target: ordinary Save must ask for a new destination. A workbook
     // decrypted with its password keeps its file: Save encrypts it again with that password.
-    let path = str_param(p, "path").filter(|_| !imported).map(str::to_string);
+    let path = str_param(p, "path").filter(|_| !imported && !read_only).map(str::to_string);
     // Replace an untouched blank Book1 like Excel does.
     if s.documents().len() == 1
         && s.active().is_some_and(|d| d.path.is_none() && !d.is_dirty() && d.undo.is_empty() && d.wb.sheets.iter().all(|sh| sh.cells.is_empty()))
@@ -87,6 +100,9 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     }
     // Someone else may have made the file: its active content asks before it runs.
     let mut doc = DocState::new(wb, path, title, crate::Trust::FromFile);
+    if read_only {
+        doc.read_only_source = str_param(p, "path").map(str::to_string);
+    }
     if crate::io::FileKind::from_path(&name).is_none() && gridcraft_xlsx::sniff(&bytes) == gridcraft_xlsx::Format::Xlsx {
         doc.content_kind = Some(crate::io::FileKind::Xlsx);
     }
@@ -112,6 +128,14 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     )
 }
 
+/// Whether two paths name one file, whatever their spelling (`./book.xlsx`, a symlink).
+fn same_file(a: &str, b: &str) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => a == b,
+    }
+}
+
 fn save(s: &mut Session, p: &Json) -> Result<Json> {
     let path = match str_param(p, "path").map(str::to_string).or_else(|| s.active().and_then(|d| d.path.clone())) {
         Some(p) => p,
@@ -120,6 +144,9 @@ fn save(s: &mut Session, p: &Json) -> Result<Json> {
             return ok();
         }
     };
+    if s.active().and_then(|d| d.read_only_source.as_deref()).is_some_and(|src| same_file(src, &path)) {
+        return Err(bad("file.save", "is reserved by its author and open read-only. Save As to another file."));
+    }
     // A PDF is a print of the sheet (Page Setup applies), not a copy of the workbook: the
     // document keeps its file and its unsaved changes.
     if std::path::Path::new(&path).extension().and_then(std::ffi::OsStr::to_str).is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
@@ -148,6 +175,13 @@ fn save(s: &mut Session, p: &Json) -> Result<Json> {
         bytes = crate::io::encrypt_bytes(&bytes, pw.expose())?;
     }
     crate::io::write_file(&path, &bytes)?;
+    // Only a field the user was not told about yet raises the notice: a known path is no proof,
+    // since a Distinct Count added after an earlier save is still unreported.
+    let distinct = distinct_count_fields(wb);
+    let distinct_notice = kind == Some(crate::io::FileKind::Xlsx) && distinct.iter().any(|f| !d.distinct_disclosed.contains(f));
+    if kind == Some(crate::io::FileKind::Xlsx) {
+        d.distinct_disclosed = distinct;
+    }
     // Only a full-fidelity format clears the dirty flag and becomes the document's file.
     if matches!(kind, Some(crate::io::FileKind::Xlsx | crate::io::FileKind::Json)) {
         // The new file is the workbook's own now, so `CELL("filename")` reports it (#1489). Set
@@ -164,7 +198,11 @@ fn save(s: &mut Session, p: &Json) -> Result<Json> {
             d.password_changed = false;
         }
     }
-    Ok(json!({"path": path, "bytes": bytes.len(), "encrypted": xlsx && d.password.is_some()}))
+    let encrypted = xlsx && d.password.is_some();
+    if distinct_notice {
+        s.ui_requests.push(crate::UiRequest::Message(DISTINCT_COUNT_NOTICE.into()));
+    }
+    Ok(json!({"path": path, "bytes": bytes.len(), "encrypted": encrypted}))
 }
 
 /// File › Info › Protect Workbook › Encrypt with Password. Without `password` the interface
@@ -191,6 +229,25 @@ fn encrypt(s: &mut Session, p: &Json) -> Result<Json> {
     Ok(json!({"encrypted": d.password.is_some()}))
 }
 
+/// Shown when a workbook with a Distinct Count PivotTable value field is saved as .xlsx for the first time (#3336): the
+/// file stores a plain Count that only GridCraft's private marker turns back into Distinct Count.
+const DISTINCT_COUNT_NOTICE: &str = "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only GridCraft reads, so Excel's Refresh turns it into a plain count.";
+
+/// Every Distinct Count value field of the workbook, as (sheet, pivot, value) positions.
+fn distinct_count_fields(wb: &gridcraft_model::Workbook) -> Vec<(usize, usize, usize)> {
+    let mut fields = Vec::new();
+    for (si, sheet) in wb.sheets.iter().enumerate() {
+        for (pi, pt) in sheet.pivots.iter().enumerate() {
+            for (vi, v) in pt.values.iter().enumerate() {
+                if v.func == gridcraft_model::PivotFunc::DistinctCount {
+                    fields.push((si, pi, vi));
+                }
+            }
+        }
+    }
+    fields
+}
+
 fn save_as(s: &mut Session, p: &Json) -> Result<Json> {
     if str_param(p, "path").is_none() {
         s.ui_requests.push(crate::UiRequest::Dialog("saveAs".into(), json!({})));
@@ -209,6 +266,9 @@ fn save_bytes(s: &mut Session, p: &Json) -> Result<Json> {
         && let Some(pw) = &d.password
     {
         bytes = crate::io::encrypt_bytes(&bytes, pw.expose())?;
+    }
+    if fmt == "xlsx" && !distinct_count_fields(&d.wb).is_empty() {
+        s.ui_requests.push(crate::UiRequest::Message(DISTINCT_COUNT_NOTICE.into()));
     }
     Ok(json!({"name": name, "base64": crate::io::base64_encode(&bytes), "bytes": bytes.len()}))
 }

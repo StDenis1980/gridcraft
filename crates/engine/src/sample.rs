@@ -118,6 +118,8 @@ fn sales(s: &mut Session) -> bool {
                 smooth: false,
                 trendlines: Vec::new(),
                 label_number_format: None,
+                number_format: None,
+                innermost_categories: false,
             }];
         }
     }

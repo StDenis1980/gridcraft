@@ -1130,6 +1130,20 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "An equation can have at most 2500 matrix cells (rows times the widest row)." => {
             "Una equació pot tenir com a màxim 2500 cel·les de matriu (files per la fila més ampla)."
         }
+        "Copy Cells" => "Copia les cel·les",
+        "Fill Series" => "Emplena la sèrie",
+        "Fill Formatting Only" => "Emplena només el format",
+        "Fill Without Formatting" => "Emplena sense format",
+        "Fill Days" => "Emplena els dies",
+        "Fill Weekdays" => "Emplena els dies feiners",
+        "Fill Months" => "Emplena els mesos",
+        "Fill Years" => "Emplena els anys",
+        "Auto Fill Options" => "Opcions d'emplenament automàtic",
+        "Linear Trend" => "Tendència lineal",
+        "Growth Trend" => "Tendència geomètrica",
+        "More entries not shown" => "No es mostren més entrades",
+        "Paste Special|Add" => "Suma",
+        "Text to Columns|Comma" => "Coma",
         _ => return None,
     })
 }
