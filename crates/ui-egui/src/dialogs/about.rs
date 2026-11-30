@@ -15,10 +15,13 @@ pub(super) fn about(ui: &mut egui::Ui, d: &mut Dialog) {
         "Contributors" => crate::credits::contributors_ui(ui),
         "Models" => crate::credits::models_ui(ui),
         _ => {
-            use gridcraft_engine::brand;
-            ui.heading(brand::NAME);
-            ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
+            ui.heading(crate::channel::name());
+            ui.label(format!("Version {}", crate::channel::version()));
+            if let Some(commit) = crate::channel::commit() {
+                ui.label(egui::RichText::new(format!("Built from {commit}")).small());
+            }
             ui.add_space(4.0);
+            use gridcraft_engine::brand;
             if brand::REBRANDED {
                 // The ArtCraft marks and community are only the release's (docs/brand/LICENSE-brand.txt).
                 ui.label("A clean-room, open-source, Rust-native spreadsheet.");

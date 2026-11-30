@@ -48,6 +48,8 @@ fn series(name: &str, values: &str) -> Series {
         trendlines: Vec::new(),
         label_number_format: None,
         quartiles: Default::default(),
+        number_format: None,
+        innermost_categories: false,
     }
 }
 

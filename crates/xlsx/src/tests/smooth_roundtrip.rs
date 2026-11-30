@@ -21,6 +21,8 @@ fn smooth_line_setting_round_trips() {
         smooth: false,
         trendlines: Vec::new(),
         label_number_format: None,
+        number_format: None,
+        innermost_categories: false,
     };
     s.charts.push(Chart {
         id: 1,

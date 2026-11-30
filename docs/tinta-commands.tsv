@@ -1,4 +1,6 @@
 # Tinta Calculo commands and what they may do (tinta_risk.rs). Generated: TINTA_UPDATE_SNAPSHOT=1 cargo test -p gridcraft-engine --lib tinta_risk
+analysis.addSparklines	changes_document,reads_document
+analysis.addTotal	changes_document,reads_document
 app.commands	reads_document
 arrange.align	changes_document,reads_document
 arrange.bringForward	changes_document,reads_document
@@ -75,6 +77,7 @@ data.textToColumns	changes_document,reads_document
 data.ungroup	changes_document,reads_document
 data.validate	reads_document
 data.validation	changes_document,reads_document
+data.validationList	reads_document
 document.inspect	reads_document
 draw.eraser	reads_document
 draw.inkToShape	changes_document,reads_document
@@ -382,9 +385,9 @@ view.statusBar	reads_document
 view.switchWindows	ui_only
 view.unfreezePanes	changes_document,reads_document
 view.unhideWindow	ui_only
-view.zoom	changes_document,ui_only
-view.zoom100	changes_document,ui_only
-view.zoomToSelection	changes_document,ui_only
+view.zoom	ui_only
+view.zoom100	ui_only
+view.zoomToSelection	ui_only
 window.activate	ui_only
 window.close	ui_only
 window.list	ui_only

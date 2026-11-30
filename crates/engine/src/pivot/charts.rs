@@ -89,6 +89,8 @@ fn chart_series_items<'a>(sheet: &str, origin: CellRef, out: &'a Output) -> Vec<
                     quartiles: Default::default(),
                     smooth: false,
                     trendlines: Vec::new(),
+                    number_format: None,
+                    innermost_categories: false,
                     label_number_format: None,
                 },
                 items.as_slice(),

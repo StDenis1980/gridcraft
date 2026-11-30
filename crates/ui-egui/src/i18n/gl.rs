@@ -980,7 +980,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Search and run any command" => "Buscar e executar calquera orde",
         "Search commands" => "Buscar ordes",
         "Select and move ink and shapes" => "Seleccionar e mover tinta e formas",
-        "Series…" => "Series…",
+        "Series…" => "Serie…",
         "Share: export or save a copy" => "Compartir: exportar ou gardar unha copia",
         "Show Formulas (⌃`)" => "Mostrar fórmulas (⌃`)",
         "Slicer" => "Segmentación",
@@ -1125,6 +1125,20 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "An equation can have at most 2500 matrix cells (rows times the widest row)." => {
             "Unha ecuación pode ter como máximo 2500 celas de matriz (filas pola fila máis ancha)."
         }
+        "Copy Cells" => "Copiar celas",
+        "Fill Series" => "Encher serie",
+        "Fill Formatting Only" => "Encher só o formato",
+        "Fill Without Formatting" => "Encher sen formato",
+        "Fill Days" => "Encher días",
+        "Fill Weekdays" => "Encher días laborables",
+        "Fill Months" => "Encher meses",
+        "Fill Years" => "Encher anos",
+        "Auto Fill Options" => "Opcións de recheo automático",
+        "Linear Trend" => "Tendencia lineal",
+        "Growth Trend" => "Tendencia xeométrica",
+        "More entries not shown" => "Non se mostran máis entradas",
+        "Paste Special|Add" => "Sumar",
+        "Text to Columns|Comma" => "Coma",
         _ => return None,
     })
 }
