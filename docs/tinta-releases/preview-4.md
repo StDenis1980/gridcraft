@@ -2,7 +2,7 @@
 
 > **Status:** 2026-11-17 · draft for the Preview 4 release (10 December 2026), version 0.19.1, with
 > the 16 November upstream sync · **Revision history:** 2026-11-16 created (changes from Preview 3,
-> 12 November, to #52); 2026-11-17 added the Tinta Office look (#55); regional currency, Книга1/Аркуш1 and Edited, format samples (#54); 2026-11-25 autónomo templates (#57). Updated at each weekly sync until the freeze on 7 December.
+> 12 November, to #52); 2026-11-17 added the Tinta Office look (#55); regional currency, Книга1/Аркуш1 and Edited, format samples (#54); 2026-11-25 autónomo templates (#57). Updated at each weekly sync until the freeze on 7 December; 2026-11-30 added the What's new window, Share Tinta Office and the fixes from testing the freeze build.
 
 Release notes for the GitHub release and the site, in Spanish, Ukrainian and English. Changes since
 Preview 3 (v0.16.0, 12 November 2026). Before publishing: build the Windows installers with
@@ -39,6 +39,9 @@ Novedades:
 - **Plantillas para autónomos** en Archivo › Nuevo: factura, libro registro de ingresos y gastos (con
   amortizaciones) e IVA trimestral, que suma las casillas del modelo 303 del trimestre que elija.
 - Del proyecto original (GridCraft): muchas correcciones de cálculo, rendimiento y seguridad.
+- **Novedades:** una ventana con lo nuevo de esta versión se abre la primera vez que inicia el programa, y
+  después cuando quiera desde Novedades.
+- **Compartir Tinta Office:** copia el enlace del sitio web para enviarlo a quien quiera probarla.
 
 Limitaciones conocidas: sin tablas dinámicas avanzadas ni libros muy grandes todavía; los nombres de
 funciones en checo, polaco, italiano, francés y alemán son una primera versión.
@@ -74,6 +77,9 @@ funciones en checo, polaco, italiano, francés y alemán son una primera versió
 - **Шаблони для autónomo** у «Файл › Створити»: factura (рахунок), libro registro (книга доходів і
   витрат з амортизацією) та IVA trimestral, що підсумовує поля декларації modelo 303 за вибраний квартал.
 - З основного проєкту (GridCraft): багато виправлень обчислень, швидкодії й безпеки.
+- **«Що нового»:** вікно з новим у цій версії відкривається під час першого запуску, а далі — коли
+  захочете, командою «Що нового».
+- **Поділитися Tinta Office:** копіює посилання на сайт, щоб надіслати його тим, хто хоче спробувати.
 
 Відомі обмеження: ще немає розширених зведених таблиць і дуже великих книг; назви функцій
 чеською, польською, італійською, французькою й німецькою — перша версія.
@@ -110,6 +116,9 @@ What's new:
   books with depreciation (libro registro), and quarterly IVA, which adds up the modelo 303 boxes
   for the quarter you pick.
 - From the original project (GridCraft): many calculation, performance and security fixes.
+- **What's new:** a window with what is new in this version opens the first time the app starts, and
+  any time after from What's new.
+- **Share Tinta Office** copies the website's link, to send to anyone who would like to try it.
 
 Known limits: no advanced PivotTables or very large workbooks yet; the Czech, Polish, Italian,
 French and German function names are a first version.
