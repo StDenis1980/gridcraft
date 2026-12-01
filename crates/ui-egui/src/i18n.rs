@@ -26,11 +26,14 @@ mod nl;
 mod pl;
 mod pt;
 mod pt_functions;
+mod pt_pt;
+mod pt_pt_functions;
 mod ro;
 mod ru;
 mod sr;
 mod tr;
 mod uk;
+mod va;
 mod vi;
 mod zh;
 
@@ -41,6 +44,9 @@ pub enum Language {
     En,
     Es,
     Ca,
+    /// Tinta Office: Valencian, the Catalan catalog's Valencian entries over it.
+    #[serde(rename = "ca-valencia")]
+    Va,
     Gl,
     Eu,
     El,
@@ -50,6 +56,9 @@ pub enum Language {
     Ru,
     #[serde(rename = "pt")]
     PtBr,
+    /// Tinta Office: European Portuguese, Portugal's entries over the Brazilian catalog.
+    #[serde(rename = "pt-pt")]
+    PtPt,
     De,
     Cs,
     Fr,
@@ -65,10 +74,11 @@ pub enum Language {
 }
 
 impl Language {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 25] = [
         Self::En,
         Self::Es,
         Self::Ca,
+        Self::Va,
         Self::Gl,
         Self::Eu,
         Self::El,
@@ -77,6 +87,7 @@ impl Language {
         Self::Ko,
         Self::Ru,
         Self::PtBr,
+        Self::PtPt,
         Self::De,
         Self::Cs,
         Self::Fr,
@@ -106,6 +117,7 @@ impl Language {
             Self::En => "English",
             Self::Es => "Español",
             Self::Ca => "Català",
+            Self::Va => "Valencià",
             Self::Gl => "Galego",
             Self::Eu => "Euskara",
             Self::El => "Ελληνικά",
@@ -114,6 +126,7 @@ impl Language {
             Self::Ko => "한국어",
             Self::Ru => "Русский",
             Self::PtBr => "Português (Brasil)",
+            Self::PtPt => "Português (Portugal)",
             Self::De => "Deutsch",
             Self::Cs => "Čeština",
             Self::Fr => "Français",
@@ -135,6 +148,7 @@ impl Language {
             Self::En => "en",
             Self::Es => "es",
             Self::Ca => "ca",
+            Self::Va => "ca-valencia",
             Self::Gl => "gl",
             Self::Eu => "eu",
             Self::El => "el",
@@ -143,6 +157,7 @@ impl Language {
             Self::Ko => "ko",
             Self::Ru => "ru",
             Self::PtBr => "pt",
+            Self::PtPt => "pt-pt",
             Self::De => "de",
             Self::Cs => "cs",
             Self::Fr => "fr",
@@ -169,6 +184,19 @@ impl Language {
     }
 
     fn from_tag(tag: &str) -> Option<Self> {
+        // Tinta Office: Valencian as glibc (`ca_ES.UTF-8@valencia`), BCP 47 (`ca-ES-valencia`) or
+        // the saved code (`ca-valencia`) writes it, and Portuguese of any region but Brazil
+        // (`pt-PT`, `pt_AO`). A bare `pt` stays Brazilian: it is that language's saved code.
+        let lower = tag.trim().to_ascii_lowercase();
+        let mut subtags = lower.split(['-', '_', '.', '@']);
+        let primary = subtags.next().unwrap_or("");
+        let rest: Vec<&str> = subtags.collect();
+        if primary == "ca" && rest.contains(&"valencia") {
+            return Some(Self::Va);
+        }
+        if primary == "pt" && rest.first().is_some_and(|r| r.len() == 2 && *r != "br") {
+            return Some(Self::PtPt);
+        }
         match tag.trim().split(['-', '_']).next()?.to_ascii_lowercase().as_str() {
             "en" => Some(Self::En),
             "es" => Some(Self::Es),
@@ -217,9 +245,20 @@ impl Language {
     pub fn region(self) -> &'static gridcraft_engine::core::Region {
         use gridcraft_engine::core::region;
         match self {
-            Self::Es | Self::Ca | Self::Gl | Self::Eu | Self::Uk | Self::Cs | Self::Ro | Self::Lt | Self::Pl | Self::It | Self::Fr | Self::De => {
-                region::lookup(self.code())
-            }
+            Self::Es
+            | Self::Ca
+            | Self::Va
+            | Self::Gl
+            | Self::Eu
+            | Self::Uk
+            | Self::Cs
+            | Self::Ro
+            | Self::Lt
+            | Self::Pl
+            | Self::It
+            | Self::Fr
+            | Self::De
+            | Self::PtPt => region::lookup(self.code()),
             _ => region::default_region(),
         }
     }
@@ -241,7 +280,7 @@ impl Language {
         if english_names {
             return if self.region().decimal == ',' { FormulaLocale::Semicolon } else { FormulaLocale::En };
         }
-        if matches!(self, Self::Es | Self::Ca | Self::Gl | Self::Eu) {
+        if matches!(self, Self::Es | Self::Ca | Self::Va | Self::Gl | Self::Eu) {
             FormulaLocale::Es
         } else if self == Self::Cs {
             FormulaLocale::Cs
@@ -285,6 +324,7 @@ impl Language {
             Self::En => None,
             Self::Es => es::translate(text),
             Self::Ca => ca::translate(text),
+            Self::Va => va::translate(text).or_else(|| ca::translate(text)),
             Self::Gl => gl::translate(text),
             Self::Eu => eu::translate(text),
             Self::El => el::translate(text),
@@ -293,6 +333,7 @@ impl Language {
             Self::Ko => ko::translate(text),
             Self::Ru => ru::translate(text),
             Self::PtBr => pt::translate(text),
+            Self::PtPt => pt_pt::translate(text).or_else(|| pt::translate(text)),
             Self::De => de::translate(text),
             Self::Cs => cs::translate(text),
             Self::Fr => fr::translate(text),
@@ -325,12 +366,22 @@ impl Language {
     /// A worksheet function's description in this language, looked up by the English text of the
     /// function catalog; `None` when untranslated, and the help shows the English.
     pub fn function_description(self, english: &str) -> Option<&'static str> {
+        if self == Self::PtPt
+            && let Some(text) = lookup(pt_pt_functions::DESCRIPTIONS, english)
+        {
+            return Some(text);
+        }
         lookup(self.function_help()?.0, english)
     }
 
     /// A function argument name in this language, given as the catalog spells it without
     /// brackets or index (`number`, `logical_test`).
     pub fn function_argument(self, english: &str) -> Option<&'static str> {
+        if self == Self::PtPt
+            && let Some(text) = lookup(pt_pt_functions::ARGUMENTS, english)
+        {
+            return Some(text);
+        }
         lookup(self.function_help()?.1, english)
     }
 
@@ -338,7 +389,7 @@ impl Language {
     fn function_help(self) -> Option<(HelpTable, HelpTable)> {
         match self {
             Self::Es => Some((es_functions::DESCRIPTIONS, es_functions::ARGUMENTS)),
-            Self::PtBr => Some((pt_functions::DESCRIPTIONS, pt_functions::ARGUMENTS)),
+            Self::PtBr | Self::PtPt => Some((pt_functions::DESCRIPTIONS, pt_functions::ARGUMENTS)),
             _ => None,
         }
     }
@@ -926,7 +977,16 @@ mod tests {
         assert_eq!(Language::from_tag("lt_LT.UTF-8"), Some(Language::Lt));
         assert_eq!(Language::parse("lt"), Some(Language::Lt));
         assert_eq!(Language::from_tag("cs_CZ.UTF-8"), Some(Language::Cs));
-        assert_eq!(Language::from_tag("ca-ES-valencia"), Some(Language::Ca));
+        assert_eq!(Language::from_tag("ca-ES"), Some(Language::Ca));
+        for tag in ["ca-ES-valencia", "ca_ES.UTF-8@valencia", "ca-valencia"] {
+            assert_eq!(Language::from_tag(tag), Some(Language::Va), "{tag}");
+        }
+        for tag in ["pt-PT", "pt_PT.UTF-8", "pt-pt", "pt_AO"] {
+            assert_eq!(Language::from_tag(tag), Some(Language::PtPt), "{tag}");
+        }
+        for tag in ["pt", "pt-BR", "pt_BR.UTF-8"] {
+            assert_eq!(Language::from_tag(tag), Some(Language::PtBr), "{tag}");
+        }
         assert_eq!(Language::parse("ca"), Some(Language::Ca));
         assert_eq!(Language::from_tag("gl_ES.UTF-8"), Some(Language::Gl));
         assert_eq!(Language::from_tag("eu-ES"), Some(Language::Eu));

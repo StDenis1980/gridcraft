@@ -155,9 +155,10 @@ pub fn visuals(v: &mut Visuals, t: &Tokens) {
 pub(crate) const LABEL: &str = "Tinta Office look";
 
 /// [`LABEL`] in each interface language, by its code.
-const LABELS: [(&str, &str); 22] = [
+const LABELS: [(&str, &str); 24] = [
     ("es", "Aspecto de Tinta Office"),
     ("ca", "Aspecte de Tinta Office"),
+    ("ca-valencia", "Aspecte de Tinta Office"),
     ("gl", "Aspecto de Tinta Office"),
     ("eu", "Tinta Office itxura"),
     ("el", "Εμφάνιση Tinta Office"),
@@ -166,6 +167,7 @@ const LABELS: [(&str, &str); 22] = [
     ("ko", "Tinta Office 모양"),
     ("ru", "Оформление Tinta Office"),
     ("pt", "Aparência do Tinta Office"),
+    ("pt-pt", "Aspeto do Tinta Office"),
     ("de", "Tinta-Office-Design"),
     ("cs", "Vzhled Tinta Office"),
     ("fr", "Apparence Tinta Office"),
