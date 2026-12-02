@@ -1,11 +1,11 @@
-//! Tinta Office: the "What's new in Preview 4" window. The desktop app turns it on with its
+//! Tinta Office: the "What's new in Preview 5" window. The desktop app turns it on with its
 //! settings folder ([`enable`]); it then opens by itself once, the first time this release starts
 //! (a small file in that folder remembers it, [`SEEN_FILE`]), and again whenever the What's new
 //! command asks ([`request`]). Close, Esc or a click outside closes it. Without [`enable`]
 //! (upstream's builds, tests, the web, the command line) it never opens, and the command says so.
 //!
 //! The same file lives in all five Tinta apps, each with its own list, written from that app's
-//! release notes (`docs/tinta-releases/preview-4.md`). Its strings are translated here, not in the
+//! release notes (`docs/tinta-releases/`). Its strings are translated here, not in the
 //! shared catalogues, so syncing with upstream never conflicts: the list in Spanish and Ukrainian,
 //! as the notes are (Catalan, Galician and Basque read the Spanish list), the title and buttons in
 //! every interface language Tinta ships; anything else reads English.
@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use egui::{Align, Color32, CornerRadius, FontId, Frame, Id, Layout, Margin, RichText, Sense, Stroke, pos2, vec2};
 
 /// The release this list describes. A later release's list opens by itself once again.
-pub const RELEASE: &str = "preview-4";
+pub const RELEASE: &str = "preview-5";
 /// In the settings folder: the release whose list already opened by itself.
 pub const SEEN_FILE: &str = "tinta-whats-new.txt";
 /// The app the list is about.
@@ -329,27 +329,16 @@ fn base(lang: &str) -> String {
 const EN: List = List {
     intro: "A test version: work on copies of your spreadsheets.",
     items: &[
+        ("New interface foundation", "Menus, dialogs and the grid now run on the original project's new shared interface framework."),
         (
-            "Templates for the self-employed",
-            "File › New has an invoice (factura), the income and expense books with depreciation (libro registro) and quarterly IVA, which adds up the modelo 303 boxes for the quarter you pick.",
+            "Analysis of a selection",
+            "Select two or more cells and a button at their corner (or Ctrl+Q) offers formatting, charts, totals, tables and sparklines in one click.",
         ),
-        (
-            "Fuller regional formats",
-            "Numbers, dates, times and money are typed and shown the way your country writes them, now with month and weekday names too.",
-        ),
-        (
-            "Your country's currency",
-            "The Currency and Accounting formats, the Accounting button and Ctrl+Shift+$ use your country's money: euros in Spain, hryvnias in Ukraine.",
-        ),
-        ("Names in your language", "New workbooks and sheets are named in your language, and so is the title bar's Edited."),
-        ("Number formats with samples", "The list shows how the cell will look in each format, also while you are still typing."),
-        ("Spanish function names", "Also with a Catalan, Galician or Basque interface, and an option to type functions in English."),
-        ("Older workbooks (.xls)", "Excel 97-2003 workbooks open better, with their data validation; older formulas calculate as in Excel."),
-        ("Password-protected workbooks", "They open and save with the same encryption as Excel."),
-        (
-            "Tinta Office look",
-            "Tinta Correo's colours and control shapes, light and dark; File › Options › General switches back to the classic look.",
-        ),
+        ("Drop-down lists with search", "In a cell with a list of allowed values, type to find the value in the list."),
+        ("Filters", "Filter choices are kept when you change colours or the window, and matching ignores upper and lower case in every alphabet."),
+        ("Pivot tables", "A new value summary counts each different value once."),
+        ("Links and fill", "HYPERLINK cells open with a click, and the fill handle's menu offers linear and growth trends."),
+        ("PDF and scripts", "Exported PDFs show letters such as ő and ű, and text in Indian scripts shows with your system's fonts."),
     ],
 };
 
@@ -358,31 +347,26 @@ const ES: List = List {
     intro: "Versión de prueba: úsela con copias de sus hojas de cálculo.",
     items: &[
         (
-            "Plantillas para autónomos",
-            "En Archivo › Nuevo: factura, libro registro de ingresos y gastos (con amortizaciones) e IVA trimestral, que suma las casillas del modelo 303 del trimestre que elija.",
+            "Nueva base de la interfaz",
+            "Los menús, los cuadros de diálogo y la cuadrícula funcionan ahora sobre el nuevo marco de interfaz compartido del proyecto original.",
         ),
         (
-            "Formatos regionales más completos",
-            "Números, fechas, horas y moneda se escriben y se muestran como en su país, ahora también con los nombres de los meses y de los días.",
+            "Análisis de una selección",
+            "Seleccione dos o más celdas y un botón en su esquina (o Ctrl+Q) ofrece formatos, gráficos, totales, tablas y minigráficos con un clic.",
+        ),
+        ("Listas desplegables con búsqueda", "En una celda con una lista de valores permitidos, escriba para encontrar el valor en la lista."),
+        (
+            "Filtros",
+            "Las opciones del filtro se conservan al cambiar colores o la ventana, y la búsqueda no distingue mayúsculas de minúsculas en ningún alfabeto.",
+        ),
+        ("Tablas dinámicas", "Un nuevo resumen de valores cuenta cada valor distinto una sola vez."),
+        (
+            "Vínculos y relleno",
+            "Las celdas con HIPERVINCULO se abren con un clic, y el menú del controlador de relleno ofrece tendencias lineal y geométrica.",
         ),
         (
-            "La moneda de su país",
-            "Los formatos Moneda y Contabilidad, el botón de contabilidad y Ctrl+Mayús+$ usan la moneda de su país: euros en España, grivnas en Ucrania.",
-        ),
-        ("Nombres en su idioma", "Los libros y hojas nuevos se llaman en su idioma (Libro1, Hoja1), y la barra de título dice «Editado»."),
-        ("Formatos de número con vista previa", "En la lista, junto a cada formato se ve cómo quedará la celda, también mientras escribe."),
-        (
-            "Nombres de funciones en español",
-            "También con la interfaz en catalán, gallego o euskera, y una opción para escribir las funciones en inglés.",
-        ),
-        (
-            "Libros antiguos (.xls)",
-            "Los libros de Excel 97-2003 se abren mejor, con sus validaciones de datos; las fórmulas antiguas calculan como en Excel.",
-        ),
-        ("Libros con contraseña", "Se abren y se guardan con el mismo cifrado que Excel."),
-        (
-            "Aspecto de Tinta Office",
-            "Los colores y la forma de los controles de Tinta Correo, en claro y oscuro; Archivo › Opciones › General vuelve al aspecto clásico.",
+            "PDF y escrituras",
+            "Los PDF exportados muestran letras como ő y ű, y el texto en escrituras de la India se ve con las fuentes del sistema.",
         ),
     ],
 };
@@ -391,31 +375,20 @@ const ES: List = List {
 const UK: List = List {
     intro: "Тестова версія: працюйте з копіями таблиць.",
     items: &[
+        ("Нова основа інтерфейсу", "Меню, діалоги й сітка тепер працюють на новому спільному інтерфейсному каркасі оригінального проєкту."),
         (
-            "Шаблони для autónomo",
-            "У «Файл › Створити»: factura (рахунок), libro registro (книга доходів і витрат з амортизацією) та IVA trimestral, що підсумовує поля декларації modelo 303 за вибраний квартал.",
+            "Аналіз виділення",
+            "Виділіть дві чи більше клітинок: кнопка в їхньому кутку (або Ctrl+Q) одним клацанням пропонує форматування, діаграми, підсумки, таблиці й спарклайни.",
         ),
-        (
-            "Повніші регіональні формати",
-            "Числа, дати, час і гроші вводяться й показуються так, як прийнято у вашій країні, тепер і з назвами місяців та днів тижня.",
-        ),
-        (
-            "Гроші у валюті вашої країни",
-            "Формати «Грошовий» і «Фінансовий», кнопка фінансового формату й Ctrl+Shift+$ показують валюту вашої країни: 1 234,50 ₴ в Україні, євро в Іспанії.",
-        ),
-        ("Назви вашою мовою", "Нові книги й аркуші називаються вашою мовою (Книга1, Аркуш1), а в заголовку вікна написано «Змінено»."),
-        ("Числові формати зі зразками", "У списку біля кожного формату видно, як виглядатиме комірка, навіть поки ви ще вводите число."),
-        ("Іспанські назви функцій", "І з інтерфейсом каталанською, галісійською чи баскською, а також опція писати функції англійською."),
-        ("Старі книги (.xls)", "Книги Excel 97-2003 відкриваються краще, з перевіркою даних; старі формули рахуються як в Excel."),
-        ("Книги з паролем", "Відкриваються й зберігаються з тим самим шифруванням, що й в Excel."),
-        (
-            "Вигляд Tinta Office",
-            "Кольори й форма елементів як у Tinta Correo, у світлій і темній темі; перемикач у «Файл › Параметри › Загальні» повертає класичний вигляд.",
-        ),
+        ("Списки з пошуком", "У клітинці зі списком дозволених значень почніть вводити, щоб знайти значення у списку."),
+        ("Фільтри", "Вибір у фільтрі зберігається після зміни кольорів чи вікна, а пошук не зважає на великі й малі літери в будь-якій абетці."),
+        ("Зведені таблиці", "Новий підсумок значень рахує кожне різне значення один раз."),
+        ("Посилання й заповнення", "Клітинки з HYPERLINK відкриваються клацанням, а меню маркера заповнення пропонує лінійний і геометричний тренд."),
+        ("PDF і письмо", "В експортованих PDF є літери на кшталт ő та ű, а текст індійськими письмами показується системними шрифтами."),
     ],
 };
 
-pub const TITLE: &str = "What's new in Preview 4";
+pub const TITLE: &str = "What's new in Preview 5";
 pub const CLOSE: &str = "Close";
 /// The command's name in menus and on buttons.
 pub const MENU: &str = "What's new";
@@ -441,19 +414,19 @@ pub fn tr(lang: &str, text: &'static str) -> &'static str {
 
 /// Each language's translations, in the order of [`STRINGS`].
 const TRANSLATIONS: &[(&str, [&str; 3])] = &[
-    ("es", ["Novedades de la vista previa 4", "Cerrar", "Novedades"]),
-    ("ca", ["Novetats de la vista prèvia 4", "Tanca", "Novetats"]),
-    ("gl", ["Novidades da vista previa 4", "Pechar", "Novidades"]),
-    ("eu", ["4. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
-    ("uk", ["Що нового в попередній версії 4", "Закрити", "Що нового"]),
-    ("it", ["Novità dell'anteprima 4", "Chiudi", "Novità"]),
-    ("fr", ["Nouveautés de la préversion 4", "Fermer", "Nouveautés"]),
-    ("de", ["Neu in Vorschau 4", "Schließen", "Neuigkeiten"]),
-    ("pl", ["Co nowego w wersji zapoznawczej 4", "Zamknij", "Co nowego"]),
-    ("ro", ["Noutăți în versiunea de previzualizare 4", "Închide", "Noutăți"]),
-    ("cs", ["Novinky v náhledové verzi 4", "Zavřít", "Novinky"]),
-    ("lt", ["Kas naujo 4-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
-    ("pt-pt", ["Novidades da versão de antevisão 4", "Fechar", "Novidades"]),
+    ("es", ["Novedades de la vista previa 5", "Cerrar", "Novedades"]),
+    ("ca", ["Novetats de la vista prèvia 5", "Tanca", "Novetats"]),
+    ("gl", ["Novidades da vista previa 5", "Pechar", "Novidades"]),
+    ("eu", ["5. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
+    ("uk", ["Що нового в попередній версії 5", "Закрити", "Що нового"]),
+    ("it", ["Novità dell'anteprima 5", "Chiudi", "Novità"]),
+    ("fr", ["Nouveautés de la préversion 5", "Fermer", "Nouveautés"]),
+    ("de", ["Neu in Vorschau 5", "Schließen", "Neuigkeiten"]),
+    ("pl", ["Co nowego w wersji zapoznawczej 5", "Zamknij", "Co nowego"]),
+    ("ro", ["Noutăți în versiunea de previzualizare 5", "Închide", "Noutăți"]),
+    ("cs", ["Novinky v náhledové verzi 5", "Zavřít", "Novinky"]),
+    ("lt", ["Kas naujo 5-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
+    ("pt-pt", ["Novidades da versão de antevisão 5", "Fechar", "Novidades"]),
 ];
 
 #[cfg(test)]
@@ -487,7 +460,7 @@ mod tests {
         assert!(remember(&dir));
         assert!(seen(&dir));
         // An older release's mark: the new list is due again.
-        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-3").is_ok());
+        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-4").is_ok());
         assert!(!seen(&dir));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -507,7 +480,7 @@ mod tests {
 
     #[test]
     fn the_window_draws_in_every_language() {
-        for lang in ["en", "es", "ca-valencia", "gl", "eu", "uk", "it", "fr", "de", "pl", "ro", "cs", "lt", "pt_BR"] {
+        for lang in ["en", "es", "ca-valencia", "gl", "eu", "uk", "it", "fr", "de", "pl", "ro", "cs", "lt", "pt-PT", "pt_BR", "ja"] {
             let ctx = egui::Context::default();
             open(&ctx);
             frame(&ctx, vec![], lang);
