@@ -73,7 +73,7 @@ Each flag may be given once, any problem with them stops the server at startup, 
 ## What each command may do (Tinta)
 
 Every command in `list_commands` (and `gridcraft-cli commands --json`) carries a `risk` object, so a
-permission layer such as Vilna OS's Herkos can grade a call before it runs (tintaoffice-web#26):
+permission layer such as Vilna OS's Sandro can grade a call before it runs (tintaoffice-web#26):
 
 | Flag | Set when the command… |
 |---|---|
