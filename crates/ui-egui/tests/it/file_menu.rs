@@ -1063,7 +1063,9 @@ fn a_download_asks_before_it_drops_a_print_exclusion() {
     let sink = got.clone();
     let mut h = harness(Services { download: Some(Box::new(move |name, _| sink.lock().unwrap().push(name.to_string()))), ..Default::default() });
     h.state_mut().run("pageLayout.pageSetup", serde_json::json!({"excluded": true})).unwrap();
-    for (answer, kind) in [("Cancel", None), (&gridcraft_engine::brand::rebrand("Save as GridCraft Workbook…"), Some(".json")), ("Save Anyway", Some(".xlsx"))] {
+    for (answer, kind) in
+        [("Cancel", None), (&gridcraft_engine::brand::rebrand("Save as GridCraft Workbook…"), Some(".json")), ("Save Anyway", Some(".xlsx"))]
+    {
         h.state_mut().run_or_alert("file.save", serde_json::json!({}));
         h.run_steps(3);
         assert_eq!(dialog(&h).as_deref(), Some("saveLoss"));
