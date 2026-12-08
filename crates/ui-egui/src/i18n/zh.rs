@@ -662,6 +662,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Light Red Fill" => "浅红色填充",
         "Red Text" => "红色文本",
         "Red Border" => "红色边框",
+        "Display options for this worksheet" => "此工作表的显示选项",
+        "Show page breaks" => "显示分页符",
         _ => return None,
     })
 }

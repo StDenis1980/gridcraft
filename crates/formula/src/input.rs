@@ -139,7 +139,8 @@ impl FormulaLocale {
 
     /// `(English, localized)` function names; functions not listed keep their English name.
     pub fn aliases(self) -> &'static [(&'static str, &'static str)] {
-        static CACHE: OnceLock<[OnceLock<Vec<(&'static str, &'static str)>>; 8]> = OnceLock::new();
+        type Aliases = OnceLock<Vec<(&'static str, &'static str)>>;
+        static CACHE: OnceLock<[Aliases; 8]> = OnceLock::new();
         let slots = CACHE.get_or_init(Default::default);
         let Some(slot) = Self::ALL.iter().position(|l| *l == self).and_then(|i| slots.get(i)) else { return &[] };
         slot.get_or_init(|| self.function_names().iter().filter(|(en, local)| en != local).copied().collect())

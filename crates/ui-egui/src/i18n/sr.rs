@@ -672,6 +672,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Light Red Fill" => "Svetlo crvena ispuna",
         "Red Text" => "Crveni tekst",
         "Red Border" => "Crveni okvir",
+        "Display options for this worksheet" => "Opcije prikaza za ovaj radni list",
+        "Show page breaks" => "Prikaži prelome stranica",
         _ => return None,
     })
 }

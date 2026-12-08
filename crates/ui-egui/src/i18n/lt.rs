@@ -1335,6 +1335,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "More entries not shown" => "Daugiau įrašų nerodoma",
         "Paste Special|Add" => "Sudėti",
         "Text to Columns|Comma" => "Kablelis",
+        "Display options for this worksheet" => "Šio darbalapio rodymo parinktys",
+        "Show page breaks" => "Rodyti puslapių lūžius",
         _ => return None,
     })
 }

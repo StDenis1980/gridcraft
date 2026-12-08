@@ -642,6 +642,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Light Red Fill" => "Açık Kırmızı Dolgu",
         "Red Text" => "Kırmızı Metin",
         "Red Border" => "Kırmızı Kenarlık",
+        "Display options for this worksheet" => "Bu çalışma sayfası için görüntüleme seçenekleri",
+        "Show page breaks" => "Sayfa sonlarını göster",
         _ => return None,
     })
 }
