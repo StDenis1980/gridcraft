@@ -1409,6 +1409,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         // Conditional formatting: the formatting presets the rule editor offers.
         "Paste Special|Add" => "Přičíst",
         "Text to Columns|Comma" => "Čárka",
+        "Display options for this worksheet" => "Možnosti zobrazení pro tento list",
+        "Show page breaks" => "Zobrazit konce stránek",
         _ => return None,
     })
 }

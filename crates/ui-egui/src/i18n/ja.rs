@@ -439,6 +439,8 @@ pub(super) const CORE: &[(&str, &str)] = &[
     ("Options|General", "全般"),
     ("Options|Save", "保存"),
     ("Show formula bar", "数式バーを表示する"),
+    ("Display options for this worksheet", "このシートの表示オプション"),
+    ("Show page breaks", "改ページを表示する"),
     ("Enable AutoComplete for cell values", "セルの値にオートコンプリートを使用する"),
     ("Save .xlsx workbooks automatically after every change", "変更のたびに .xlsx ブックを自動的に保存する"),
     ("Workbook calculation", "ブックの計算"),

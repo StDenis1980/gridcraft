@@ -1375,6 +1375,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Formula" => "Công thức",
         "More Rules…" => "Thêm quy tắc…",
         // Conditional formatting: the formatting presets the rule editor offers.
+        "Display options for this worksheet" => "Tùy chọn hiển thị cho trang tính này",
+        "Show page breaks" => "Hiện ngắt trang",
         _ => return None,
     })
 }

@@ -1188,6 +1188,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Percentile" => "Εκατοστημόριο",
         "Formula" => "Τύπος",
         "More Rules…" => "Περισσότεροι κανόνες…",
+        "Display options for this worksheet" => "Επιλογές εμφάνισης για αυτό το φύλλο εργασίας",
+        "Show page breaks" => "Εμφάνιση αλλαγών σελίδας",
         _ => return None,
     })
 }

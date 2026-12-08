@@ -1222,6 +1222,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         // Conditional formatting: the formatting presets the rule editor offers.
         "Paste Special|Add" => "Addition",
         "Text to Columns|Comma" => "Virgule",
+        "Display options for this worksheet" => "Options d’affichage pour cette feuille",
+        "Show page breaks" => "Afficher les sauts de page",
         _ => return None,
     })
 }

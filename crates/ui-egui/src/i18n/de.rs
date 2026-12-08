@@ -1234,6 +1234,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         // Conditional formatting: the formatting presets the rule editor offers.
         "Paste Special|Add" => "Addieren",
         "Text to Columns|Comma" => "Komma",
+        "Display options for this worksheet" => "Optionen für die Anzeige dieses Arbeitsblatts",
+        "Show page breaks" => "Seitenumbrüche anzeigen",
         _ => return None,
     })
 }

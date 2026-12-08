@@ -1404,6 +1404,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Percentile" => "Percentilă",
         "Formula" => "Formulă",
         "More Rules…" => "Mai multe reguli…",
+        "Display options for this worksheet" => "Opțiuni de afișare pentru această foaie",
+        "Show page breaks" => "Afișare întreruperi de pagină",
         _ => return None,
     })
 }

@@ -751,6 +751,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Light Red Fill" => "Lichte rode opvulling",
         "Red Text" => "Rode tekst",
         "Red Border" => "Rode rand",
+        "Display options for this worksheet" => "Weergaveopties voor dit werkblad",
+        "Show page breaks" => "Pagina-einden weergeven",
         _ => return None,
     })
 }

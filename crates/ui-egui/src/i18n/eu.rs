@@ -1147,6 +1147,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "More entries not shown" => "Sarrera gehiago ez dira erakusten",
         "Paste Special|Add" => "Batu",
         "Text to Columns|Comma" => "Koma",
+        "Display options for this worksheet" => "Orri honen bistaratze-aukerak",
+        "Show page breaks" => "Erakutsi orri-jauziak",
         _ => return None,
     })
 }

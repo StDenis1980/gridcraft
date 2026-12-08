@@ -678,6 +678,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Light Red Fill" => "연한 빨강 채우기",
         "Red Text" => "빨강 텍스트",
         "Red Border" => "빨강 테두리",
+        "Display options for this worksheet" => "이 워크시트의 표시 옵션",
+        "Show page breaks" => "페이지 나누기 표시",
         _ => return None,
     })
 }

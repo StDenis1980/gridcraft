@@ -815,6 +815,9 @@ fn regroup(k: ChartKind, first: ChartKind) -> ChartKind {
 }
 
 impl Chart {
+    /// The style of a chart made here: the theme's accent colours (style 1 is greyscale).
+    pub const DEFAULT_STYLE: u32 = 2;
+
     /// The kind series `i` is drawn as, and saved as (the one rule the renderer and every file
     /// format share).
     ///

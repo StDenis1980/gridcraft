@@ -135,6 +135,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Too many math in a row: expected {expected}, but got {got}" => "Fórmulas demais numa linha: {expected} esperadas, {got} encontradas",
         "Invalid environment name character: {character}" => "Carácter inválido no nome do ambiente: {character}",
         "Format all cells based on their values" => "Formatar todas as células com base nos seus valores",
+        "Display options for this worksheet" => "Opções de apresentação para esta folha",
+        "Show page breaks" => "Mostrar quebras de página",
         _ => return None,
     })
 }

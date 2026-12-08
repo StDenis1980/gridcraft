@@ -1144,6 +1144,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "More entries not shown" => "No es mostren més entrades",
         "Paste Special|Add" => "Suma",
         "Text to Columns|Comma" => "Coma",
+        "Display options for this worksheet" => "Opcions de visualització d’aquest full",
+        "Show page breaks" => "Mostra els salts de pàgina",
         _ => return None,
     })
 }

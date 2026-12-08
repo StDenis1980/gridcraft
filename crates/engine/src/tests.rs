@@ -8848,3 +8848,39 @@ fn a_refused_cut_paste_leaves_the_cut_to_paste_plainly() {
     s.execute("edit.paste", json!({})).unwrap();
     assert_eq!((v(&s, "E1"), v(&s, "C3"), v(&s, "D3")), (Value::Empty, Value::Number(1.0), Value::Number(2.0)));
 }
+
+/// Tinta Office: charts made here take the theme's accents. Chart style 1 is the greyscale style, so
+/// a new chart given it came out all grey.
+#[test]
+fn new_charts_and_pivot_charts_are_drawn_in_colour() {
+    let mut s = s();
+    s.execute(
+        "range.setValues",
+        json!({"range": "A1", "values": [["Region", "Year", "Sales"], ["North", "2025", 4], ["South", "2025", 6], ["North", "2026", 7], ["South", "2026", 9]]}),
+    )
+    .unwrap();
+    s.execute("insert.chart", json!({"range": "A1:C5", "type": "column"})).unwrap();
+    s.execute("insert.chart", json!({"range": "C1:C5", "type": "pie"})).unwrap();
+    s.execute(
+        "insert.pivotTable",
+        json!({"source": "A1:C5", "destination": "Sheet1!H3", "rows": ["Region"], "columns": ["Year"], "values": ["Sales"]}),
+    )
+    .unwrap();
+    s.execute("insert.pivotChart", json!({"pivot": "H3", "type": "column"})).unwrap();
+
+    let d = s.doc().unwrap();
+    let charts = &d.wb.active().unwrap().charts;
+    assert_eq!(charts.len(), 3);
+    for chart in charts {
+        let data = gridcraft_chart::resolve(&d.wb, d.wb.active_sheet(), chart);
+        // A pie colours its slices from the palette, the others colour each series.
+        let colors: Vec<_> = if chart.kind == gridcraft_model::ChartKind::Pie {
+            data.palette.clone()
+        } else {
+            data.series.iter().map(|series| series.color).collect()
+        };
+        assert!(colors.len() > 1, "{:?}: {colors:?}", chart.kind);
+        assert_ne!(colors[0], colors[1], "{:?}", chart.kind);
+        assert!(colors.iter().any(|[r, g, b, _]| r != g || g != b), "{:?} is all grey: {colors:?}", chart.kind);
+    }
+}

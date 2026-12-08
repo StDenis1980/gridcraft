@@ -1247,6 +1247,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Formula" => "Формула",
         "More Rules…" => "Другие правила…",
         // Conditional formatting: the formatting presets the rule editor offers.
+        "Display options for this worksheet" => "Параметры отображения для этого листа",
+        "Show page breaks" => "Показывать разрывы страниц",
         _ => return None,
     })
 }

@@ -1191,6 +1191,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Percentile" => "Перцентиль",
         "Formula" => "Формула",
         "More Rules…" => "Більше правил…",
+        "Display options for this worksheet" => "Параметри відображення для цього аркуша",
+        "Show page breaks" => "Показувати розриви сторінок",
         _ => return None,
     })
 }
