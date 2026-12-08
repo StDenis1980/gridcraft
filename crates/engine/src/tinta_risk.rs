@@ -54,6 +54,7 @@ const UI_ONLY: &[&str] = &[
     "view.zoomToSelection",
     "view.formulaBar",
     "view.ruler",
+    "view.showPageBreaks",
     "view.newWindow",
     "view.arrangeAll",
     "view.hideWindow",

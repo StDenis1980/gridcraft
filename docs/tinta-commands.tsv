@@ -377,6 +377,7 @@ view.ruler	ui_only
 view.showHorizontalScrollBar	changes_document,reads_document
 view.showObjects	changes_document,reads_document
 view.showOutlineSymbols	changes_document,reads_document
+view.showPageBreaks	ui_only
 view.showSheetTabs	changes_document,reads_document
 view.showVerticalScrollBar	changes_document,reads_document
 view.showZeros	changes_document,reads_document
