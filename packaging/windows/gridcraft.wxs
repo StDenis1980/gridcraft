@@ -157,7 +157,9 @@
 
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="TintaOfficeFolder" Name="Tinta Office">
-        <Directory Id="INSTALLFOLDER" Name="Tinta Calculo" />
+        <Directory Id="INSTALLFOLDER" Name="Tinta Calculo">
+          <Directory Id="FileIconsFolder" Name="icons" />
+        </Directory>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
@@ -168,6 +170,7 @@
       <ComponentGroupRef Id="CraftFontLicences" />
       <?endif ?>
       <ComponentGroupRef Id="GridcraftFiles" />
+      <ComponentGroupRef Id="GridcraftFileIcons" />
     </Feature>
   </Package>
 
@@ -192,29 +195,59 @@
         <!-- ProgIds: how Explorer opens a file with Tinta Calculo. Nothing here sets HKCR\.<ext>'s
              default value, so the user's current default app is left alone. -->
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Workbook" Value="Tinta Calculo Workbook" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Workbook\DefaultIcon" Value="&quot;[#GridcraftExe]&quot;,0" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Workbook\DefaultIcon" Value="[#FileIcon_xlsx]" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Workbook\shell\open\command" Value="&quot;[#GridcraftExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.TextData" Value="Tinta Calculo Text Data" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.TextData\DefaultIcon" Value="&quot;[#GridcraftExe]&quot;,0" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.TextData\DefaultIcon" Value="[#FileIcon_csv]" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.TextData\shell\open\command" Value="&quot;[#GridcraftExe]&quot; &quot;%1&quot;" Type="string" />
+
+        <!-- One ProgId per type, each with its own document icon (icons\<ext>.ico, from assets/file-icons).
+             The two ProgIds above stay for a "default app" choice saved earlier. The
+             SystemFileAssociations\.<ext>\DefaultIcon values are a fallback Explorer reads only when
+             the extension has no default program (say, after Excel is uninstalled): they never change
+             which program opens a file or an existing icon. -->
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Xlsx" Value="Excel Workbook" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Xlsx\DefaultIcon" Value="[#FileIcon_xlsx]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Xlsx\shell\open\command" Value="&quot;[#GridcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.xlsx\DefaultIcon" Value="[#FileIcon_xlsx]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Xlsm" Value="Excel Macro-Enabled Workbook" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Xlsm\DefaultIcon" Value="[#FileIcon_xlsm]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Xlsm\shell\open\command" Value="&quot;[#GridcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.xlsm\DefaultIcon" Value="[#FileIcon_xlsm]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Xlsb" Value="Excel Binary Workbook" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Xlsb\DefaultIcon" Value="[#FileIcon_xlsb]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Xlsb\shell\open\command" Value="&quot;[#GridcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.xlsb\DefaultIcon" Value="[#FileIcon_xlsb]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Ods" Value="OpenDocument Spreadsheet" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Ods\DefaultIcon" Value="[#FileIcon_ods]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Ods\shell\open\command" Value="&quot;[#GridcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.ods\DefaultIcon" Value="[#FileIcon_ods]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Csv" Value="CSV File" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Csv\DefaultIcon" Value="[#FileIcon_csv]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Csv\shell\open\command" Value="&quot;[#GridcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.csv\DefaultIcon" Value="[#FileIcon_csv]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Tsv" Value="Tab-Separated Values File" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Tsv\DefaultIcon" Value="[#FileIcon_tsv]" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\TintaCalculo.Tsv\shell\open\command" Value="&quot;[#GridcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\SystemFileAssociations\.tsv\DefaultIcon" Value="[#FileIcon_tsv]" Type="string" />
 
         <!-- "Open with": Windows reads only the value names under OpenWithProgids; the data is
              ignored (WiX rejects an empty Value, so it repeats the ProgId). -->
-        <RegistryValue Root="HKLM" Key="Software\Classes\.xlsx\OpenWithProgids" Name="TintaCalculo.Workbook" Value="TintaCalculo.Workbook" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\.xlsm\OpenWithProgids" Name="TintaCalculo.Workbook" Value="TintaCalculo.Workbook" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.xlsx\OpenWithProgids" Name="TintaCalculo.Xlsx" Value="TintaCalculo.Xlsx" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.xlsm\OpenWithProgids" Name="TintaCalculo.Xlsm" Value="TintaCalculo.Xlsm" Type="string" />
         <!-- .xlsb and .ods are imported (data only) into a new workbook that saves as .xlsx. -->
-        <RegistryValue Root="HKLM" Key="Software\Classes\.xlsb\OpenWithProgids" Name="TintaCalculo.Workbook" Value="TintaCalculo.Workbook" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\.ods\OpenWithProgids" Name="TintaCalculo.Workbook" Value="TintaCalculo.Workbook" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\.csv\OpenWithProgids" Name="TintaCalculo.TextData" Value="TintaCalculo.TextData" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\.tsv\OpenWithProgids" Name="TintaCalculo.TextData" Value="TintaCalculo.TextData" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.xlsb\OpenWithProgids" Name="TintaCalculo.Xlsb" Value="TintaCalculo.Xlsb" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.ods\OpenWithProgids" Name="TintaCalculo.Ods" Value="TintaCalculo.Ods" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.csv\OpenWithProgids" Name="TintaCalculo.Csv" Value="TintaCalculo.Csv" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\.tsv\OpenWithProgids" Name="TintaCalculo.Tsv" Value="TintaCalculo.Tsv" Type="string" />
 
         <!-- Settings > Default apps: lets the user pick Tinta Calculo for these types. -->
         <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities" Name="ApplicationName" Value="Tinta Calculo" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities" Name="ApplicationDescription" Value="Open-source spreadsheet for .xlsx, CSV and TSV files" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities\FileAssociations" Name=".xlsx" Value="TintaCalculo.Workbook" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities\FileAssociations" Name=".xlsm" Value="TintaCalculo.Workbook" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities\FileAssociations" Name=".csv" Value="TintaCalculo.TextData" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities\FileAssociations" Name=".tsv" Value="TintaCalculo.TextData" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities\FileAssociations" Name=".xlsx" Value="TintaCalculo.Xlsx" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities\FileAssociations" Name=".xlsm" Value="TintaCalculo.Xlsm" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities\FileAssociations" Name=".csv" Value="TintaCalculo.Csv" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Tinta Office\Tinta Calculo\Capabilities\FileAssociations" Name=".tsv" Value="TintaCalculo.Tsv" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Tinta Calculo" Value="Software\Tinta Office\Tinta Calculo\Capabilities" Type="string" />
       </Component>
 
@@ -235,6 +268,28 @@
              uninstall the marker too. MSI root -1 also satisfies ICE43 for this shortcut. -->
         <RegistryValue Root="HKMU" Key="Software\Tinta Office\Tinta Calculo\Installer" Name="DesktopShortcutComponent"
             Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Document icons, one .ico per type, staged by package.ps1 from assets\file-icons. -->
+    <ComponentGroup Id="GridcraftFileIcons" Directory="FileIconsFolder">
+      <Component Id="FileIconComponent_xlsx">
+        <File Id="FileIcon_xlsx" Source="$(var.BinDir)\icons\xlsx.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="FileIconComponent_xlsm">
+        <File Id="FileIcon_xlsm" Source="$(var.BinDir)\icons\xlsm.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="FileIconComponent_xlsb">
+        <File Id="FileIcon_xlsb" Source="$(var.BinDir)\icons\xlsb.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="FileIconComponent_ods">
+        <File Id="FileIcon_ods" Source="$(var.BinDir)\icons\ods.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="FileIconComponent_csv">
+        <File Id="FileIcon_csv" Source="$(var.BinDir)\icons\csv.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="FileIconComponent_tsv">
+        <File Id="FileIcon_tsv" Source="$(var.BinDir)\icons\tsv.ico" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>

@@ -121,6 +121,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
 cp "$WORK/bin/gridcraft" "$APP/Contents/MacOS/$APP_TITLE"
 cp "$ROOT/assets/app-icon/gridcraft.icns" "$APP/Contents/Resources/$APP_TITLE.icns"
+# Document icons (CFBundleTypeIconFile in Info.plist.in names them by extension).
+cp "$ROOT"/assets/file-icons/*.icns "$APP/Contents/Resources/"
 # Bundled dependency font notices are installed before the app is signed.
 cp "$ROOT/NOTICE" "$ROOT/ATTRIBUTION.md" "$APP/Contents/Resources/"
 # Licences of the embedded craft-fonts fonts (only when built with CRAFT_FONTS_DIR).

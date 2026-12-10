@@ -1,0 +1,9 @@
+# <extension> <icon name of its MIME type>: assets/file-icons/<extension>.svg is installed as
+# hicolor/scalable/mimetypes/<icon name>.svg, a fallback for themes that have no icon of their own
+# for the type (a theme's own icon wins). Only types the .desktop file lists.
+xlsx application-vnd.openxmlformats-officedocument.spreadsheetml.sheet
+xlsm application-vnd.ms-excel.sheet.macroEnabled.12
+xlsb application-vnd.ms-excel.sheet.binary.macroEnabled.12
+ods application-vnd.oasis.opendocument.spreadsheet
+csv text-csv
+tsv text-tab-separated-values
