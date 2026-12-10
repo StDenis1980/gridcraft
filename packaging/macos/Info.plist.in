@@ -84,6 +84,8 @@
       <array>
         <string>org.openxmlformats.spreadsheetml.sheet</string>
       </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>xlsx</string>
       <key>CFBundleTypeExtensions</key>
       <array><string>xlsx</string></array>
       <key>CFBundleTypeMIMETypes</key>
@@ -100,6 +102,8 @@
       <array>
         <string>org.openxmlformats.spreadsheetml.sheet.macroenabled</string>
       </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>xlsm</string>
       <key>CFBundleTypeExtensions</key>
       <array><string>xlsm</string></array>
     </dict>
@@ -114,6 +118,8 @@
       <array>
         <string>public.comma-separated-values-text</string>
       </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>csv</string>
       <key>CFBundleTypeExtensions</key>
       <array><string>csv</string></array>
       <key>CFBundleTypeMIMETypes</key>
@@ -130,6 +136,8 @@
       <array>
         <string>public.tab-separated-values-text</string>
       </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>tsv</string>
       <key>CFBundleTypeExtensions</key>
       <array><string>tsv</string></array>
       <key>CFBundleTypeMIMETypes</key>
@@ -147,6 +155,8 @@
       <array>
         <string>com.microsoft.excel.sheet.binary.macroenabled</string>
       </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>xlsb</string>
       <key>CFBundleTypeExtensions</key>
       <array><string>xlsb</string></array>
       <key>CFBundleTypeMIMETypes</key>
@@ -163,6 +173,8 @@
       <array>
         <string>org.oasis-open.opendocument.spreadsheet</string>
       </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>ods</string>
       <key>CFBundleTypeExtensions</key>
       <array><string>ods</string></array>
       <key>CFBundleTypeMIMETypes</key>
