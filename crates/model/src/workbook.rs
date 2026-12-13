@@ -202,6 +202,12 @@ pub struct DocProps {
     pub company: String,
     pub keywords: String,
     pub description: String,
+    /// Who saved the file last, as the file says (`cp:lastModifiedBy`); kept, not updated.
+    pub last_modified_by: String,
+    /// When the file was created, as the file writes it (`dcterms:created`, W3CDTF text).
+    pub created: String,
+    /// When the file was last saved, as the file writes it (`dcterms:modified`, W3CDTF text).
+    pub modified: String,
 }
 
 /// One phonetic (furigana) run of a string item (`<rPh>`): the reading `text` and the range of the
