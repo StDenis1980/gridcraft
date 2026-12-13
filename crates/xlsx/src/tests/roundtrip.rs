@@ -35,6 +35,7 @@ fn sample() -> Workbook {
         company: "Co".into(),
         keywords: "k".into(),
         description: "d".into(),
+        ..DocProps::default()
     };
     wb.theme.colors[4] = 0x112233;
     wb.theme.minor_font = "Aptos".into();
@@ -1950,9 +1951,27 @@ fn doc_props_keep_boundary_whitespace() {
         company: " Co ".into(),
         keywords: " a, b ".into(),
         description: "\n  d\n".into(),
+        ..DocProps::default()
     };
     let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
     assert_eq!(back.props, wb.props);
+}
+
+/// The creation and last-save dates and who saved last survive an open and save, and
+/// "remove personal information" drops the name.
+#[test]
+fn doc_props_keep_dates_and_last_editor() {
+    let mut wb = Workbook::new();
+    wb.props.created = "2021-03-04T10:11:12Z".into();
+    wb.props.modified = "2022-05-06T07:08:09Z".into();
+    wb.props.last_modified_by = "Ann".into();
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    assert_eq!(back.props, wb.props);
+
+    wb.remove_personal_info = true;
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    assert!(back.props.last_modified_by.is_empty());
+    assert_eq!(back.props.created, wb.props.created);
 }
 
 /// Japanese paper sizes survive an XLSX save and reopen. IDs 12/13 are the JIS B4/B5; the
