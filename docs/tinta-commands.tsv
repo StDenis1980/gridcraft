@@ -27,6 +27,7 @@ chart.move	changes_document,reads_document
 chart.quickLayout	changes_document,reads_document
 chart.selectData	changes_document,reads_document
 chart.set	changes_document,reads_document
+chart.setScatterSeriesX	changes_document,reads_document
 chart.setValuesRange	changes_document,reads_document
 chart.shapeFill	changes_document,reads_document
 chart.shapeOutline	changes_document,reads_document
@@ -93,6 +94,7 @@ edit.clearContents	changes_document,reads_document
 edit.clearFormats	changes_document,reads_document
 edit.clearHyperlinks	changes_document,reads_document
 edit.copy	reads_document
+edit.copyMarkdown	reads_document
 edit.cut	reads_document
 edit.fillDown	changes_document,reads_document
 edit.fillLeft	changes_document,reads_document

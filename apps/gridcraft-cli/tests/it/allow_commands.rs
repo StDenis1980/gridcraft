@@ -76,15 +76,15 @@ fn a_good_list_starts_the_server_held_to_it() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("list.txt"), "# what the agent may do\nhome.bold\ncell.set, cell.get\n").unwrap();
-    let out = cli(&["mcp", "--allow-commands", &format!("@{}", dir.join("list.txt").display())]);
+    let out = cli(&["mcp", "--headless", "--allow-commands", &format!("@{}", dir.join("list.txt").display())]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{stderr}");
     assert!(stderr.contains("commands: cell.get, cell.set, home.bold"), "{stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The roots may be repeated, one flag per folder (tintaoffice-web#33): the server starts held to
-/// all of them; a missing folder anywhere in the list stops it.
+/// The roots may be repeated, one flag per folder (tintaoffice-web#33), in a session without a
+/// window (`--headless`; the open window takes one of each): the server starts held to all of them; a missing folder anywhere in the list stops it.
 #[test]
 fn repeated_root_flags_start_the_server_with_every_root() {
     let dir = std::env::temp_dir().join(format!("gridcraft-it-roots-{}", std::process::id()));
@@ -96,10 +96,10 @@ fn repeated_root_flags_start_the_server_with_every_root() {
     // The line shows the roots resolved, without Windows' `\\?\` prefix.
     let shown = |d: &str| gridcraft_engine::automation::plain(&dir.join(d).canonicalize().unwrap()).display().to_string();
     let (shown_a, shown_b) = (shown("a"), shown("b"));
-    let out = cli(&["mcp", "--automation-read-root", &a, "--automation-read-root", &b, "--automation-write-root", &b]);
+    let out = cli(&["mcp", "--headless", "--automation-read-root", &a, "--automation-read-root", &b, "--automation-write-root", &b]);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{stderr}");
     assert!(stderr.contains(&format!("read roots {shown_a}, {shown_b}, write roots {shown_b}")), "{stderr}");
-    refused(&["mcp", "--automation-read-root", &a, "--automation-read-root", &dir.join("missing").display().to_string()], "read root");
+    refused(&["mcp", "--headless", "--automation-read-root", &a, "--automation-read-root", &dir.join("missing").display().to_string()], "read root");
     let _ = std::fs::remove_dir_all(&dir);
 }

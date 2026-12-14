@@ -202,6 +202,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Clear Validation" => "Valyti tikrinimą",
         "Click to add data" => "Spustelėkite, kad pridėtumėte duomenų",
         "Close" => "Užverti",
+        "Exit" => "Išeiti",
         "Clustered Bar" => "Grupuota juosta",
         "Clustered Column" => "Grupuotas stulpelis",
         "Color Scales" => "Spalvų skalės",

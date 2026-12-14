@@ -9,8 +9,9 @@
 //! gridcraft-cli run [--in FILE | --sample NAME] [--cmd 'id={json}']... [--script FILE.jsonl] [--out FILE] [--print RANGE] [--quiet]
 //! gridcraft-cli commands [--json] [--search X]
 //! gridcraft-cli functions [--json] [--search X] [--category C]
-//! gridcraft-cli mcp [--connect PORT] [--in FILE | --sample NAME] [--automation-read-root DIR]...
-//!                   [--automation-write-root DIR]... [--allow-commands LIST|@FILE]
+//! gridcraft-cli mcp [--headless] [--when-closed launch|headless|error] [--in FILE | --sample NAME]
+//!                   [--automation-read-root DIR]... [--automation-write-root DIR]...
+//!                   [--allow-commands LIST|@FILE]
 //! gridcraft-cli send <port> <method> [json]
 //! gridcraft-cli sandbox-check [--read PATH]... [--exec PATH]... [-- PROGRAM ARGS...]
 //! gridcraft-cli version | --version
@@ -50,14 +51,18 @@ const USAGE: &str = "usage:
                      blank lines and lines starting with # or // are skipped
   gridcraft-cli commands [--json] [--search X]
   gridcraft-cli functions [--json] [--search X] [--category C]
-  gridcraft-cli mcp [--connect PORT] [--in FILE | --sample NAME] [--automation-read-root DIR]...
-                    [--automation-write-root DIR]... [--allow-commands LIST|@FILE]
-                     the roots confine the files the agent's commands read and write (repeat
-                     a flag for several folders); with only one kind given, the access the
-                     other would grant is denied, and with neither, files are not confined. --allow-commands holds the agent to
-                     the commands listed (ids like home.bold, groups like home.*, or @FILE);
-                     scripts are held to it too. All three confine the headless server only
-                     and are an error with --connect
+  gridcraft-cli mcp [--headless] [--when-closed launch|headless|error] [--in FILE | --sample NAME]
+                    [--automation-read-root DIR]... [--automation-write-root DIR]...
+                    [--allow-commands LIST|@FILE]
+                     the open GridCraft window while AI agents may use it (ArtCraft Launcher ›
+                     Settings › AI agents), otherwise a session without a window; --headless,
+                     --in and --sample always use one. The roots confine the files the agent's
+                     commands read and write (the window takes one folder of each kind; a session
+                     without a window takes several: repeat a flag); with only one kind given, the
+                     access the other would grant is denied, and with neither, nothing may be
+                     opened or saved. --allow-commands holds a session without a window to the
+                     commands listed (ids like home.bold, groups like home.*, or @FILE); scripts
+                     are held to it too. The roots and --allow-commands are an error with --connect
   gridcraft-cli send <port> <method> [json]
   gridcraft-cli sandbox-check [--read PATH]... [--exec PATH]... [-- PROGRAM ARGS...]
                      whether this system confines programs (no program: a confined self-test)
@@ -631,29 +636,111 @@ fn read_list_file(path: &str, max: usize) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| format!("--allow-commands: {path} is not UTF-8 text"))
 }
 
-/// `mcp` (headless, in-process engine) or `mcp --connect PORT|HOST:PORT` (drive a running app
-/// started with `gridcraft --control PORT`). JSON-RPC on stdin/stdout; logs on stderr.
+/// The stderr line `mcp --connect` prints: the flag works for one more release.
+const CONNECT_DEPRECATED: &str = "gridcraft-cli: --connect is deprecated and will be removed in a later release; plain `gridcraft-cli mcp` finds the open GridCraft window while AI agents are on in ArtCraft Launcher › Settings › AI agents";
+
+/// Every value given for repeatable option `name`.
+fn all<'a>(a: &'a Args, name: &str) -> Vec<&'a str> {
+    a.opts.iter().filter(|(n, _)| n == name).map(|(_, v)| v.as_str()).collect()
+}
+
+/// Validate MCP arguments without opening files, connecting or starting a server.
+///
+/// The open window takes one read and one write folder (upstream's agent folders). A session
+/// without a window (`--headless`, `--in`, `--sample`) also takes several of each, and
+/// `--allow-commands` (Tinta Office); neither can be enforced in the window, so they are refused
+/// there rather than quietly ignored.
+fn mcp_args(args: &[String]) -> Result<Args, String> {
+    let a = Args::parse(
+        args,
+        &["connect", "in", "sample", "automation-read-root", "automation-write-root", "allow-commands", "when-closed"],
+        &["headless"],
+    )?;
+    // A value-less `--allow-commands` swallows the next option; say so before the operand it left behind.
+    if let Some(spec) = once(&a, "allow-commands")?
+        && spec.starts_with("--")
+    {
+        return Err("--allow-commands needs a value".into());
+    }
+    a.no_extra(0)?;
+    let headless_only = a.has("headless") || a.opt("in").is_some() || a.opt("sample").is_some();
+    for option in ["automation-read-root", "automation-write-root"] {
+        let given = all(&a, option);
+        if given.iter().any(|v| v.is_empty()) {
+            return Err(format!("--{option} must name an existing directory"));
+        }
+        if given.len() > 1 && !headless_only {
+            return Err(format!(
+                "--{option} may be given only once for the open window; several folders need a session without a window (add --headless)"
+            ));
+        }
+    }
+    let confines = a.opt("allow-commands").is_some() || a.opt("automation-read-root").is_some() || a.opt("automation-write-root").is_some();
+    if a.opt("connect").is_some() && confines {
+        return Err("mcp: --automation-read-root, --automation-write-root and --allow-commands confine the headless server; a running app is not confined by them".into());
+    }
+    if a.opt("connect").is_some() && (a.has("headless") || a.opt("when-closed").is_some()) {
+        return Err("--connect names a `gridcraft --control` app itself; --headless and --when-closed are for plain `mcp`".into());
+    }
+    if let Some(choice) = a.opt("when-closed") {
+        if craft_control::agents::WhenAppClosed::parse(choice).is_none() {
+            return Err(format!("--when-closed must be launch, headless or error, not `{choice}`"));
+        }
+        if headless_only {
+            return Err("--when-closed is for the open window; --headless, --in and --sample never reach it".into());
+        }
+    }
+    Ok(a)
+}
+
+/// `mcp`: the open GridCraft window while the person lets agents use it, found through its
+/// connection file on every tool call, otherwise a headless session (`gridcraft_mcp::agents`).
+/// `--headless` (or `--in`/`--sample`, which name a headless workbook) always runs headless.
+/// `--connect PORT|HOST:PORT` drives an app started with `gridcraft --control PORT` (deprecated).
+/// JSON-RPC on stdin/stdout; logs on stderr.
 fn mcp(args: &[String]) -> Result<(), String> {
-    use gridcraft_mcp::{Backend, Headless, Remote, Server, control_addr};
-    let a = Args::parse(args, &["connect", "in", "sample", "automation-read-root", "automation-write-root", "allow-commands"], &[])?;
+    use gridcraft_mcp::agents::{LiveBackend, LiveConfig};
+    use gridcraft_mcp::{Backend, Headless, Server};
+    let a = mcp_args(args)?;
     // The confinement flags first: a flag that swallowed the next option says so, rather than
     // the option's operand turning up as an unexpected argument.
     let automation = automation_flags(&a)?;
-    a.no_extra(0)?;
-    let backend: Box<dyn Backend> = match a.opt("connect") {
-        Some(_) if automation.is_some() => {
-            return Err("mcp: --automation-read-root, --automation-write-root and --allow-commands confine the headless server; a running app is not confined by them".into());
+    if a.opt("allow-commands").is_some() && !(a.has("headless") || a.opt("in").is_some() || a.opt("sample").is_some()) {
+        return Err(
+            "--allow-commands holds the commands of a session without a window; add --headless (the open window can't be held to a list)".into()
+        );
+    }
+    let read_roots = all(&a, "automation-read-root");
+    let write_roots = all(&a, "automation-write-root");
+    let headless_only = a.has("headless") || a.opt("in").is_some() || a.opt("sample").is_some();
+    let settings_dir = gridcraft_mcp::agents::settings_dir();
+    let backend: Box<dyn Backend> = match (a.opt("connect"), settings_dir) {
+        (Some(c), _) => {
+            eprintln!("{CONNECT_DEPRECATED}");
+            Box::new(gridcraft_mcp::agents::control_window(c)?)
         }
-        Some(c) => {
-            let addr = control_addr(c);
-            Box::new(
-                Remote::connect(&addr)
-                    .map_err(|e| format!("cannot connect to the GridCraft app at {addr}: {e} (start it with `gridcraft --control PORT`)"))?,
-            )
+        (None, Some(dir)) if !headless_only => {
+            // Validated as folders at start, as for a headless session.
+            gridcraft_engine::file_access::AutomationRoots::new(
+                read_roots.first().map(std::path::Path::new),
+                write_roots.first().map(std::path::Path::new),
+            )?;
+            let mut cfg = LiveConfig::new(dir);
+            cfg.when_closed = a.opt("when-closed").and_then(craft_control::agents::WhenAppClosed::parse);
+            cfg.read_root = read_roots.first().map(std::path::PathBuf::from);
+            cfg.write_root = write_roots.first().map(std::path::PathBuf::from);
+            cfg.launch = std::env::current_exe().ok().and_then(|cli| craft_control::agents::launcher(&cli, gridcraft_mcp::agents::APP_EXE));
+            Box::new(LiveBackend::new(cfg))
         }
-        None => {
+        (None, None) if !headless_only && a.opt("when-closed").is_some() => {
+            return Err("no settings folder (APPDATA or HOME is not set), so the open GridCraft window can't be found; use --headless for a session without a window".into());
+        }
+        (None, _) => {
+            // The folders given hold every thread of this process, before `--in` is opened (it
+            // must be inside the read root too). Each kind of root grants its own access; with
+            // no root at all nothing may be opened or saved after `--in` (as in every Craft app).
+            let confined = automation.as_ref().is_some_and(|au| !au.read_roots().is_empty() || !au.write_roots().is_empty());
             if let Some(au) = &automation {
-                // Every thread of this process, before `--in` is opened: it must be inside the read root too.
                 gridcraft_engine::automation::confine_process(au.clone());
                 let show = |r: &[std::path::PathBuf]| {
                     if r.is_empty() {
@@ -678,7 +765,13 @@ fn mcp(args: &[String]) -> Result<(), String> {
                 }
                 (None, None) => blank(),
             };
-            Box::new(Headless::with_session(session).with_automation(automation))
+            let mut headless = Headless::with_session(session).with_automation(automation);
+            if !confined {
+                let none = gridcraft_engine::file_access::AutomationRoots::none();
+                gridcraft_engine::file_access::confine_process(none.clone());
+                headless = headless.with_automation_roots(Some(none));
+            }
+            Box::new(headless)
         }
     };
     eprintln!("gridcraft-cli: MCP server on stdio ({})", backend.describe());
@@ -687,9 +780,9 @@ fn mcp(args: &[String]) -> Result<(), String> {
     Server::new(backend).serve(stdin.lock(), stdout.lock()).map_err(|e| e.to_string())
 }
 
-/// `send PORT METHOD [JSON]`: one control-channel request to a running app.
+/// `send PORT METHOD [JSON]`: one control-channel request to a running `gridcraft --control` app.
 fn send(args: &[String]) -> Result<(), String> {
-    use gridcraft_mcp::{Backend, Remote, control_addr};
+    use gridcraft_mcp::Backend;
     let port = args.first().ok_or_else(|| format!("missing <port>\n{USAGE}"))?;
     let method = args.get(1).ok_or_else(|| format!("missing <method>\n{USAGE}"))?;
     let params: Value = match args.get(2) {
@@ -699,10 +792,7 @@ fn send(args: &[String]) -> Result<(), String> {
     if let Some(x) = args.get(3) {
         return Err(format!("unexpected argument `{x}`"));
     }
-    let addr = control_addr(port);
-    let mut r = Remote::connect(&addr)
-        .map_err(|e| format!("cannot connect to the GridCraft app at {addr}: {e} (start it with `gridcraft --control {port}`)"))?;
-    let v = r.call(method, params)?;
+    let v = gridcraft_mcp::agents::control_window(port)?.call(method, params)?;
     outln!("{}", pretty(&v));
     Ok(())
 }
@@ -805,6 +895,50 @@ mod tests {
             parse_command(r#"{"command":"home.insertSheet","params":{"name":"R"}}"#).unwrap(),
             Some(("home.insertSheet".into(), json!({"name": "R"})))
         );
+    }
+
+    /// Root parsing is independent of the filesystem and never starts a server.
+    #[test]
+    fn mcp_root_arguments_are_independent() {
+        for (flags, read, write) in [
+            (vec![], None, None),
+            (vec!["--automation-read-root", "/selected"], Some("/selected"), None),
+            (vec!["--automation-write-root=/selected/out"], None, Some("/selected/out")),
+            (vec!["--automation-read-root=/selected", "--automation-write-root", "/selected/out"], Some("/selected"), Some("/selected/out")),
+            (vec!["--automation-read-root", "/selected", "--automation-write-root", "/selected"], Some("/selected"), Some("/selected")),
+        ] {
+            let args: Vec<String> = flags.iter().map(|s| s.to_string()).collect();
+            let parsed = mcp_args(&args).unwrap();
+            assert_eq!(parsed.opt("automation-read-root"), read);
+            assert_eq!(parsed.opt("automation-write-root"), write);
+        }
+    }
+
+    /// Invalid policy options fail before a backend or process policy is installed.
+    #[test]
+    fn mcp_root_arguments_reject_alias_and_invalid_combinations() {
+        for flags in [
+            vec!["--root", "/selected"],
+            vec!["--root=/selected"],
+            vec!["--automation-read-root", "/selected", "--automation-read-root", "/other"],
+            vec!["--automation-write-root=/selected/out", "--automation-write-root=/other"],
+            vec!["--automation-read-root", ""],
+            vec!["--automation-write-root="],
+            vec!["--automation-read-root"],
+            vec!["--automation-write-root"],
+            vec!["--connect", "7979", "--automation-read-root", "/selected"],
+            vec!["--connect", "7979", "--automation-write-root", "/selected/out"],
+            // The closed-app choice names one of three, and only plain `mcp` reaches a window.
+            vec!["--when-closed", "later"],
+            vec!["--when-closed", "launch", "--headless"],
+            vec!["--when-closed", "headless", "--in", "book.xlsx"],
+            vec!["--connect", "7979", "--headless"],
+            vec!["--connect", "7979", "--when-closed", "error"],
+            vec!["--headless=yes"],
+        ] {
+            let args: Vec<String> = flags.iter().map(|s| s.to_string()).collect();
+            assert!(mcp_args(&args).is_err(), "{flags:?}");
+        }
     }
 
     #[test]

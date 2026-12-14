@@ -3,19 +3,22 @@
 use std::sync::Arc;
 
 use gridcraft_engine::automation::{self, Automation};
-use gridcraft_engine::{Session, Target};
+use gridcraft_engine::{
+    Session, Target,
+    file_access::{self, AutomationRoots},
+};
 use serde_json::{Value, json};
 
 use crate::backend::Backend;
 
 /// Error for methods that need a window.
-pub(crate) const NO_UI: &str = "no UI in headless mode: start the app with `gridcraft --control 7979` and run the MCP server \
-with `gridcraft-cli mcp --connect 7979`";
+pub(crate) const NO_UI: &str = "no window in this session: open GridCraft with AI agents on (ArtCraft Launcher › Settings › AI agents) and run `gridcraft-cli mcp` without --headless";
 
 /// Headless backend: a [`Session`] with one blank workbook to start with.
 pub struct Headless {
     pub session: Session,
     automation: Option<Arc<Automation>>,
+    roots: Option<Arc<AutomationRoots>>,
 }
 
 impl Default for Headless {
@@ -29,12 +32,12 @@ impl Headless {
     pub fn new() -> Self {
         let mut session = Session::new();
         session.new_workbook();
-        Self { session, automation: None }
+        Self { session, automation: None, roots: None }
     }
 
     /// A session wrapping an existing one (e.g. with a file already open).
     pub fn with_session(session: Session) -> Self {
-        Self { session, automation: None }
+        Self { session, automation: None, roots: None }
     }
 
     /// Hold every request to `automation`'s folders and commands
@@ -44,11 +47,18 @@ impl Headless {
         self
     }
 
+    /// Apply one read and one write root (upstream's capability-checked file access) to every command.
+    pub fn with_automation_roots(mut self, roots: Option<Arc<AutomationRoots>>) -> Self {
+        self.roots = roots;
+        self
+    }
+
     /// Answer one control-channel `method`. A command the client names (`engine.execute`, or a
     /// command id as the method, such as `document.inspect`) must be on the command list in force.
     fn answer(&mut self, method: &str, params: Value) -> Result<Value, String> {
         match method {
             "ping" => Ok(json!("pong")),
+            crate::agents::FOLDERS_METHOD => Ok(self.folders()),
             "engine.execute" => {
                 let id = params.get("command").and_then(Value::as_str).ok_or("engine.execute: missing `command`")?.to_string();
                 automation::check_command(&id).map_err(|e| e.to_string())?;
@@ -83,10 +93,29 @@ impl Headless {
         }
     }
 
+    /// The folders this session's files are held to: the repeatable roots of `--automation-*-root`
+    /// (Tinta Office), else the single roots of upstream's agent folders.
+    fn folders(&self) -> Value {
+        let shown = |roots: &[std::path::PathBuf]| roots.iter().map(|p| automation::plain(p).display().to_string()).collect::<Vec<_>>();
+        match &self.automation {
+            Some(a) if !a.read_roots().is_empty() || !a.write_roots().is_empty() => {
+                let (read, write) = (shown(a.read_roots()), shown(a.write_roots()));
+                json!({
+                    "read_folder": read.first(),
+                    "write_folder": write.first(),
+                    "read_folders": read,
+                    "write_folders": write,
+                    "unrestricted": false,
+                })
+            }
+            _ => crate::agents::folders_answer(self.roots.as_deref()),
+        }
+    }
+
     /// Run command `id` in `target` with no UI: programmatic calls never open dialogs.
     fn execute(&mut self, target: Target, id: &str, params: Value) -> Result<Value, String> {
         // Programmatic calls never open dialogs; anything a command queued for a UI is dropped.
-        self.session.execute_headless_in(target, id, params).map_err(|e| e.to_string())
+        file_access::confine(self.roots.as_ref(), || self.session.execute_headless_in(target, id, params)).map_err(|e| e.to_string())
     }
 
     /// The commands `engine.commands` lists (filtered by `search`): with a command list in force,
@@ -126,6 +155,20 @@ impl Backend for Headless {
     }
 
     fn describe(&self) -> String {
-        "headless (in-process engine, no window)".to_string()
+        let shown = |p: &std::path::Path| gridcraft_engine::automation::plain(p).display().to_string();
+        let list = |roots: &[std::path::PathBuf]| {
+            if roots.is_empty() { "none".to_string() } else { roots.iter().map(|p| shown(p)).collect::<Vec<_>>().join(", ") }
+        };
+        match (&self.automation, &self.roots) {
+            (Some(a), _) if !a.read_roots().is_empty() || !a.write_roots().is_empty() => {
+                format!("headless (read roots: {}; write roots: {})", list(a.read_roots()), list(a.write_roots()))
+            }
+            (_, Some(roots)) => format!(
+                "headless (read root: {}; write root: {})",
+                roots.read_root().map(|p| p.display().to_string()).unwrap_or_else(|| "none".into()),
+                roots.write_root().map(|p| p.display().to_string()).unwrap_or_else(|| "none".into())
+            ),
+            _ => "headless (in-process engine, no window; unrestricted filesystem)".to_string(),
+        }
     }
 }

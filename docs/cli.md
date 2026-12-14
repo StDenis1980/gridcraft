@@ -30,7 +30,7 @@ cargo install --path apps/gridcraft-cli     # or: cargo run -p gridcraft-cli -- 
 | `run …` | see below |
 | `commands [--json] [--search X]` | `gridcraft-cli commands --search border` — every command with its parameter docs. |
 | `functions [--json] [--search X] [--category C]` | `gridcraft-cli functions --search lookup` |
-| `mcp [--connect PORT] [--in FILE \| --sample NAME] [--automation-read-root DIR] [--automation-write-root DIR] [--allow-commands LIST\|@FILE]` | MCP server on stdio ([mcp.md](mcp.md)); the automation flags confine a headless server's files and commands ([mcp.md](mcp.md#confining-an-agent)). |
+| `mcp [--headless] [--when-closed launch\|headless\|error] [--in FILE \| --sample NAME] [--automation-read-root DIR]... [--automation-write-root DIR]... [--allow-commands LIST\|@FILE]` | MCP server on stdio: the open GridCraft window while AI agents may use it ([agents in the open window](mcp.md#agents-in-the-open-window)), otherwise a session without a window; `--headless`, `--in` and `--sample` always use one. In a headless session the root flags may be repeated and `--allow-commands` holds the agent to a command list ([confining an agent](mcp.md#confining-an-agent)); each root kind grants its own access and an omitted one denies it. In the open window one read and one write root apply. `--connect PORT` (a `gridcraft --control` app) still works and is deprecated. |
 | `send <port> <method> [json]` | `gridcraft-cli send 7979 engine.execute '{"command":"home.bold","params":{"range":"A1:C1"}}'` — one control-channel request to a running app (`gridcraft --control 7979`). |
 | `version` | Prints `gridcraft-cli <version>`. |
 
