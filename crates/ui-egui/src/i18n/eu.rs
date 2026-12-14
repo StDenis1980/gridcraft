@@ -258,6 +258,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Save As" => "Gorde honela",
         "Export" => "Esportatu",
         "Close" => "Itxi",
+        "Exit" => "Irten",
         "Options" => "Aukerak",
         "Account" => "Kontua",
         "Product Information" => "Produktuaren informazioa",

@@ -259,6 +259,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Save As" => "Anomena i desa",
         "Export" => "Exporta",
         "Close" => "Tanca",
+        "Exit" => "Surt",
         "Options" => "Opcions",
         "Account" => "Compte",
         "Product Information" => "Informació del producte",
