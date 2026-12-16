@@ -61,6 +61,7 @@ fn chart(kind: ChartKind) -> Chart {
         by_rows: false,
         pivot: None,
         axis_number_formats: Default::default(),
+        axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
     }
 }
@@ -1792,10 +1793,10 @@ fn drawing_and_resolving_agree_on_the_combo_plot_kind() {
 
 #[test]
 fn ticks_of_a_scale_off_the_step_grid_start_at_its_min() {
-    let s = Scale { min: 3.0, max: 7.0, step: 4.0 };
+    let s = Scale { min: 3.0, max: 7.0, step: 4.0, ..Scale::LINEAR };
     assert_eq!(s.ticks(), vec![3.0, 7.0]);
     // Aligned scales still snap float error away.
-    let s = Scale { min: 0.0, max: 1.0, step: 0.1 };
+    let s = Scale { min: 0.0, max: 1.0, step: 0.1, ..Scale::LINEAR };
     assert!((s.ticks()[3] - 0.3).abs() < 1e-12 && s.ticks()[0] == 0.0);
 }
 
@@ -2437,5 +2438,116 @@ fn narrow_style_9_bars_retain_visible_fill() {
 
         assert_eq!(narrow_bars.len(), count, "Direct unmerged path must emit all {count} bars individually for {kind:?}");
         assert!(narrow_bars.iter().all(Option::is_none), "Narrow style 9 bars must omit the 1 px white outline: {narrow_bars:?}");
+    }
+}
+
+#[test]
+fn fixed_axis_bounds_and_unit_set_the_labels() {
+    let d = sample(ChartKind::ColumnClustered);
+    let mut c = chart(ChartKind::ColumnClustered);
+    c.axis_scaling.y.min = Some(0.0);
+    c.axis_scaling.y.max = Some(100_000.0);
+    c.axis_scaling.y.major_unit = Some(25_000.0);
+    let t = texts(&render(&c, &d, 640.0, 400.0, &ApproxMeasure)).into_iter().map(str::to_string).collect::<Vec<_>>();
+    assert!(t.contains(&"$100,000".to_string()) && t.contains(&"$75,000".to_string()), "{t:?}");
+    assert!(!t.contains(&"$70,000".to_string()), "the automatic ticks are gone: {t:?}");
+    for l in ["$0", "$25,000", "$50,000"] {
+        assert!(t.contains(&l.to_string()), "{l} missing: {t:?}");
+    }
+}
+
+#[test]
+fn a_fixed_maximum_clips_nothing_but_moves_the_bars() {
+    let d = sample(ChartKind::ColumnClustered);
+    let tops = |max: Option<f64>| {
+        let mut c = chart(ChartKind::ColumnClustered);
+        c.axis_scaling.y.max = max;
+        let prims = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+        assert_sane(&prims, 640.0, 400.0);
+        prims
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Rect { y, fill, .. } if *fill == Some([20, 96, 130, 255]) => Some(*y),
+                _ => None,
+            })
+            .fold(f32::MAX, f32::min)
+    };
+    // A taller axis leaves the tallest bar lower on the page.
+    assert!(tops(Some(200_000.0)) > tops(None));
+}
+
+#[test]
+fn reversed_values_flip_the_axis() {
+    let d = sample(ChartKind::Line);
+    let y_of_label = |rev: bool, label: &str| {
+        let mut c = chart(ChartKind::Line);
+        c.axis_scaling.y.reversed = rev;
+        render(&c, &d, 640.0, 400.0, &ApproxMeasure)
+            .iter()
+            .find_map(|p| match p {
+                Prim::Text { text, y, .. } if text == label => Some(*y),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no {label} label"))
+    };
+    assert!(y_of_label(false, "$60,000") < y_of_label(false, "$20,000"), "normally larger values are higher");
+    assert!(y_of_label(true, "$60,000") > y_of_label(true, "$20,000"), "reversed puts them lower");
+}
+
+#[test]
+fn reversed_categories_run_right_to_left() {
+    let d = sample(ChartKind::ColumnClustered);
+    let x_of = |rev: bool, label: &str| {
+        let mut c = chart(ChartKind::ColumnClustered);
+        c.axis_scaling.x.reversed = rev;
+        render(&c, &d, 640.0, 400.0, &ApproxMeasure)
+            .iter()
+            .find_map(|p| match p {
+                Prim::Text { text, x, .. } if text == label => Some(*x),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no {label} label"))
+    };
+    assert!(x_of(false, "Q1") < x_of(false, "Q4"));
+    assert!(x_of(true, "Q1") > x_of(true, "Q4"));
+}
+
+#[test]
+fn a_logarithmic_axis_labels_powers_and_spaces_them_evenly() {
+    let mut d = sample(ChartKind::ColumnClustered);
+    d.series.truncate(1);
+    d.series[0].values = vec![Some(3.0), Some(40.0), Some(500.0), Some(7_000.0), Some(30.0), Some(2.0)];
+    let mut c = chart(ChartKind::ColumnClustered);
+    c.axis_scaling.y.log_base = Some(10.0);
+    let prims = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert_sane(&prims, 640.0, 400.0);
+    let ys: Vec<f32> = ["$1", "$10", "$100", "$1,000", "$10,000"]
+        .iter()
+        .map(|l| {
+            prims
+                .iter()
+                .find_map(|p| match p {
+                    Prim::Text { text, y, .. } if text == l => Some(*y),
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("no {l} label"))
+        })
+        .collect();
+    let gaps: Vec<f32> = ys.windows(2).map(|w| w[0] - w[1]).collect();
+    assert!(gaps.iter().all(|g| *g > 0.0) && gaps.iter().all(|g| (g - gaps[0]).abs() < 0.5), "equal decades: {gaps:?}");
+}
+
+#[test]
+fn bad_axis_settings_still_draw_something_sane() {
+    let d = sample(ChartKind::ColumnClustered);
+    for (min, max, unit, log) in [
+        (Some(5.0), Some(5.0), None, None),
+        (Some(9.0), Some(1.0), Some(0.0001), None),
+        (Some(-3.0), None, None, Some(10.0)),
+        (None, Some(f64::NAN), Some(f64::INFINITY), Some(2.0)),
+    ] {
+        let mut c = chart(ChartKind::ColumnClustered);
+        c.axis_scaling.y = gridcraft_model::AxisScaling { min, max, major_unit: unit, log_base: log, reversed: false };
+        assert_sane(&render(&c, &d, 640.0, 400.0, &ApproxMeasure), 640.0, 400.0);
     }
 }

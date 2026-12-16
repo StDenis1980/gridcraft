@@ -9,7 +9,10 @@ use craft_drawingml::color::SchemeSlot;
 use craft_drawingml::style::{ColorBase, ColorRef as DmlColor, Fill as DmlFill};
 use gridcraft_core::{CellRef, RangeRef, Value, category_levels};
 use gridcraft_formula::Expr;
-use gridcraft_model::{AxisNumberFormats, Chart, ChartDataTable, ChartKind, Color, LegendPos, LineDash, Series, Trendline, TrendlineKind, Workbook};
+use gridcraft_model::{
+    AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, Color, LegendPos, LineDash, Series, Trendline, TrendlineKind,
+    Workbook,
+};
 
 use crate::drawing::{dml_color, srgb};
 use crate::xml::{El, esc, esc_attr, num};
@@ -549,6 +552,54 @@ fn axis_number_formats(plot: Option<&El>, groups: &[&El], primary: &[&str], xy: 
     }
 }
 
+/// One axis's fixed scaling: `c:scaling` (`min`, `max`, `logBase`, `orientation`) and `c:majorUnit`.
+fn axis_scaling(a: Option<&El>) -> AxisScaling {
+    let Some(a) = a else { return AxisScaling::default() };
+    let num = |e: Option<&El>, k: &str| e.and_then(|e| e.child_val(k)).and_then(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite());
+    let sc = a.child("scaling");
+    AxisScaling {
+        min: num(sc, "min"),
+        max: num(sc, "max"),
+        major_unit: num(Some(a), "majorUnit").filter(|u| *u > 0.0),
+        log_base: num(sc, "logBase").filter(|b| (2.0..=1000.0).contains(b)),
+        reversed: sc.and_then(|s| s.child_val("orientation")) == Some("maxMin"),
+    }
+}
+
+/// The scaling of the chart's axes, placed like [`axis_number_formats`]: on scatter and bubble
+/// charts the X and Y value axes, on other charts the primary category axis (only its order is
+/// kept), the primary value axis and a secondary group's.
+fn axis_scalings(plot: Option<&El>, groups: &[&El], primary: &[&str], xy: bool) -> AxisScalings {
+    let find = |name: &[&str], want: &[&str]| {
+        plot.and_then(|p| p.children.iter().find(|a| name.contains(&a.name.as_str()) && a.child_val("axId").is_some_and(|v| want.contains(&v))))
+    };
+    if xy {
+        let own: Vec<&El> = primary.iter().filter_map(|id| find(&["valAx"], &[id])).collect();
+        let horizontal = |a: &&El| matches!(a.child_val("axPos"), Some("b" | "t"));
+        let (x, y) = match (own.iter().find(|a| horizontal(a)), own.iter().find(|a| !horizontal(a))) {
+            (Some(x), Some(y)) => (Some(*x), Some(*y)),
+            _ => (own.first().copied(), own.get(1).copied()),
+        };
+        return AxisScalings { x: axis_scaling(x), y: axis_scaling(y), y2: AxisScaling::default() };
+    }
+    // A 100% stacked line or area group reads as plain stacked, so its 0–100% bounds would clip
+    // the absolute values: such an axis stays automatic.
+    let pct_unmodelled = |want: &[&str]| {
+        groups.iter().any(|g| {
+            matches!(g.name.as_str(), "lineChart" | "line3DChart" | "areaChart" | "area3DChart")
+                && g.child_val("grouping") == Some("percentStacked")
+                && axis_ids_of(g) == want
+        })
+    };
+    let secondary = groups.iter().map(|g| axis_ids_of(g)).find(|i| !i.is_empty() && i.as_slice() != primary);
+    let x = axis_scaling(find(&["catAx", "dateAx"], primary));
+    AxisScalings {
+        x: AxisScaling { reversed: x.reversed, ..AxisScaling::default() },
+        y: if pct_unmodelled(primary) { AxisScaling::default() } else { axis_scaling(find(&["valAx"], primary)) },
+        y2: secondary.filter(|i| !pct_unmodelled(i)).map_or_else(AxisScaling::default, |i| axis_scaling(find(&["valAx"], &i))),
+    }
+}
+
 #[cfg(test)]
 thread_local! {
     pub(crate) static VAL_AXIS_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -607,6 +658,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
     };
     let xy = matches!(primary_kind, ChartKind::Scatter | ChartKind::ScatterLines | ChartKind::Bubble);
     let axis_number_formats = axis_number_formats(plot, &groups, &primary_axes, xy);
+    let axis_scaling = axis_scalings(plot, &groups, &primary_axes, xy);
     let title_of = |a: Option<&El>| a.and_then(|a| a.child("title")).map(axis_title);
     let axis_titles = if plot.is_some() { (title_of(x_ax), title_of(y_ax)) } else { dc.axis_titles.clone() };
     // Each series element with its axes and the kind its group draws it as (a line's markers and
@@ -762,6 +814,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
         by_rows: false,
         pivot,
         axis_number_formats,
+        axis_scaling,
         pivot_label_formats: Vec::new(),
     };
     // Series of one family are one chart; series of other families make a combination chart.
@@ -1301,15 +1354,34 @@ struct Ax<'a> {
     crosses_max: bool,
     /// A typed number format (`None`: linked to source).
     fmt: Option<&'a str>,
+    scaling: &'a AxisScaling,
 }
 
 fn axis_xml(a: &Ax<'_>) -> String {
+    let sc = a.scaling;
+    let mut scaling = String::new();
+    if !a.cat
+        && let Some(b) = sc.log()
+    {
+        let _ = write!(scaling, "<c:logBase val=\"{b}\"/>");
+    }
+    let _ = write!(scaling, "<c:orientation val=\"{}\"/>", if sc.reversed { "maxMin" } else { "minMax" });
+    if !a.cat {
+        // Schema order: logBase, orientation, max, min.
+        if let Some(v) = sc.max.filter(|v| v.is_finite()) {
+            let _ = write!(scaling, "<c:max val=\"{v}\"/>");
+        }
+        if let Some(v) = sc.min.filter(|v| v.is_finite()) {
+            let _ = write!(scaling, "<c:min val=\"{v}\"/>");
+        }
+    }
     let mut s = format!(
-        "<c:{0}><c:axId val=\"{1}\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"{2}\"/><c:axPos val=\"{3}\"/>",
+        "<c:{0}><c:axId val=\"{1}\"/><c:scaling>{4}</c:scaling><c:delete val=\"{2}\"/><c:axPos val=\"{3}\"/>",
         if a.cat { "catAx" } else { "valAx" },
         a.id,
         a.delete as u8,
-        a.pos
+        a.pos,
+        scaling
     );
     if a.grid {
         s.push_str("<c:majorGridlines/>");
@@ -1327,7 +1399,11 @@ fn axis_xml(a: &Ax<'_>) -> String {
     if a.cat {
         s.push_str("<c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/><c:noMultiLvlLbl val=\"0\"/></c:catAx>");
     } else {
-        s.push_str("<c:crossBetween val=\"between\"/></c:valAx>");
+        s.push_str("<c:crossBetween val=\"between\"/>");
+        if let Some(u) = sc.major_unit.filter(|u| u.is_finite() && *u > 0.0) {
+            let _ = write!(s, "<c:majorUnit val=\"{u}\"/>");
+        }
+        s.push_str("</c:valAx>");
     }
     s
 }
@@ -1456,6 +1532,7 @@ pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> Str
             crosses_max: false,
             // Only scatter and bubble charts have a value axis across.
             fmt: if cat { None } else { ch.axis_number_formats.x.as_deref() },
+            scaling: &ch.axis_scaling.x,
         }));
         s.push_str(&axis_xml(&Ax {
             cat: false,
@@ -1467,6 +1544,7 @@ pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> Str
             title: ch.y_title.as_deref(),
             crosses_max: false,
             fmt: ch.axis_number_formats.y.as_deref(),
+            scaling: &ch.axis_scaling.y,
         }));
     }
     // The secondary axes: their categories (or x values) hidden, their values on the far side.
@@ -1477,7 +1555,18 @@ pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> Str
         Axes::Category => (true, "b", "r"),
     };
     if !cat_pos.is_empty() {
-        s.push_str(&axis_xml(&Ax { cat, id: 3, cross: 4, pos: cat_pos, delete: true, grid: false, title: None, crosses_max: false, fmt: None }));
+        s.push_str(&axis_xml(&Ax {
+            cat,
+            id: 3,
+            cross: 4,
+            pos: cat_pos,
+            delete: true,
+            grid: false,
+            title: None,
+            crosses_max: false,
+            fmt: None,
+            scaling: &AxisScaling::default(),
+        }));
         s.push_str(&axis_xml(&Ax {
             cat: false,
             id: 4,
@@ -1488,6 +1577,7 @@ pub fn write_chart(wb: &Workbook, si: usize, ch: &Chart, book_name: &str) -> Str
             title: None,
             crosses_max: true,
             fmt: ch.axis_number_formats.y2.as_deref(),
+            scaling: &ch.axis_scaling.y2,
         }));
     }
     if let Some(t) = &ch.data_table {
