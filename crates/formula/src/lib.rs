@@ -13,6 +13,8 @@ mod italian;
 pub mod lexer;
 pub mod parser;
 mod polish;
+mod portuguese_br;
+mod portuguese_pt;
 pub mod printer;
 mod spanish;
 

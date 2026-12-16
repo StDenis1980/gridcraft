@@ -182,17 +182,57 @@ fn canonical_engine_templates_enter_the_selected_formula_language() {
     }
 }
 
+/// Portuguese entry: pt-BR and pt-PT share most names (`SOMA`, `SE`, `PROCV`, `MÉDIA`) and differ in
+/// others (`SEERRO`/`SE.ERRO`, `CONT.SE`/`CONTAR.SE`); both take `;`, the decimal comma and
+/// `VERDADEIRO`/`FALSO`, and store English.
 #[test]
-fn portuguese_interface_retains_its_canonical_formula_fallback() {
-    let mut app = app();
-    app.run("app.language.set", json!({"code":"pt-BR"})).unwrap();
-    assert_eq!(app.ui.language, Language::PtBr);
-    assert!(enter(&mut app, "=SUM(1.5,2.25)"));
-    app.begin_edit(None, true);
-    assert_eq!(app.editor.as_ref().unwrap().text, "=SUM(1.5,2.25)");
-    assert!(!enter(&mut app, "=SUMA(1;2)"));
-    let restored: UiState = serde_json::from_str(&serde_json::to_string(&app.ui).unwrap()).unwrap();
-    assert_eq!(restored.language, Language::PtBr);
+fn portuguese_entry_uses_each_variants_names_and_stores_english() {
+    use gridcraft_engine::formula::FormulaLocale;
+    assert_eq!(Language::PtBr.formula_locale(), FormulaLocale::PtBr);
+    assert_eq!(Language::PtPt.formula_locale(), FormulaLocale::PtPt);
+    for (code, language, text, shown) in [
+        ("pt-BR", Language::PtBr, "=SEERRO(PROCV(VERDADEIRO;A2:B3;2;FALSO);SOMA(1,5;2,25))", "IFERROR(VLOOKUP(TRUE,A2:B3,2,FALSE),SUM(1.5,2.25))"),
+        ("pt-PT", Language::PtPt, "=SE.ERRO(PROCV(VERDADEIRO;A2:B3;2;FALSO);SOMA(1,5;2,25))", "IFERROR(VLOOKUP(TRUE,A2:B3,2,FALSE),SUM(1.5,2.25))"),
+    ] {
+        let mut app = app();
+        app.run("app.language.set", json!({"code": code})).unwrap();
+        assert_eq!(app.ui.language, language);
+        assert!(enter(&mut app, text), "{code}");
+        assert_eq!(formula(&app), shown, "{code}");
+        app.begin_edit(None, true);
+        assert_eq!(app.editor.as_ref().unwrap().text, text, "{code}");
+        assert!(app.commit_edit(0, 0, false, false));
+        // English separators are not Portuguese ones.
+        assert!(!enter(&mut app, "=SUM(1.5,2.25)"), "{code}");
+        // Numbers and booleans are typed the region's way.
+        assert!(enter(&mut app, "1,5"));
+        assert_eq!(app.session.active().unwrap().wb.active().unwrap().value(CellRef::new(0, 0)), Value::Number(1.5));
+        assert!(enter(&mut app, "falso"));
+        assert_eq!(app.session.active().unwrap().wb.active().unwrap().value(CellRef::new(0, 0)), Value::Bool(false));
+        let restored: UiState = serde_json::from_str(&serde_json::to_string(&app.ui).unwrap()).unwrap();
+        assert_eq!(restored.language, language);
+    }
+}
+
+/// "Use English function names" keeps the Portuguese separators for both variants.
+#[test]
+fn portuguese_english_function_names_option_keeps_the_separators() {
+    use gridcraft_engine::formula::FormulaLocale;
+    for (code, language) in [("pt-BR", Language::PtBr), ("pt-PT", Language::PtPt)] {
+        let mut app = app();
+        app.run("app.language.set", json!({"code": code})).unwrap();
+        assert_eq!(app.run("options.englishFunctionNames", json!({"on": true})).unwrap(), json!({"on": true}));
+        assert_eq!(app.ui.formula_locale(), FormulaLocale::Semicolon, "{code}");
+        assert_eq!(language.formula_locale_with(true), FormulaLocale::Semicolon);
+        assert!(enter(&mut app, "=IF(TRUE;SUM(1,5;2);0)"), "{code}");
+        assert_eq!(formula(&app), "IF(TRUE,SUM(1.5,2),0)", "{code}");
+        assert!(
+            !enter(&mut app, "=SOMA(1;2)") || app.session.active().unwrap().wb.active().unwrap().value(CellRef::new(0, 0)) != Value::Number(3.0),
+            "{code}"
+        );
+        app.run("options.englishFunctionNames", json!({"on": false})).unwrap();
+        assert_eq!(app.ui.formula_locale(), language.formula_locale(), "{code}");
+    }
 }
 
 #[test]

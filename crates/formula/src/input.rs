@@ -8,6 +8,8 @@ use crate::french::FRENCH;
 use crate::german::GERMAN;
 use crate::italian::ITALIAN;
 use crate::polish::POLISH;
+use crate::portuguese_br::PORTUGUESE_BR;
+use crate::portuguese_pt::PORTUGUESE_PT;
 use crate::spanish::SPANISH;
 use crate::{Expr, ParseError, parser};
 use gridcraft_core::CellError;
@@ -38,6 +40,12 @@ pub enum FormulaLocale {
     /// German function names (`SUMME`, `WENN`, `SVERWEIS`), `;` between arguments, decimal comma, `\\` between
     /// array columns.
     De,
+    /// Brazilian Portuguese function names (`SOMA`, `SE`, `PROCV`, `SEERRO`), `;` between arguments,
+    /// decimal comma, `\\` between array columns.
+    PtBr,
+    /// European Portuguese function names (`SOMA`, `SE`, `PROCV`, `SE.ERRO`), `;` between arguments,
+    /// decimal comma, `\\` between array columns.
+    PtPt,
 }
 
 /// A language's function names and the spelling of its two booleans.
@@ -62,6 +70,20 @@ fn polish_table() -> &'static Table {
             }
         }
         Table { names: Box::leak(names.into_boxed_slice()), true_name: "PRAWDA", false_name: "FAŁSZ" }
+    })
+}
+const PORTUGUESE_BR_TABLE: Table = Table { names: PORTUGUESE_BR, true_name: "VERDADEIRO", false_name: "FALSO" };
+/// The pt-PT table: the pt-BR names with the rows pt-PT Excel spells differently laid over them.
+fn portuguese_pt_table() -> &'static Table {
+    static TABLE: OnceLock<Table> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut names: Vec<(&'static str, &'static str)> = PORTUGUESE_BR.to_vec();
+        for &(en, local) in PORTUGUESE_PT {
+            if let Some(row) = names.iter_mut().find(|(e, _)| *e == en) {
+                row.1 = local;
+            }
+        }
+        Table { names: Box::leak(names.into_boxed_slice()), true_name: "VERDADEIRO", false_name: "FALSO" }
     })
 }
 const ITALIAN_TABLE: Table = Table { names: ITALIAN, true_name: "VERO", false_name: "FALSO" };
@@ -89,7 +111,7 @@ mod pl;
 
 impl FormulaLocale {
     /// Every formula locale.
-    pub const ALL: [FormulaLocale; 8] = [
+    pub const ALL: [FormulaLocale; 10] = [
         FormulaLocale::En,
         FormulaLocale::Es,
         FormulaLocale::Semicolon,
@@ -98,6 +120,8 @@ impl FormulaLocale {
         FormulaLocale::Fr,
         FormulaLocale::It,
         FormulaLocale::Pl,
+        FormulaLocale::PtBr,
+        FormulaLocale::PtPt,
     ];
 
     fn table(self) -> Option<&'static Table> {
@@ -109,6 +133,8 @@ impl FormulaLocale {
             Self::It => Some(&ITALIAN_TABLE),
             Self::Fr => Some(&FRENCH_TABLE),
             Self::De => Some(&GERMAN_TABLE),
+            Self::PtBr => Some(&PORTUGUESE_BR_TABLE),
+            Self::PtPt => Some(portuguese_pt_table()),
         }
     }
 
@@ -119,6 +145,8 @@ impl FormulaLocale {
         static IT: OnceLock<NameMaps> = OnceLock::new();
         static FR: OnceLock<NameMaps> = OnceLock::new();
         static DE: OnceLock<NameMaps> = OnceLock::new();
+        static PT_BR: OnceLock<NameMaps> = OnceLock::new();
+        static PT_PT: OnceLock<NameMaps> = OnceLock::new();
         let cell = match self {
             Self::En | Self::Semicolon => return None,
             Self::Es => &ES,
@@ -127,6 +155,8 @@ impl FormulaLocale {
             Self::It => &IT,
             Self::Fr => &FR,
             Self::De => &DE,
+            Self::PtBr => &PT_BR,
+            Self::PtPt => &PT_PT,
         };
         let names = self.table()?.names;
         Some(cell.get_or_init(|| build_maps(names)))
@@ -140,7 +170,7 @@ impl FormulaLocale {
     /// `(English, localized)` function names; functions not listed keep their English name.
     pub fn aliases(self) -> &'static [(&'static str, &'static str)] {
         type Aliases = OnceLock<Vec<(&'static str, &'static str)>>;
-        static CACHE: OnceLock<[Aliases; 8]> = OnceLock::new();
+        static CACHE: OnceLock<[Aliases; 10]> = OnceLock::new();
         let slots = CACHE.get_or_init(Default::default);
         let Some(slot) = Self::ALL.iter().position(|l| *l == self).and_then(|i| slots.get(i)) else { return &[] };
         slot.get_or_init(|| self.function_names().iter().filter(|(en, local)| en != local).copied().collect())
