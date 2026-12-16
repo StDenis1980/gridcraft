@@ -195,6 +195,10 @@ pub struct Sheet {
     pub validations: Vec<Validation>,
     pub tables: Vec<Table>,
     pub autofilter: Option<AutoFilter>,
+    /// The file says a filter is applied (`<sheetPr filterMode="1">`) whose criteria may not
+    /// have been read, or which is an advanced filter: hidden rows count as filtered out.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub filter_mode: bool,
     #[serde(with = "crate::cellmap")]
     pub comments: BTreeMap<CellRef, Comment>,
     #[serde(with = "crate::cellmap")]
@@ -281,6 +285,7 @@ impl Sheet {
             validations: vec![],
             tables: vec![],
             autofilter: None,
+            filter_mode: false,
             comments: BTreeMap::new(),
             hyperlinks: BTreeMap::new(),
             charts: vec![],
@@ -566,9 +571,15 @@ impl Sheet {
         self.is_row_hidden(row) && self.filter_row_spans().iter().any(|&(first, last)| row >= first && row <= last)
     }
     /// The row spans (first, last) an applied filter can hide: the data rows of the sheet
-    /// AutoFilter while it has criteria, and of each filtered table.
+    /// AutoFilter while it has criteria or the sheet is in filter mode, and of each filtered
+    /// table. In filter mode without an AutoFilter (an advanced filter), any row.
     pub fn filter_row_spans(&self) -> Vec<(u32, u32)> {
-        let sheet = self.autofilter.as_ref().filter(|af| !af.criteria.is_empty()).map(|af| (af.range.start.row.saturating_add(1), af.range.end.row));
+        let sheet = self
+            .autofilter
+            .as_ref()
+            .filter(|af| self.filter_mode || !af.criteria.is_empty())
+            .map(|af| (af.range.start.row.saturating_add(1), af.range.end.row))
+            .or_else(|| (self.filter_mode && self.autofilter.is_none()).then_some((0, u32::MAX)));
         let tables = self.tables.iter().filter(|t| !t.filter.is_empty()).filter_map(|t| t.data_range()).map(|r| (r.start.row, r.end.row));
         sheet.into_iter().chain(tables).collect()
     }

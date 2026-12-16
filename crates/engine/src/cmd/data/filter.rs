@@ -45,6 +45,7 @@ pub(super) fn toggle_filter(s: &mut Session, p: &Json) -> Result<Json> {
             }
             if cleared {
                 sh.autofilter = None;
+                sh.filter_mode = false;
                 for r in filtered {
                     if let Some(info) = sh.rows.get_mut(&r) {
                         info.hidden = false;
@@ -82,6 +83,7 @@ pub(super) fn toggle_filter(s: &mut Session, p: &Json) -> Result<Json> {
             // Reveal only rows the filter hid; rows hidden by hand or by a collapsed group stay hidden.
             let filtered: Vec<u32> = sh.rows.keys().copied().filter(|r| sh.is_row_filtered(*r)).collect();
             sh.autofilter = None;
+            sh.filter_mode = false;
             for r in filtered {
                 if let Some(info) = sh.rows.get_mut(&r) {
                     info.hidden = false;
@@ -762,6 +764,16 @@ pub(super) fn clear_filter(s: &mut Session, _: &Json) -> Result<Json> {
     crate::cmd::refuse_unless_allowed(s, sheet, "Filtering", |p| p.autofilter)?;
     edit(s, |cx| {
         let sh = cx.sheet_mut(sheet)?;
+        // An advanced filter has no range of its own to re-evaluate: show what it hid.
+        if sh.autofilter.is_none() && sh.filter_mode {
+            let filtered: Vec<u32> = sh.rows.keys().copied().filter(|r| sh.is_row_filtered(*r)).collect();
+            for r in filtered {
+                if let Some(info) = sh.rows.get_mut(&r) {
+                    info.hidden = false;
+                }
+            }
+        }
+        sh.filter_mode = false;
         if let Some(a) = sh.autofilter.as_mut() {
             a.criteria.clear();
         }
