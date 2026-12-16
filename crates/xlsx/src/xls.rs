@@ -13,9 +13,9 @@ use craft_xls as x;
 use gridcraft_core::{CellError, CellRef, DateSystem, RangeRef, Value};
 use gridcraft_model::style::Protection;
 use gridcraft_model::{
-    Alignment, BorderLine, BorderStyle, Borders, CalcMode, CalcSettings, Cell, CfOperator, Color, DefinedName, ErrorStyle, Fill, Font, Formula,
-    HAlign, LineInfo, NumFmt, PatternType, Sheet, Style, StyleId, StyleTable, Underline, VAlign, Validation, ValidationKind, VertAlign, Visibility,
-    Workbook,
+    Alignment, Anchor, AnchorMode, AutoFilter, BorderLine, BorderStyle, Borders, CalcMode, CalcSettings, Cell, CfOperator, CfRule, Color, Comment,
+    CondFormat, DefinedName, ErrorStyle, Fill, Font, Formula, HAlign, Image, LineInfo, NumFmt, PatternType, Sheet, Style, StyleId, StyleTable,
+    Underline, VAlign, Validation, ValidationKind, VertAlign, Visibility, Workbook,
 };
 
 use crate::tables::{col_width_to_px, pt_to_px};
@@ -88,9 +88,13 @@ fn warning(w: &x::Warning) -> String {
 /// [`read_xls_with`] with explicit limits.
 pub(crate) fn read_xls_budgeted(bytes: &[u8], limits: x::Limits, functions: FunctionInfo) -> Result<(Workbook, ReadReport), IoError> {
     let read = x::read_with(bytes, limits).map_err(error)?;
-    let book = read.workbook;
+    map_book(read.workbook, &read.warnings, functions)
+}
+
+/// The model workbook for what `craft-xls` read.
+pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: FunctionInfo) -> Result<(Workbook, ReadReport), IoError> {
     let mut report = ReadReport::default();
-    for w in &read.warnings {
+    for w in warnings {
         report.warn(warning(w));
     }
 
@@ -113,18 +117,21 @@ pub(crate) fn read_xls_budgeted(bytes: &[u8], limits: x::Limits, functions: Func
         names.push(&s.name);
     }
     let mut unparsed = false;
+    let mut next_object_id = 1u32;
     for s in &book.sheets {
         // Report rules craft-xls kept that the adapter cannot represent. craft-xls already warns
         // about records it could not decode.
         for (dropped, skipped) in [
-            (!s.conditional_formats.is_empty(), x::Warning::ConditionalFormattingSkipped),
+            (s.conditional_formats.iter().any(|c| conditional_of(c).is_none()), x::Warning::ConditionalFormattingSkipped),
             (s.validations.iter().any(|v| validation_of(v).is_none()), x::Warning::DataValidationSkipped),
+            (s.pictures.iter().any(|p| !matches!(p.mime, "image/png" | "image/jpeg")), x::Warning::PicturesSkipped),
         ] {
             if dropped {
                 report.warn(warning(&skipped));
             }
         }
-        let sheet = sheet_of(s, &styles, &mut unparsed);
+        let mut sheet = sheet_of(s, &styles, &mut unparsed);
+        place_objects(&mut sheet, s, &mut next_object_id);
         wb.sheets.push(Arc::new(sheet));
     }
     if unparsed {
@@ -146,7 +153,7 @@ pub(crate) fn read_xls_budgeted(bytes: &[u8], limits: x::Limits, functions: Func
     // The overview comes first.
     report.warnings.insert(
         0,
-        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read. Charts, pictures, comments and other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
+        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read, and so were comments, PNG and JPEG pictures, \"cell value is\" and formula conditional formats and the AutoFilter range. Charts, hyperlinks and other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
     );
     Ok((wb, report))
 }
@@ -258,6 +265,33 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
         sheet.right_to_left = v.right_to_left;
     }
     sheet.validations = s.validations.iter().filter_map(validation_of).collect();
+    sheet.cond_formats = s
+        .conditional_formats
+        .iter()
+        .filter_map(conditional_of)
+        .zip(1u32..)
+        .map(|(mut c, priority)| {
+            c.priority = priority;
+            c
+        })
+        .collect();
+    for n in &s.notes {
+        sheet.comments.insert(
+            cell_ref(n.cell),
+            Comment {
+                author: n.author.clone(),
+                text: n.text.clone(),
+                replies: Vec::new(),
+                threaded: false,
+                resolved: false,
+                visible: n.visible,
+                dates: Vec::new(),
+                note_box: None,
+                preserved_note_text: None,
+            },
+        );
+    }
+    sheet.autofilter = s.autofilter.map(|r| AutoFilter { range: range(r), criteria: Vec::new() });
     if let Some(text) = &s.print_area {
         sheet.print.print_area = crate::read::parse_print_area(text);
     }
@@ -267,6 +301,113 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
         sheet.print.title_cols = cols;
     }
     sheet
+}
+
+/// Pictures in PNG or JPEG, placed from the sheet's own column widths and row heights (so after
+/// the columns and rows are set). The anchor's offsets are a fraction of the cell: 1/1024 of the
+/// column's width and 1/256 of the row's height ([MS-XLS] 2.5.193).
+fn place_objects(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
+    for p in &s.pictures {
+        if !matches!(p.mime, "image/png" | "image/jpeg") {
+            continue;
+        }
+        let a = p.anchor;
+        let (c1, r1, c2, r2) = (u32::from(a.col1), u32::from(a.row1), u32::from(a.col2), u32::from(a.row2));
+        let x1 = sheet.col_left(c1) + f64::from(a.dx1) / 1024.0 * f64::from(sheet.col_width(c1));
+        let y1 = sheet.row_top(r1) + f64::from(a.dy1) / 256.0 * f64::from(sheet.row_height(r1));
+        let x2 = sheet.col_left(c2) + f64::from(a.dx2) / 1024.0 * f64::from(sheet.col_width(c2));
+        let y2 = sheet.row_top(r2) + f64::from(a.dy2) / 256.0 * f64::from(sheet.row_height(r2));
+        let anchor = Anchor {
+            cell: CellRef::new(r1, c1),
+            dx: (x1 - sheet.col_left(c1)) as f32,
+            dy: (y1 - sheet.row_top(r1)) as f32,
+            width: (x2 - x1).max(0.0) as f32,
+            height: (y2 - y1).max(0.0) as f32,
+            mode: AnchorMode::MoveAndSize,
+        };
+        let id = *next_id;
+        *next_id = next_id.saturating_add(1);
+        sheet.images.push(Image { id, anchor, data: Arc::clone(&p.data), mime: p.mime.to_string(), alt: String::new() });
+    }
+}
+
+fn operator_of(o: x::Operator) -> CfOperator {
+    match o {
+        x::Operator::NotBetween => CfOperator::NotBetween,
+        x::Operator::Equal => CfOperator::Equal,
+        x::Operator::NotEqual => CfOperator::NotEqual,
+        x::Operator::Greater => CfOperator::Greater,
+        x::Operator::Less => CfOperator::Less,
+        x::Operator::GreaterOrEqual => CfOperator::GreaterOrEqual,
+        x::Operator::LessOrEqual => CfOperator::LessOrEqual,
+        _ => CfOperator::Between,
+    }
+}
+
+/// A conditional format: "cell value is" and formula rules, with the parts of the format they
+/// set. Rules come in file order, which is Excel's priority order. A differential fill's colour
+/// is stored as the background of a solid pattern ([MS-XLS] 2.5.81), so that is read first.
+fn conditional_of(c: &x::ConditionalFormat) -> Option<CondFormat> {
+    let ranges: Vec<RangeRef> = c.ranges.iter().map(|r| range(*r)).collect();
+    if ranges.is_empty() {
+        return None;
+    }
+    let f = &c.format;
+    let mut style = Style::default();
+    if let Some(code) = &f.number_format {
+        style.num_fmt = NumFmt::new(code);
+    }
+    if let Some(b) = f.bold {
+        style.font.bold = b;
+        style.dxf_stated.bold = !b;
+    }
+    if let Some(i) = f.italic {
+        style.font.italic = i;
+        style.dxf_stated.italic = !i;
+    }
+    if let Some(s) = f.strike {
+        style.font.strike = s;
+        style.dxf_stated.strike = !s;
+    }
+    if let Some(u) = f.underline {
+        style.font.underline = match u {
+            x::Underline::Single => Underline::Single,
+            x::Underline::Double => Underline::Double,
+            x::Underline::SingleAccounting => Underline::SingleAccounting,
+            x::Underline::DoubleAccounting => Underline::DoubleAccounting,
+            _ => Underline::None,
+        };
+        style.dxf_stated.underline = style.font.underline == Underline::None;
+    }
+    if let Some(col) = f.font_color {
+        style.font.color = color(col);
+    }
+    for (src, dst) in [
+        (f.left, &mut style.borders.left),
+        (f.right, &mut style.borders.right),
+        (f.top, &mut style.borders.top),
+        (f.bottom, &mut style.borders.bottom),
+    ] {
+        if let Some(l) = src {
+            *dst = line(l);
+        }
+    }
+    if let Some(fill) = f.fill {
+        let p = fill.pattern.map(pattern).unwrap_or(PatternType::Solid);
+        style.fill = match p {
+            PatternType::None => Fill::default(),
+            PatternType::Solid => Fill::solid(color(fill.bg.or(fill.fg).unwrap_or(x::Color::Auto))),
+            p => Fill { pattern: p, fg: color(fill.fg.unwrap_or(x::Color::Auto)), bg: color(fill.bg.unwrap_or(x::Color::Auto)) },
+        };
+    }
+    let style = Box::new(style);
+    let rule = match &c.rule {
+        x::ConditionRule::CellIs { operator, formula1, formula2 } => {
+            CfRule::CellIs { op: operator_of(*operator), a: formula1.clone(), b: formula2.clone(), style }
+        }
+        x::ConditionRule::Expression { formula } => CfRule::Expression { formula: formula.clone(), style },
+    };
+    Some(CondFormat { ranges, rule, priority: 0, stop_if_true: false })
 }
 
 /// A data validation rule, as `sheet_read` maps a SpreadsheetML `dataValidation`: a list that
@@ -294,16 +435,7 @@ fn validation_of(v: &x::DataValidation) -> Option<Validation> {
     Some(Validation {
         ranges,
         kind,
-        op: match v.operator {
-            x::Operator::NotBetween => CfOperator::NotBetween,
-            x::Operator::Equal => CfOperator::Equal,
-            x::Operator::NotEqual => CfOperator::NotEqual,
-            x::Operator::Greater => CfOperator::Greater,
-            x::Operator::Less => CfOperator::Less,
-            x::Operator::GreaterOrEqual => CfOperator::GreaterOrEqual,
-            x::Operator::LessOrEqual => CfOperator::LessOrEqual,
-            _ => CfOperator::Between,
-        },
+        op: operator_of(v.operator),
         f1,
         f2: v.formula2.clone(),
         allow_blank: v.allow_blank,
