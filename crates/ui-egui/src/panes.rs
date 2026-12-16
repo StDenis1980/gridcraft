@@ -401,6 +401,29 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
                         ui.close();
                     }
                 });
+                let by_point = matches!(
+                    chart.kind,
+                    gridcraft_chart::ChartKind::ColumnClustered
+                        | gridcraft_chart::ChartKind::BarClustered
+                        | gridcraft_chart::ChartKind::Pie
+                        | gridcraft_chart::ChartKind::Doughnut
+                );
+                if by_point {
+                    ui.menu_button("Points…", |ui| {
+                        let cats = data.as_ref().map(|d| d.categories.clone()).unwrap_or_default();
+                        for (j, cat) in cats.iter().enumerate().take(24) {
+                            ui.menu_button(cat.as_str(), |ui| {
+                                if let Some(c) = crate::widgets::color_palette_fixed(ui, &theme.colors, "Automatic") {
+                                    app.run_or_alert(
+                                        "chart.formatSelection",
+                                        json!({"chart": id, "series": i, "point": j, "color": if c == "none" { Json::Null } else { json!(c) }}),
+                                    );
+                                    ui.close();
+                                }
+                            });
+                        }
+                    });
+                }
             });
         }
     });

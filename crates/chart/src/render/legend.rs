@@ -18,6 +18,7 @@ pub enum Swatch {
 /// Colour of point `j` for charts that colour by point (pie, doughnut, treemap, sunburst).
 pub(super) fn point_color(data: &ChartData, j: usize) -> Rgba {
     match (j, data.series.first()) {
+        (_, Some(s)) if s.point_color_override(j).is_some() => s.point_color_override(j).unwrap_or(s.color),
         (0, Some(s)) => s.color,
         _ => j.checked_rem(data.palette.len()).and_then(|k| data.palette.get(k)).copied().unwrap_or_else(|| series_color(&Theme::default(), j)),
     }

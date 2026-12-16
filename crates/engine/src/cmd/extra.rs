@@ -96,7 +96,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Format Selection",
             ["Format", "Current Selection"],
             None,
-            "{chart?, series?: index, color?: hex}",
+            "{chart?, series?: index, color?: hex; point?: index (that column, bar or pie slice only; color null removes its own fill)}",
             has_doc,
             format_series
         ),

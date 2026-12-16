@@ -590,6 +590,10 @@ pub struct Series {
     /// Error bars: the value direction and, on scatter and bubble charts, X as well.
     #[serde(default)]
     pub error_bars: Vec<ErrorBars>,
+    /// Points with a fill of their own (`c:dPt`): the point's index and colour. Columns, bars and
+    /// the slices of pie and doughnut charts; every other point keeps the series colour.
+    #[serde(default)]
+    pub point_colors: Vec<(u32, Color)>,
 }
 
 /// Which sides of a point an error bar reaches (`c:errBarType`).

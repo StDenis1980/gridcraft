@@ -7246,6 +7246,7 @@ fn a_multi_level_pivot_chart_draws_one_label_per_point_after_saves() {
             values: "Graph!$C$4:$C$7".into(),
             innermost_categories: true,
             error_bars: Default::default(),
+            point_colors: Default::default(),
             ..Series::default()
         }],
         legend: LegendPos::Bottom,
@@ -9852,4 +9853,23 @@ fn chart_add_element_error_bars_validate_and_survive_a_save() {
     assert!(!eb[0].end_cap && eb[0].direction == gridcraft_model::ErrorBarDirection::Plus);
     s.execute("chart.addElement", json!({"element": "errorBars", "on": false})).unwrap();
     assert!(s.doc().unwrap().wb.active().unwrap().charts[0].series[0].error_bars.is_empty());
+}
+
+#[test]
+fn chart_format_selection_colours_and_clears_a_single_point() {
+    let mut s = s();
+    chart_data(&mut s);
+    s.execute("insert.chart", json!({"type": "column", "range": "A1:B7"})).unwrap();
+    s.execute("chart.formatSelection", json!({"series": 0, "point": 2, "color": "#C00000"})).unwrap();
+    s.execute("chart.formatSelection", json!({"series": 0, "point": 0, "color": "#00B050"})).unwrap();
+    for bad in
+        [json!({"series": 0, "point": 1, "color": "red"}), json!({"series": 9, "point": 1, "color": "#C00000"}), json!({"series": 0, "point": 99999})]
+    {
+        assert!(s.execute("chart.formatSelection", bad.clone()).is_err(), "{bad}");
+    }
+    reopen(&mut s);
+    let pts = s.doc().unwrap().wb.active().unwrap().charts[0].series[0].point_colors.iter().map(|(i, _)| *i).collect::<Vec<_>>();
+    assert_eq!(pts, [0, 2], "kept through a save, in order");
+    s.execute("chart.formatSelection", json!({"series": 0, "point": 2, "color": null})).unwrap();
+    assert_eq!(s.doc().unwrap().wb.active().unwrap().charts[0].series[0].point_colors.len(), 1);
 }

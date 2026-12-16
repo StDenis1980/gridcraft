@@ -438,7 +438,7 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
                 1 => {
                     let k = slot_of.get(i).copied().unwrap_or(0) as f32;
                     // Hairline bars are merged per pixel column (their envelope is what shows).
-                    let cull = merge_hairlines(bw, labels_on);
+                    let cull = merge_hairlines(bw, labels_on) && s.point_colors.is_empty();
                     let stroke = (chart.style == 9).then_some((WHITE, 1.0));
                     let mut sink = BarSink::new(bw, horizontal, s.color, stroke, nslots, k);
                     for (j, sp) in row.iter().enumerate() {
@@ -447,6 +447,7 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
                         let c = center(j);
                         let lo = pb.min(pt);
                         let len = (pb - pt).abs();
+                        sink.color = s.point_color_override(j).unwrap_or(s.color);
                         sink.bar(ctx, cull, c, lo, len);
                         if labels_on && let Some(v) = s.values.get(j).copied().flatten() {
                             let t = fmt.format(v, None);

@@ -766,6 +766,18 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
                     .filter(|c| !c.is_empty() && !c.eq_ignore_ascii_case("General"))
                     .map(str::to_string),
                 innermost_categories: false,
+                point_colors: sel
+                    .map(|e| {
+                        e.kids("dPt")
+                            .take(10_000)
+                            .filter_map(|d| {
+                                let idx = d.child_val("idx")?.trim().parse::<u32>().ok()?;
+                                let fill = d.path(&["spPr", "solidFill"]).and_then(dml_color)?;
+                                Some((idx, fill))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
                 error_bars: sel.map(|e| e.kids("errBars").take(2).filter_map(|b| map_error_bars(b, budget)).collect()).unwrap_or_default(),
                 label_number_format,
             };
@@ -1208,6 +1220,15 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
         G::Line { markers: false, .. } | G::Scatter { lines: true } | G::Stock => x.push_str("<c:marker><c:symbol val=\"none\"/></c:marker>"),
         G::Bubble => x.push_str("<c:invertIfNegative val=\"0\"/>"),
         _ => {}
+    }
+    // Single-point fills come before the labels.
+    if matches!(g, G::Bar { .. } | G::Pie | G::Doughnut) {
+        for (idx, c) in s.point_colors.iter().take(10_000) {
+            if let Some(c) = srgb(c, &wb.theme) {
+                let extra = if matches!(g, G::Bar { .. }) { "<c:invertIfNegative val=\"0\"/>" } else { "<c:bubble3D val=\"0\"/>" };
+                let _ = write!(x, "<c:dPt><c:idx val=\"{idx}\"/>{extra}<c:spPr><a:solidFill>{c}</a:solidFill></c:spPr></c:dPt>");
+            }
+        }
     }
     // A typed label format needs the series' own dLbls (after dPt, before trendline in every
     // series type written here).
