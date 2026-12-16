@@ -149,13 +149,13 @@ pub(super) fn cf_rule_xml(cf: &CondFormat, priority: u32, out: &mut Out) -> Stri
             b.push_str("</colorScale>");
             format!("<cfRule type=\"colorScale\" priority=\"{priority}\"{stop}>{b}</cfRule>")
         }
-        CfRule::DataBar { min, max, color, show_value, gradient } => format!(
+        CfRule::DataBar { min, max, color, show_value, .. } => format!(
             "<cfRule type=\"dataBar\" priority=\"{priority}\"{stop}><dataBar{}>{}{}<color {}/></dataBar>{}</cfRule>",
             if *show_value { "" } else { " showValue=\"0\"" },
             cfvo_xml(min),
             cfvo_xml(max),
             if *color == Color::Auto { "rgb=\"FF638EC6\"".to_string() } else { color_attrs(color) },
-            if *gradient { String::new() } else { solid_bar_ext(priority) }
+            if needs_x14_bar(&cf.rule) { solid_bar_ext(priority) } else { String::new() }
         ),
         CfRule::IconSet { set, thresholds, reverse, show_value } => {
             let mut b = format!("<iconSet iconSet=\"{}\"", esc_attr(set));
@@ -183,15 +183,36 @@ pub(super) fn cf_rule_xml(cf: &CondFormat, priority: u32, out: &mut Out) -> Stri
     }
 }
 
-/// The x14 rule a solid data bar's `cfRule` links to (it holds the fill); `None` for other rules.
-/// GridCraft draws negative values in the bar's colour from the low end, with no axis; the x14
-/// defaults are an automatic axis and a separate negative colour, so both are written out.
+/// Whether a data bar needs its Excel 2010 rule: a solid fill, a negative colour or an axis.
+fn needs_x14_bar(rule: &CfRule) -> bool {
+    matches!(rule, CfRule::DataBar { gradient, negative, axis, .. } if !*gradient || negative.is_some() || *axis != DataBarAxis::None)
+}
+
+/// The x14 rule a data bar's `cfRule` links to (it holds the fill style, negative colour and
+/// axis); `None` for other rules and for plain gradient bars. A bar without a negative colour
+/// writes `negativeBarColorSameAsPositive`, one without an axis `axisPosition="none"`: the x14
+/// defaults are a separate negative colour and an automatic axis, so both are written out.
 pub(super) fn solid_bar_x14(cf: &CondFormat, priority: u32) -> Option<String> {
-    let CfRule::DataBar { min, max, gradient: false, .. } = &cf.rule else { return None };
+    let CfRule::DataBar { min, max, gradient, negative, axis, .. } = &cf.rule else { return None };
+    if !needs_x14_bar(&cf.rule) {
+        return None;
+    }
     let (id, lo, hi) = (solid_bar_id(priority), x14_cfvo(min), x14_cfvo(max));
-    Some(format!(
-        "<x14:cfRule type=\"dataBar\" id=\"{id}\"><x14:dataBar gradient=\"0\" negativeBarColorSameAsPositive=\"1\" axisPosition=\"none\">{lo}{hi}</x14:dataBar></x14:cfRule>"
-    ))
+    let mut attrs = String::new();
+    if !*gradient {
+        attrs.push_str(" gradient=\"0\"");
+    }
+    if negative.is_none() {
+        attrs.push_str(" negativeBarColorSameAsPositive=\"1\"");
+    }
+    attrs.push_str(match axis {
+        DataBarAxis::None => " axisPosition=\"none\"",
+        DataBarAxis::Automatic => "",
+        DataBarAxis::Midpoint => " axisPosition=\"middle\"",
+    });
+    let neg = negative.as_ref().map(|c| format!("<x14:negativeFillColor {}/>", color_attrs(c))).unwrap_or_default();
+    let axis_color = if *axis == DataBarAxis::None { "" } else { "<x14:axisColor rgb=\"FF000000\"/>" };
+    Some(format!("<x14:cfRule type=\"dataBar\" id=\"{id}\"><x14:dataBar{attrs}>{lo}{hi}{neg}{axis_color}</x14:dataBar></x14:cfRule>"))
 }
 
 /// Whether formula `f` refers to a sheet other than `own`, and whether it refers to a 3-D span of

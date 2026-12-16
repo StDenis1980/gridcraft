@@ -176,6 +176,8 @@ fn sample() -> Workbook {
             color: Color::Rgb(0x638EC6),
             gradient: true,
             show_value: false,
+            negative: Some(Color::Rgb(0xC00000)),
+            axis: DataBarAxis::Midpoint,
         },
         CfRule::IconSet {
             set: "3Arrows".into(),
@@ -2035,8 +2037,15 @@ fn solid_data_bar_survives_with_sparklines_and_gradient_neighbours() {
     let mut wb = Workbook::new();
     let s = wb.sheet_mut(0).unwrap();
     s.set_value(at("A1"), Value::Number(1.0));
-    let bar =
-        |gradient: bool, max: CfValueKind| CfRule::DataBar { min: CfValueKind::Min, max, color: Color::Rgb(0x638EC6), gradient, show_value: true };
+    let bar = |gradient: bool, max: CfValueKind| CfRule::DataBar {
+        min: CfValueKind::Min,
+        max,
+        color: Color::Rgb(0x638EC6),
+        gradient,
+        show_value: true,
+        negative: None,
+        axis: DataBarAxis::None,
+    };
     let rules = [(true, "A1", CfValueKind::Max), (false, "B1", CfValueKind::Formula("$C$1".into())), (false, "D1:D3", CfValueKind::Number(9.0))];
     for (i, (gradient, range, max)) in rules.into_iter().enumerate() {
         s.cond_formats.push(CondFormat { ranges: vec![rr(range)], rule: bar(gradient, max), priority: i as u32 + 1, stop_if_true: false });
@@ -2056,6 +2065,49 @@ fn solid_data_bar_survives_with_sparklines_and_gradient_neighbours() {
     let b = &back.sheets[0];
     assert_eq!(b.cond_formats, wb.sheets[0].cond_formats);
     assert_eq!(b.sparklines.len(), 1);
+}
+
+/// An Excel data bar's x14 settings: the axis and the colour of negative bars survive a save, and a
+/// file from Excel (an automatic axis and a red negative colour by default) reads as such.
+#[test]
+fn data_bar_axis_and_negative_colour_round_trip() {
+    let mut wb = Workbook::new();
+    let s = wb.sheet_mut(0).unwrap();
+    s.set_value(at("A1"), Value::Number(-1.0));
+    let bar = |negative: Option<Color>, axis: DataBarAxis| CfRule::DataBar {
+        min: CfValueKind::Min,
+        max: CfValueKind::Max,
+        color: Color::Rgb(0x638EC6),
+        gradient: true,
+        show_value: true,
+        negative,
+        axis,
+    };
+    let rules = [
+        ("A1", Some(Color::Rgb(0xC00000)), DataBarAxis::Automatic),
+        ("B1", None, DataBarAxis::Midpoint),
+        ("C1", Some(Color::Rgb(0xFF0000)), DataBarAxis::None),
+    ];
+    for (i, (range, neg, axis)) in rules.into_iter().enumerate() {
+        s.cond_formats.push(CondFormat { ranges: vec![rr(range)], rule: bar(neg, axis), priority: i as u32 + 1, stop_if_true: false });
+    }
+    let bytes = write_xlsx(&wb).unwrap();
+    let (back, rep) = read_xlsx(&bytes).unwrap();
+    assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);
+    assert_eq!(back.sheets[0].cond_formats, wb.sheets[0].cond_formats);
+}
+
+#[test]
+fn an_excel_data_bar_defaults_to_an_automatic_axis_and_red_negatives() {
+    let sheet = r#"<sheetData/>
+  <conditionalFormatting sqref="B1:B5"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar><extLst><ext uri="{B025F937-C7B1-47D3-B67F-A62EFF666E3E}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:id>{00000000-0000-0000-0000-00000000000A}</x14:id></ext></extLst></cfRule></conditionalFormatting>
+  <extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:conditionalFormattings>
+    <x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:cfRule type="dataBar" id="{00000000-0000-0000-0000-00000000000A}"><x14:dataBar><x14:cfvo type="autoMin"/><x14:cfvo type="autoMax"/><x14:negativeFillColor rgb="FFFF0000"/><x14:axisColor rgb="FF000000"/></x14:dataBar></x14:cfRule><xm:sqref>B1:B5</xm:sqref></x14:conditionalFormatting>
+  </x14:conditionalFormattings></ext></extLst>"#;
+    let (wb, rep) = read_xlsx(&super::minimal(sheet, &[], "", "")).unwrap();
+    let cf = &wb.sheet(0).unwrap().cond_formats[0];
+    assert!(matches!(&cf.rule, CfRule::DataBar { negative: Some(Color::Rgb(0xFF0000)), axis: DataBarAxis::Automatic, .. }), "{:?}", cf.rule);
+    assert!(!rep.warnings.iter().any(|w| w.contains("conditional format")), "{:?}", rep.warnings);
 }
 
 #[test]

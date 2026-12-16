@@ -146,6 +146,18 @@ pub enum CfOperator {
     LessOrEqual,
 }
 
+/// Where a data bar's axis lies (`axisPosition` of the Excel 2010 data bar).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DataBarAxis {
+    /// No axis: every bar starts at the left edge (Excel 2007 bars).
+    #[default]
+    None,
+    /// The axis lies at zero when the data has negative values, else at the left edge.
+    Automatic,
+    /// The axis lies in the middle of the cell.
+    Midpoint,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum CfValueKind {
     Min,
@@ -231,6 +243,12 @@ pub enum CfRule {
         color: Color,
         gradient: bool,
         show_value: bool,
+        /// Fill of bars for negative values; `None` draws them in `color`.
+        #[serde(default)]
+        negative: Option<Color>,
+        /// Where the bars start: at the low end, or from an axis through zero or the middle.
+        #[serde(default)]
+        axis: DataBarAxis,
     },
     /// Icon set name (`3Arrows`, `3TrafficLights1`, `4Rating`, `5Quarters`…).
     IconSet {

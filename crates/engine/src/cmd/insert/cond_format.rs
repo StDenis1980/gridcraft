@@ -276,6 +276,16 @@ fn cf_rule(rule: &Json, cmd: &str) -> Result<CfRule> {
             color: crate::cmd::format::color_param(rule.get("color")).unwrap_or(Color::rgb(0x63, 0x8E, 0xC6)),
             gradient: rule.get("gradient").and_then(Json::as_bool).unwrap_or(true),
             show_value: true,
+            negative: match rule.get("negativeColor") {
+                Some(Json::Null) | None => None,
+                other => crate::cmd::format::color_param(other),
+            },
+            axis: match rule.get("axis").and_then(Json::as_str) {
+                None | Some("none") => gridcraft_model::DataBarAxis::None,
+                Some("automatic") => gridcraft_model::DataBarAxis::Automatic,
+                Some("middle") => gridcraft_model::DataBarAxis::Midpoint,
+                Some(other) => return Err(bad(cmd, format!("unknown data bar axis `{other}` (none, automatic or middle)"))),
+            },
         }),
         "iconSet" => Ok(CfRule::IconSet {
             set: g("set").unwrap_or_else(|| "3TrafficLights1".into()),

@@ -5,8 +5,46 @@ use std::collections::{HashMap, HashSet};
 
 use gridcraft_core::{CellRef, RangeRef, Value, compare};
 use gridcraft_model::{
-    CfOperator, CfRule, CfValueKind, Color, CondFormat, PatternType, Sheet, Style, Table, Underline, Workbook, default_icon_thresholds,
+    CfOperator, CfRule, CfValueKind, Color, CondFormat, DataBarAxis, PatternType, Sheet, Style, Table, Underline, Workbook, default_icon_thresholds,
 };
+
+/// A data bar as drawn in one cell: the span `start..end` of the cell width (fractions 0..=1), its
+/// colour and fill, and where the axis is drawn (a fraction of the width) when the bar has one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarLook {
+    pub start: f32,
+    pub end: f32,
+    pub rgb: [u8; 3],
+    pub gradient: bool,
+    pub axis: Option<f32>,
+}
+
+/// The span of a data bar for value `n` between the thresholds `lo` and `hi`, and the axis position.
+/// Without an axis every bar starts at the left edge and is at least a tenth wide (like Excel 2007
+/// bars); with one, bars grow right from it for positive values and left for negative ones.
+fn bar_span(n: f64, lo: f64, hi: f64, axis: DataBarAxis) -> (f32, f32, Option<f32>) {
+    if axis == DataBarAxis::None {
+        let lo = if lo > 0.0 { 0.0 } else { lo };
+        let frac = if hi > lo { ((n - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 1.0 };
+        return (0.0, (frac as f32) * 0.9 + 0.1 * (frac > 0.0) as u8 as f32, None);
+    }
+    let (lo, hi) = match axis {
+        DataBarAxis::Midpoint => {
+            let span = lo.abs().max(hi.abs());
+            (-span, span)
+        }
+        _ => (lo.min(0.0), hi.max(0.0)),
+    };
+    if hi <= lo {
+        return (0.0, 1.0, None);
+    }
+    let at = |x: f64| ((x - lo) / (hi - lo)).clamp(0.0, 1.0) as f32;
+    let zero = at(0.0);
+    let p = at(n);
+    // The axis shows only when there is room on both sides of it.
+    let axis_at = (zero > 0.0 && zero < 1.0).then_some(zero);
+    (zero.min(p), zero.max(p), axis_at)
+}
 
 /// The conditional look of one cell.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -15,8 +53,8 @@ pub struct CfLook {
     pub style: Option<Style>,
     /// Fill from a colour scale (RGB).
     pub scale_fill: Option<[u8; 3]>,
-    /// Data bar: fraction 0..=1 of the cell width, colour, gradient.
-    pub bar: Option<(f32, [u8; 3], bool)>,
+    /// Data bar.
+    pub bar: Option<BarLook>,
     /// Icon: set name and index (0 = lowest).
     pub icon: Option<(String, usize)>,
     pub hide_value: bool,
@@ -356,18 +394,18 @@ impl CfCache {
                     }
                     None
                 }
-                CfRule::DataBar { min, max, color, gradient, show_value } => {
+                CfRule::DataBar { min, max, color, gradient, show_value, negative, axis } => {
                     if let Some(n) = v.as_f64() {
                         let lo = threshold(wb, sheet, c, st, min);
                         let hi = threshold(wb, sheet, c, st, max);
-                        let lo = if lo > 0.0 { 0.0 } else { lo };
-                        let frac = if hi > lo { ((n - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 1.0 };
                         if out.bar.is_none() {
-                            out.bar = Some((
-                                (frac as f32) * 0.9 + 0.1 * (frac > 0.0) as u8 as f32,
-                                color.resolve(&wb.theme).unwrap_or([0x63, 0x8E, 0xC6]),
-                                *gradient,
-                            ));
+                            let positive = color.resolve(&wb.theme).unwrap_or([0x63, 0x8E, 0xC6]);
+                            let rgb = match negative {
+                                Some(neg) if n < 0.0 => neg.resolve(&wb.theme).unwrap_or([0xFF, 0x00, 0x00]),
+                                _ => positive,
+                            };
+                            let (start, end, axis_at) = bar_span(n, lo, hi, *axis);
+                            out.bar = Some(BarLook { start, end, rgb, gradient: *gradient, axis: axis_at });
                             out.hide_value |= !show_value;
                             any = true;
                         }
@@ -796,5 +834,43 @@ mod tests {
         assert_eq!([look("C1"), look("C2"), look("C3")], [false, true, false]);
         // Does not contain "a": #N/A and xyz, not abc.
         assert_eq!([look("D1"), look("D2"), look("D3")], [true, false, true]);
+    }
+}
+
+#[cfg(test)]
+mod bar_tests {
+    use super::*;
+
+    #[test]
+    fn bars_with_an_axis_grow_from_it_in_opposite_directions() {
+        let (ps, pe, axis) = bar_span(5.0, -10.0, 10.0, DataBarAxis::Automatic);
+        let (ns, ne, _) = bar_span(-5.0, -10.0, 10.0, DataBarAxis::Automatic);
+        let axis = axis.expect("an axis between negative and positive values");
+        assert_eq!(ps, axis);
+        assert_eq!(ne, axis);
+        assert!(pe > ps && ns < ne);
+    }
+
+    #[test]
+    fn bars_without_an_axis_start_at_the_left_edge_and_grow_with_the_value() {
+        let (s1, e1, a1) = bar_span(2.0, 0.0, 10.0, DataBarAxis::None);
+        let (s2, e2, _) = bar_span(8.0, 0.0, 10.0, DataBarAxis::None);
+        assert_eq!((s1, s2, a1), (0.0, 0.0, None));
+        assert!(e2 > e1 && e1 > 0.0);
+    }
+
+    #[test]
+    fn an_automatic_axis_stays_at_the_left_when_nothing_is_negative() {
+        let (s, e, axis) = bar_span(4.0, 0.0, 10.0, DataBarAxis::Automatic);
+        assert_eq!((s, axis), (0.0, None));
+        assert!(e > 0.0);
+    }
+
+    #[test]
+    fn a_midpoint_axis_is_centred_whatever_the_range() {
+        let (s, e, axis) = bar_span(3.0, -2.0, 10.0, DataBarAxis::Midpoint);
+        assert_eq!(axis, Some(0.5));
+        assert_eq!(s, 0.5);
+        assert!(e > s);
     }
 }
