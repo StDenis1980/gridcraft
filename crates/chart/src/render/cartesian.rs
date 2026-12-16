@@ -268,6 +268,16 @@ fn axis_scales(chart: &Chart, data: &ChartData, fams: &[Fam], sec: &[bool], span
             // Lines contribute only their top value, bars both ends (no per-point `Vec`).
             spans.get(*i).into_iter().flatten().flatten().flat_map(move |(b, t)| [*b, *t].into_iter().skip(usize::from(line)))
         }));
+        // Error bars widen the automatic range, as in Excel.
+        let range = value_range(range.into_iter().flat_map(|(lo, hi)| [lo, hi]).chain(members.iter().flat_map(|i| {
+            let row = spans.get(*i).map(Vec::as_slice).unwrap_or_default();
+            data.series.get(*i).into_iter().flat_map(|s| s.error_bars.iter().filter(|b| !b.x)).flat_map(move |b| {
+                row.iter()
+                    .enumerate()
+                    .filter_map(|(j, sp)| sp.map(|(_, t)| (j, t)))
+                    .flat_map(move |(j, t)| [t + b.plus.get(j).copied().unwrap_or(0.0), t - b.minus.get(j).copied().unwrap_or(0.0)])
+            })
+        })));
         let (lo, hi) = range.unwrap_or((0.0, 0.0));
         let typed = if axis { chart.axis_number_formats.y2.as_deref() } else { chart.axis_number_formats.y.as_deref() };
         let (scale, fmt) = if all100 {
@@ -486,6 +496,9 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
             ctx.text(x, y, &t, LABEL_SIZE, TEXT, (HAlign::Center, VAlign::Bottom));
         }
     }
+    // Error bars hang on each point (on a stack's top for stacked series).
+    let geometry = BarGeometry { bw, nslots, horizontal, fams: &fams, slot_of: &slot_of, spans: &spans };
+    draw_value_error_bars(ctx, data, &geometry, &center, &|i, v| vpos(v, &scale_of(i)));
     // Trendlines on top: x is the category number 1..n.
     let mut trend_labels = Vec::new();
     for (i, s) in data.series.iter().enumerate() {
@@ -506,6 +519,51 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
     }
     draw_trend_labels(ctx, plot, &trend_labels);
     super::table::draw(ctx, chart, data, plot, table.as_ref());
+}
+
+/// Where the bars and lines of a cartesian chart sit, for placing what hangs on them.
+struct BarGeometry<'a> {
+    bw: f32,
+    nslots: f32,
+    horizontal: bool,
+    fams: &'a [Fam],
+    slot_of: &'a [usize],
+    spans: &'a [Vec<Option<(f64, f64)>>],
+}
+
+/// Error bars along the value axis of a column, bar, line or area series; `center(j)` is category
+/// `j`'s middle and `vpos(i, v)` places value `v` on series `i`'s axis.
+fn draw_value_error_bars(ctx: &mut Ctx, data: &ChartData, g: &BarGeometry, center: &dyn Fn(usize) -> f32, vpos: &dyn Fn(usize, f64) -> f32) {
+    for (i, s) in data.series.iter().enumerate() {
+        let Some(row) = g.spans.get(i) else { continue };
+        let fam = g.fams.get(i).copied().unwrap_or(Fam::Col);
+        let k = g.slot_of.get(i).copied().unwrap_or(0) as f32;
+        for b in s.error_bars.iter().filter(|b| !b.x) {
+            for (j, sp) in row.iter().enumerate().take(MAX_ERROR_BARS) {
+                let (Some((_, top)), Some(_)) = (sp, s.values.get(j).copied().flatten()) else { continue };
+                let along =
+                    if is_col(fam) { BarSink::new(g.bw, g.horizontal, s.color, None, g.nslots, k).pos(center(j)) + g.bw / 2.0 } else { center(j) };
+                let hi = vpos(i, top + b.plus.get(j).copied().unwrap_or(0.0));
+                let lo = vpos(i, top - b.minus.get(j).copied().unwrap_or(0.0));
+                error_bar(ctx, b, along, lo, hi, g.horizontal, g.bw.clamp(4.0, 12.0) * 0.4);
+            }
+        }
+    }
+}
+
+/// Most points per series that get an error bar (each is a few primitives).
+const MAX_ERROR_BARS: usize = 5_000;
+
+/// One error bar: a line across the value axis from `lo` to `hi` at `along` on the other axis, with
+/// a cap of half-width `cap` at each end. `across` is true when the value axis runs sideways.
+fn error_bar(ctx: &mut Ctx, b: &crate::ErrorBarData, along: f32, lo: f32, hi: f32, across: bool, cap: f32) {
+    let at = |v: f32, a: f32| if across { [v, a] } else { [a, v] };
+    ctx.out.push(Prim::Line { pts: vec![at(lo, along), at(hi, along)], color: b.color, width: 1.0, dash: false });
+    if b.end_cap && (lo - hi).abs() > 0.0 {
+        for end in [lo, hi] {
+            ctx.out.push(Prim::Line { pts: vec![at(end, along - cap), at(end, along + cap)], color: b.color, width: 1.0, dash: false });
+        }
+    }
 }
 
 // ---------------------------------------------------------------- scatter & bubble
@@ -536,7 +594,26 @@ pub(super) fn scatter(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx) 
             xhi = xhi.max(hi + max_forward(s));
         }
     }
-    let Some((ylo, yhi)) = value_range(all.iter().flatten().flatten().map(|p| p.1)) else { return };
+    // Error bars widen the automatic ranges, as in Excel.
+    let reach = |along_x: bool| {
+        data.series.iter().zip(&all).flat_map(move |(s, pts)| {
+            s.error_bars.iter().filter(move |b| b.x == along_x).flat_map(move |b| {
+                pts.iter()
+                    .enumerate()
+                    .filter_map(move |(j, p)| p.map(|p| (j, if along_x { p.0 } else { p.1 })))
+                    .flat_map(move |(j, v)| [v + b.plus.get(j).copied().unwrap_or(0.0), v - b.minus.get(j).copied().unwrap_or(0.0)])
+            })
+        })
+    };
+    if let Some((lo, hi)) = value_range(reach(true)) {
+        xlo = xlo.min(lo);
+        xhi = xhi.max(hi);
+    }
+    let Some((mut ylo, mut yhi)) = value_range(all.iter().flatten().flatten().map(|p| p.1)) else { return };
+    if let Some((lo, hi)) = value_range(reach(false)) {
+        ylo = ylo.min(lo);
+        yhi = yhi.max(hi);
+    }
     let min_pos = |f: &dyn Fn(&(f64, f64)) -> f64| {
         all.iter().flatten().flatten().map(f).filter(|v| *v > 0.0).fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.min(v))))
     };
@@ -589,6 +666,21 @@ pub(super) fn scatter(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx) 
             for (p, raw) in px.iter().zip(pts) {
                 if let (Some(p), Some((_, y))) = (p, raw) {
                     ctx.text(p[0], p[1] - 6.0, &fl.format(*y, None), LABEL_SIZE, TEXT, (HAlign::Center, VAlign::Bottom));
+                }
+            }
+        }
+    }
+    for (s, pts) in data.series.iter().zip(&all) {
+        for b in &s.error_bars {
+            for (j, p) in pts.iter().enumerate().take(MAX_ERROR_BARS) {
+                let Some((x, y)) = p else { continue };
+                let (plus, minus) = (b.plus.get(j).copied().unwrap_or(0.0), b.minus.get(j).copied().unwrap_or(0.0));
+                if b.x {
+                    let (lo, hi) = (map((x - minus, *y))[0], map((x + plus, *y))[0]);
+                    error_bar(ctx, b, map((*x, *y))[1], lo, hi, true, 4.0);
+                } else {
+                    let (lo, hi) = (map((*x, y - minus))[1], map((*x, y + plus))[1]);
+                    error_bar(ctx, b, map((*x, *y))[0], lo, hi, false, 4.0);
                 }
             }
         }

@@ -170,6 +170,16 @@ pub(crate) fn sanitize(d: &ChartData) -> ChartData {
                 trendlines: s.trendlines.iter().take(MAX_TRENDLINES).cloned().collect(),
                 number_format: s.number_format.clone(),
                 label_number_format: s.label_number_format.clone(),
+                error_bars: s
+                    .error_bars
+                    .iter()
+                    .take(2)
+                    .map(|b| crate::ErrorBarData {
+                        plus: b.plus.iter().take(MAX_POINTS).map(|v| clean(*v).abs()).collect(),
+                        minus: b.minus.iter().take(MAX_POINTS).map(|v| clean(*v).abs()).collect(),
+                        ..b.clone()
+                    })
+                    .collect(),
             })
             .collect(),
     }

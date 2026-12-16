@@ -457,6 +457,7 @@ fn sample() -> Workbook {
             label_number_format: None,
             number_format: None,
             innermost_categories: false,
+            error_bars: Default::default(),
         }],
         legend: LegendPos::Bottom,
         data_labels: true,

@@ -587,6 +587,54 @@ pub struct Series {
     /// cache of every level; a PivotChart reads that back with this flag set again.
     #[serde(default)]
     pub innermost_categories: bool,
+    /// Error bars: the value direction and, on scatter and bubble charts, X as well.
+    #[serde(default)]
+    pub error_bars: Vec<ErrorBars>,
+}
+
+/// Which sides of a point an error bar reaches (`c:errBarType`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ErrorBarDirection {
+    #[default]
+    Both,
+    Plus,
+    Minus,
+}
+
+/// How far an error bar reaches (`c:errValType`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum ErrorBarAmount {
+    /// The same distance for every point.
+    Fixed(f64),
+    /// This percentage of each point's value.
+    Percent(f64),
+    /// This many standard deviations of the series.
+    StdDev(f64),
+    /// The standard error of the series.
+    StdErr,
+    /// Values from cells or an array constant (`{1,2,3}`); one value applies to every point. An
+    /// empty or missing side is 0.
+    Custom { plus: Option<String>, minus: Option<String> },
+}
+
+/// Error bars on a series (`c:errBars`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ErrorBars {
+    /// Bars along X (scatter and bubble charts only); otherwise along the values.
+    pub x: bool,
+    pub direction: ErrorBarDirection,
+    pub amount: ErrorBarAmount,
+    /// A cap across the end of each bar (`c:noEndCap` = 0).
+    pub end_cap: bool,
+    /// Line colour; `None` = dark grey.
+    pub color: Option<Color>,
+}
+
+impl ErrorBars {
+    /// Excel's default: both directions, with end caps, a fixed value of 1.
+    pub fn new(amount: ErrorBarAmount) -> Self {
+        Self { x: false, direction: ErrorBarDirection::Both, amount, end_cap: true, color: None }
+    }
 }
 
 /// Regression a trendline fits (`c:trendlineType`).
