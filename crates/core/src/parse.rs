@@ -478,7 +478,7 @@ pub fn delocalize_input(s: &str, region: &Region) -> Option<String> {
     }
     // Booleans as the Spanish, Ukrainian and Czech interfaces write them, in any case (`істина`).
     // By the region's language: Swiss German, French and Italian type them as in Germany, France
-    // and Italy.
+    // and Italy; Portuguese (Brazil and Portugal) types VERDADEIRO and FALSO.
     let booleans = match region.tag.split('-').next().unwrap_or("") {
         "es" => Some(("VERDADERO", "FALSO")),
         "uk" => Some(("ІСТИНА", "ХИБНІСТЬ")),
@@ -488,6 +488,7 @@ pub fn delocalize_input(s: &str, region: &Region) -> Option<String> {
         "it" => Some(("VERO", "FALSO")),
         "fr" => Some(("VRAI", "FAUX")),
         "de" => Some(("WAHR", "FALSCH")),
+        "pt" => Some(("VERDADEIRO", "FALSO")),
         // Romanian and Lithuanian formulas keep the English names, so TRUE and FALSE; so do the
         // regions whose formula language the fork doesn't translate.
         _ => None,

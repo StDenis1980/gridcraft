@@ -147,3 +147,28 @@ fn polish_formulas_are_stored_in_english() {
     let shown = |src: &str| print_input(&gridcraft_formula::parse(src).unwrap(), locale, |_| false).unwrap();
     assert_eq!(shown("IF(A1>0.5,TRUE,SUMIFS(B:B,A:A,1))"), "JEŻELI(A1>0,5;PRAWDA;SUMA.WARUNKÓW(B:B;A:A;1))");
 }
+
+#[test]
+fn portuguese_variants_share_most_names_and_differ_in_some() {
+    let (br, pt) = (FormulaLocale::PtBr, FormulaLocale::PtPt);
+    // Names both variants write the same way.
+    for (src, expected) in [
+        ("=soma(A1:A10)", "SUM(A1:A10)"),
+        ("SE(A1>0;\"Sim\";\"Não\")", "IF(A1>0,\"Sim\",\"Não\")"),
+        ("PROCV(A2;D:E;2;FALSO)", "VLOOKUP(A2,D:E,2,FALSE)"),
+        ("ARRED(MÉDIA(1;2,5);1)", "ROUND(AVERAGE(1,2.5),1)"),
+        ("{1\\2;VERDADEIRO\\FALSO}", "{1,2;TRUE,FALSE}"),
+    ] {
+        assert_eq!(input(src, br), expected, "{src}");
+        assert_eq!(input(src, pt), expected, "{src}");
+    }
+    // Names that differ.
+    assert_eq!(input("SEERRO(1;2)+CONT.SE(A:A;1)", br), "IFERROR(1,2)+COUNTIF(A:A,1)");
+    assert_eq!(input("SE.ERRO(1;2)+CONTAR.SE(A:A;1)", pt), "IFERROR(1,2)+COUNTIF(A:A,1)");
+    // Another variant's spelling is not read as the function.
+    assert!(!input("SE.ERRO(1;2)", br).starts_with("IFERROR"));
+    assert!(!input("SEERRO(1;2)", pt).starts_with("IFERROR"));
+    let shown = |src: &str, l| print_input(&gridcraft_formula::parse(src).unwrap(), l, |_| false).unwrap();
+    assert_eq!(shown("IF(A1>0.5,TRUE,SUMIFS(B:B,A:A,1))", br), "SE(A1>0,5;VERDADEIRO;SOMASES(B:B;A:A;1))");
+    assert_eq!(shown("IF(A1>0.5,TRUE,SUMIFS(B:B,A:A,1))", pt), "SE(A1>0,5;VERDADEIRO;SOMA.SE.S(B:B;A:A;1))");
+}

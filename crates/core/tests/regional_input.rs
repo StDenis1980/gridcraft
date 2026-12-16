@@ -213,3 +213,24 @@ fn polish_numbers_dates_and_booleans() {
     assert_eq!(number("5.11.2026", r), serial(2026, 11, 5));
     assert_eq!(read("fałsz", r).0, Value::Bool(false));
 }
+
+#[test]
+fn portuguese_regions_read_a_decimal_comma_and_write_their_own_money() {
+    let serial = |y, m, d| gridcraft_core::date::serial_from_ymd(DateSystem::D1900, y, m, d);
+    let (br, pt) = (gridcraft_core::region::lookup("pt-BR"), gridcraft_core::region::lookup("pt-PT"));
+    assert_eq!((br.tag, pt.tag), ("pt-BR", "pt-PT"));
+    for r in [br, pt] {
+        assert_eq!(number("1,5", r), Some(1.5), "{}", r.tag);
+        assert_eq!(number("5/11/2026", r), serial(2026, 11, 5), "{}", r.tag);
+        assert_eq!(read("verdadeiro", r).0, Value::Bool(true), "{}", r.tag);
+        assert_eq!(r.decimal, ',');
+    }
+    assert_eq!(read("1.234,50", br), (Value::Number(1234.5), Some("#,##0.00")));
+    assert_eq!(read("1\u{a0}234,50", pt), (Value::Number(1234.5), Some("#,##0.00")));
+    assert_eq!(read("12,50 €", pt), (Value::Number(12.5), Some("#,##0.00 \"€\"")));
+    // Brazil writes the symbol first and Portugal after the amount.
+    assert!(br.currency_format.contains("R$") && br.currency_first());
+    assert!(pt.currency_format.contains('€') && !pt.currency_first());
+    // A dot-grouped number is Brazilian; in Portugal a dot is not a group.
+    assert!(matches!(read("1.234,50", pt).0, Value::Text(_)));
+}

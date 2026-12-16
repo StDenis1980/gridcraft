@@ -1,5 +1,5 @@
 # Tinta Office: translations of the desktop entry and AppStream metadata (packaging/linux/tinta-l10n.py).
-# language<TAB>release's English, exactly as in the files<TAB>translation. AI-made (Claude), not reviewed by native speakers.
+# language<TAB>release's English, exactly as in the files<TAB>translation. AI-made (Claude), not reviewed by native speakers. `pt` is European Portuguese (pt-PT); `pt_BR` is Brazilian.
 
 uk	Spreadsheet	Електронні таблиці
 es	Spreadsheet	Hoja de cálculo
@@ -15,6 +15,7 @@ ca@valencia	Spreadsheet	Full de càlcul
 gl	Spreadsheet	Folla de cálculo
 eu	Spreadsheet	Kalkulu-orria
 pt	Spreadsheet	Folha de cálculo
+pt_BR	Spreadsheet	Planilha
 uk	Calculate, analyse and chart data in workbooks	Обчислюйте, аналізуйте дані й будуйте діаграми в робочих книгах
 es	Calculate, analyse and chart data in workbooks	Calcula, analiza y representa en gráficos los datos de tus libros
 pl	Calculate, analyse and chart data in workbooks	Obliczaj, analizuj i przedstawiaj dane na wykresach w skoroszytach
@@ -29,6 +30,7 @@ ca@valencia	Calculate, analyse and chart data in workbooks	Calculeu, analitzeu i
 gl	Calculate, analyse and chart data in workbooks	Calcula, analiza e representa en gráficos os datos dos libros
 eu	Calculate, analyse and chart data in workbooks	Kalkulatu, aztertu eta irudikatu diagrametan liburuetako datuak
 pt	Calculate, analyse and chart data in workbooks	Calcule, analise e represente em gráficos os dados dos livros
+pt_BR	Calculate, analyse and chart data in workbooks	Calcule, analise e represente em gráficos os dados das pastas de trabalho
 uk	spreadsheet;workbook;sheet;table;formula;chart;pivot;xlsx;xlsb;ods;csv;tsv;excel;	таблиця;електронна таблиця;робоча книга;аркуш;формула;діаграма;зведена таблиця;xlsx;xlsb;ods;csv;tsv;excel;
 es	spreadsheet;workbook;sheet;table;formula;chart;pivot;xlsx;xlsb;ods;csv;tsv;excel;	hoja de cálculo;libro;hoja;tabla;fórmula;gráfico;tabla dinámica;xlsx;xlsb;ods;csv;tsv;excel;
 pl	spreadsheet;workbook;sheet;table;formula;chart;pivot;xlsx;xlsb;ods;csv;tsv;excel;	arkusz kalkulacyjny;skoroszyt;arkusz;tabela;formuła;wykres;tabela przestawna;xlsx;xlsb;ods;csv;tsv;excel;
@@ -43,6 +45,7 @@ ca@valencia	spreadsheet;workbook;sheet;table;formula;chart;pivot;xlsx;xlsb;ods;c
 gl	spreadsheet;workbook;sheet;table;formula;chart;pivot;xlsx;xlsb;ods;csv;tsv;excel;	folla de cálculo;libro;folla;táboa;fórmula;gráfico;táboa dinámica;xlsx;xlsb;ods;csv;tsv;excel;
 eu	spreadsheet;workbook;sheet;table;formula;chart;pivot;xlsx;xlsb;ods;csv;tsv;excel;	kalkulu-orria;liburua;orria;taula;formula;diagrama;taula dinamikoa;xlsx;xlsb;ods;csv;tsv;excel;
 pt	spreadsheet;workbook;sheet;table;formula;chart;pivot;xlsx;xlsb;ods;csv;tsv;excel;	folha de cálculo;livro;folha;tabela;fórmula;gráfico;tabela dinâmica;xlsx;xlsb;ods;csv;tsv;excel;
+pt_BR	spreadsheet;workbook;sheet;table;formula;chart;pivot;xlsx;xlsb;ods;csv;tsv;excel;	planilha;pasta de trabalho;folha;tabela;fórmula;gráfico;tabela dinâmica;xlsx;xlsb;ods;csv;tsv;excel;
 uk	GridCraft is an open-source, native spreadsheet. It opens and saves .xlsx workbooks and CSV/TSV files, evaluates hundreds of worksheet functions, and formats, sorts, filters and charts your data.	Tinta Calculo — відкрита нативна програма електронних таблиць. Вона відкриває й зберігає робочі книги .xlsx і файли CSV/TSV, обчислює сотні функцій аркуша, а також форматує, сортує, фільтрує ваші дані й будує за ними діаграми.
 es	GridCraft is an open-source, native spreadsheet. It opens and saves .xlsx workbooks and CSV/TSV files, evaluates hundreds of worksheet functions, and formats, sorts, filters and charts your data.	Tinta Calculo es una hoja de cálculo nativa y de código abierto. Abre y guarda libros .xlsx y archivos CSV/TSV, calcula cientos de funciones de hoja de cálculo y da formato, ordena, filtra y representa en gráficos tus datos.
 pl	GridCraft is an open-source, native spreadsheet. It opens and saves .xlsx workbooks and CSV/TSV files, evaluates hundreds of worksheet functions, and formats, sorts, filters and charts your data.	Tinta Calculo to otwarty, natywny arkusz kalkulacyjny. Otwiera i zapisuje skoroszyty .xlsx oraz pliki CSV/TSV, oblicza setki funkcji arkusza, a także formatuje, sortuje, filtruje i przedstawia Twoje dane na wykresach.
@@ -57,6 +60,7 @@ ca@valencia	GridCraft is an open-source, native spreadsheet. It opens and saves 
 gl	GridCraft is an open-source, native spreadsheet. It opens and saves .xlsx workbooks and CSV/TSV files, evaluates hundreds of worksheet functions, and formats, sorts, filters and charts your data.	Tinta Calculo é unha folla de cálculo nativa e de código aberto. Abre e garda libros .xlsx e ficheiros CSV/TSV, calcula centos de funcións de folla de cálculo e dá formato, ordena, filtra e representa en gráficos os teus datos.
 eu	GridCraft is an open-source, native spreadsheet. It opens and saves .xlsx workbooks and CSV/TSV files, evaluates hundreds of worksheet functions, and formats, sorts, filters and charts your data.	Tinta Calculo kode irekiko kalkulu-orri natiboa da. .xlsx liburuak eta CSV/TSV fitxategiak ireki eta gordetzen ditu, ehunka orri-funtzio kalkulatzen ditu, eta zure datuei formatua ematen die, ordenatu, iragazi eta diagrametan irudikatzen ditu.
 pt	GridCraft is an open-source, native spreadsheet. It opens and saves .xlsx workbooks and CSV/TSV files, evaluates hundreds of worksheet functions, and formats, sorts, filters and charts your data.	O Tinta Calculo é uma folha de cálculo nativa e de código aberto. Abre e guarda livros .xlsx e ficheiros CSV/TSV, calcula centenas de funções de folha de cálculo e formata, ordena, filtra e representa em gráficos os seus dados.
+pt_BR	GridCraft is an open-source, native spreadsheet. It opens and saves .xlsx workbooks and CSV/TSV files, evaluates hundreds of worksheet functions, and formats, sorts, filters and charts your data.	O Tinta Calculo é uma planilha nativa e de código aberto. Abre e salva pastas de trabalho .xlsx e arquivos CSV/TSV, calcula centenas de funções de planilha e formata, classifica, filtra e representa em gráficos os seus dados.
 uk	Every action is a command that the included gridcraft-cli tool and AI agents (over MCP) can run too, so workbooks can be built and checked without opening a window.	Кожна дія — це команда, яку також можуть виконати вбудований інструмент gridcraft-cli і ШІ-агенти (через MCP), тож робочі книги можна створювати й перевіряти, не відкриваючи вікна.
 es	Every action is a command that the included gridcraft-cli tool and AI agents (over MCP) can run too, so workbooks can be built and checked without opening a window.	Cada acción es un comando que también pueden ejecutar la herramienta incluida gridcraft-cli y los agentes de IA (mediante MCP), así que los libros se pueden crear y comprobar sin abrir ninguna ventana.
 pl	Every action is a command that the included gridcraft-cli tool and AI agents (over MCP) can run too, so workbooks can be built and checked without opening a window.	Każda czynność jest poleceniem, które może też wykonać dołączone narzędzie gridcraft-cli i agenci AI (przez MCP), więc skoroszyty można tworzyć i sprawdzać bez otwierania okna.
@@ -71,6 +75,7 @@ ca@valencia	Every action is a command that the included gridcraft-cli tool and A
 gl	Every action is a command that the included gridcraft-cli tool and AI agents (over MCP) can run too, so workbooks can be built and checked without opening a window.	Cada acción é unha orde que tamén poden executar a ferramenta incluída gridcraft-cli e os axentes de IA (mediante MCP), así que os libros pódense crear e comprobar sen abrir ningunha xanela.
 eu	Every action is a command that the included gridcraft-cli tool and AI agents (over MCP) can run too, so workbooks can be built and checked without opening a window.	Ekintza bakoitza komando bat da, barnean dagoen gridcraft-cli tresnak eta AA agenteek (MCP bidez) ere exekuta dezaketena; beraz, liburuak sortu eta egiaztatu daitezke leihorik ireki gabe.
 pt	Every action is a command that the included gridcraft-cli tool and AI agents (over MCP) can run too, so workbooks can be built and checked without opening a window.	Cada ação é um comando que a ferramenta incluída gridcraft-cli e os agentes de IA (através do MCP) também podem executar, por isso os livros podem ser criados e verificados sem abrir nenhuma janela.
+pt_BR	Every action is a command that the included gridcraft-cli tool and AI agents (over MCP) can run too, so workbooks can be built and checked without opening a window.	Cada ação é um comando que a ferramenta incluída gridcraft-cli e os agentes de IA (via MCP) também podem executar, portanto as pastas de trabalho podem ser criadas e verificadas sem abrir nenhuma janela.
 uk	spreadsheet;workbook;formula;xlsx;csv;	електронна таблиця;робоча книга;формула;xlsx;csv;
 es	spreadsheet;workbook;formula;xlsx;csv;	hoja de cálculo;libro;fórmula;xlsx;csv;
 pl	spreadsheet;workbook;formula;xlsx;csv;	arkusz kalkulacyjny;skoroszyt;formuła;xlsx;csv;
@@ -85,3 +90,4 @@ ca@valencia	spreadsheet;workbook;formula;xlsx;csv;	full de càlcul;llibre;fórmu
 gl	spreadsheet;workbook;formula;xlsx;csv;	folla de cálculo;libro;fórmula;xlsx;csv;
 eu	spreadsheet;workbook;formula;xlsx;csv;	kalkulu-orria;liburua;formula;xlsx;csv;
 pt	spreadsheet;workbook;formula;xlsx;csv;	folha de cálculo;livro;fórmula;xlsx;csv;
+pt_BR	spreadsheet;workbook;formula;xlsx;csv;	planilha;pasta de trabalho;fórmula;xlsx;csv;

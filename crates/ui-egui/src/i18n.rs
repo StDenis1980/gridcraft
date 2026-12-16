@@ -240,7 +240,8 @@ impl Language {
 
     /// The regional formats values show and are typed in (Tinta Office fork): Spain's for the
     /// languages of Spain, Ukraine's for Ukrainian, and Czechia's, Romania's, Lithuania's,
-    /// Poland's, Italy's, France's and Germany's for theirs, from the region table; en-US for the
+    /// Poland's, Italy's, France's and Germany's for theirs, and Brazil's and Portugal's for the two
+    /// Portuguese interfaces, from the region table; en-US for the
     /// other languages, as upstream, whose region is chosen apart from the interface language.
     pub fn region(self) -> &'static gridcraft_engine::core::Region {
         use gridcraft_engine::core::region;
@@ -258,6 +259,7 @@ impl Language {
             | Self::It
             | Self::Fr
             | Self::De
+            | Self::PtBr
             | Self::PtPt => region::lookup(self.code()),
             _ => region::default_region(),
         }
@@ -292,6 +294,10 @@ impl Language {
             FormulaLocale::Fr
         } else if self == Self::De {
             FormulaLocale::De
+        } else if self == Self::PtBr {
+            FormulaLocale::PtBr
+        } else if self == Self::PtPt {
+            FormulaLocale::PtPt
         } else if self.region().decimal == ',' {
             FormulaLocale::Semicolon
         } else {
@@ -949,6 +955,8 @@ mod tests {
             (Language::Cs, "cs-CZ", FormulaLocale::Cs),
             (Language::Ro, "ro-RO", FormulaLocale::Semicolon),
             (Language::Lt, "lt-LT", FormulaLocale::Semicolon),
+            (Language::PtBr, "pt-BR", FormulaLocale::PtBr),
+            (Language::PtPt, "pt-PT", FormulaLocale::PtPt),
         ] {
             assert_eq!(lang.region().tag, region);
             assert_eq!(lang.formula_locale(), locale);
