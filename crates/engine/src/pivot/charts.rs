@@ -91,6 +91,7 @@ fn chart_series_items<'a>(sheet: &str, origin: CellRef, out: &'a Output) -> Vec<
                     trendlines: Vec::new(),
                     number_format: None,
                     innermost_categories: false,
+                    error_bars: Default::default(),
                     label_number_format: None,
                 },
                 items.as_slice(),

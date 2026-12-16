@@ -158,6 +158,21 @@ pub struct SeriesData {
     /// Number format typed for the data labels; `None` labels with `number_format`.
     #[serde(default)]
     pub label_number_format: Option<String>,
+    /// Error bars to draw, already resolved to a distance for every point.
+    #[serde(default)]
+    pub error_bars: Vec<ErrorBarData>,
+}
+
+/// Error bars of a series with each point's reach computed (0 where a side is off or a custom
+/// value is missing), so drawing needs no workbook.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ErrorBarData {
+    /// Along X (scatter and bubble charts) rather than along the values.
+    pub x: bool,
+    pub plus: Vec<f64>,
+    pub minus: Vec<f64>,
+    pub end_cap: bool,
+    pub color: Rgba,
 }
 
 /// A trendline to draw: the model settings with the line colour resolved against the theme.
@@ -181,6 +196,7 @@ impl Default for SeriesData {
             trendlines: vec![],
             number_format: "General".into(),
             label_number_format: None,
+            error_bars: vec![],
         }
     }
 }

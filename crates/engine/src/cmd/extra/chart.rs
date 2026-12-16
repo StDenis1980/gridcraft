@@ -2,6 +2,7 @@ use super::{
     CellRef, Chart, Color, EngineError, Json, LegendPos, RangeRef, Result, Session, Trendline, TrendlineKind, bad, bool_param, cell_param_on, edit,
     f64_param, json, split_sheet, str_param, u32_param,
 };
+use gridcraft_model::{ChartKind, ErrorBarAmount, ErrorBarDirection, ErrorBars};
 
 fn find_chart(s: &Session, p: &Json) -> Result<(usize, usize)> {
     let d = s.doc()?;
@@ -83,10 +84,87 @@ pub(super) fn add_element(s: &mut Session, p: &Json) -> Result<Json> {
                     }
                 }
             }
+            "errorBars" => {
+                let only = u32_param(p, "series").map(|i| i as usize);
+                if only.is_some_and(|i| i >= c.series.len()) {
+                    return Err(bad("chart.addElement", "no such series"));
+                }
+                let x = match str_param(p, "axis") {
+                    None | Some("y") => false,
+                    Some("x") => true,
+                    Some(_) => return Err(bad("chart.addElement", "`axis` must be x or y")),
+                };
+                let new = if on { Some(error_bars_param(p, x)?) } else { None };
+                let kinds = c.series_kinds();
+                let mut any = false;
+                for (i, se) in c.series.iter_mut().enumerate().filter(|(i, _)| only.is_none_or(|o| o == *i)) {
+                    let kind = kinds.get(i).copied();
+                    if !kind.is_some_and(gridcraft_chart::supports_trendline) {
+                        continue;
+                    }
+                    let xy = matches!(kind, Some(ChartKind::Scatter | ChartKind::ScatterLines | ChartKind::Bubble));
+                    if x && !xy {
+                        continue;
+                    }
+                    any = true;
+                    se.error_bars.retain(|b| b.x != x);
+                    if let Some(n) = &new {
+                        se.error_bars.push(n.clone());
+                    }
+                }
+                if on && !any {
+                    return Err(bad(
+                        "chart.addElement",
+                        if x {
+                            "X error bars need a scatter or bubble series"
+                        } else {
+                            "error bars need a 2-D column, bar, line, area, scatter or bubble series"
+                        },
+                    ));
+                }
+            }
             other => return Err(bad("chart.addElement", format!("unknown element `{other}`"))),
         }
         Ok(())
     })
+}
+
+/// The error bars described by `chart.addElement`'s parameters: `type` (fixed, percent, stdDev,
+/// stdErr, custom), `value` (its amount), `plus` / `minus` (custom: a range or `{1,2,3}`),
+/// `direction` (both, plus, minus), `endCap` and `color`.
+fn error_bars_param(p: &Json, x: bool) -> Result<ErrorBars> {
+    let value = |default: f64| -> Result<f64> {
+        match f64_param(p, "value") {
+            Some(v) if v.is_finite() && v >= 0.0 => Ok(v),
+            Some(_) => Err(bad("chart.addElement", "`value` must be a number of 0 or more")),
+            None => Ok(default),
+        }
+    };
+    let side = |k: &str| str_param(p, k).map(|t| t.trim().trim_start_matches('=').to_string()).filter(|t| !t.is_empty());
+    let amount = match str_param(p, "type").unwrap_or("fixed") {
+        "fixed" => ErrorBarAmount::Fixed(value(1.0)?),
+        "percent" => ErrorBarAmount::Percent(value(5.0)?),
+        "stdDev" => ErrorBarAmount::StdDev(value(1.0)?),
+        "stdErr" => ErrorBarAmount::StdErr,
+        "custom" => {
+            let (plus, minus) = (side("plus"), side("minus"));
+            if plus.is_none() && minus.is_none() {
+                return Err(bad("chart.addElement", "custom error bars need `plus` and/or `minus` values"));
+            }
+            ErrorBarAmount::Custom { plus, minus }
+        }
+        other => return Err(bad("chart.addElement", format!("unknown error bar type `{other}`"))),
+    };
+    let mut b = ErrorBars::new(amount);
+    b.x = x;
+    b.direction = match str_param(p, "direction").unwrap_or("both") {
+        "both" => ErrorBarDirection::Both,
+        "plus" => ErrorBarDirection::Plus,
+        "minus" => ErrorBarDirection::Minus,
+        other => return Err(bad("chart.addElement", format!("unknown direction `{other}`"))),
+    };
+    b.end_cap = bool_param(p, "endCap").unwrap_or(true);
+    Ok(b)
 }
 
 /// The trendline described by `chart.addElement`'s trendline parameters (Excel's Add Chart

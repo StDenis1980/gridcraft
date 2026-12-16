@@ -79,6 +79,7 @@ fn series(name: &str, values: &[f64], color: Rgba, kind: ChartKind) -> SeriesDat
         trendlines: Vec::new(),
         number_format: "$#,##0".into(),
         label_number_format: None,
+        error_bars: Vec::new(),
     }
 }
 
@@ -778,6 +779,7 @@ fn resolve_from_workbook() {
             // References use their cells' format, whatever the series says.
             number_format: Some("0%".into()),
             innermost_categories: false,
+            error_bars: Default::default(),
         },
         Series {
             name: None,
@@ -793,6 +795,7 @@ fn resolve_from_workbook() {
             label_number_format: None,
             number_format: None,
             innermost_categories: false,
+            error_bars: Default::default(),
         },
         Series {
             name: Some("Literal".into()),
@@ -808,6 +811,7 @@ fn resolve_from_workbook() {
             label_number_format: None,
             number_format: Some("0.0%".into()),
             innermost_categories: false,
+            error_bars: Default::default(),
         },
     ];
     let d = resolve(&wb, 0, &c);
@@ -851,6 +855,7 @@ fn resolve_from_workbook() {
             label_number_format: None,
             number_format: None,
             innermost_categories: false,
+            error_bars: Default::default(),
         },
         Series {
             name: None,
@@ -866,6 +871,7 @@ fn resolve_from_workbook() {
             label_number_format: None,
             number_format: None,
             innermost_categories: false,
+            error_bars: Default::default(),
         },
     ];
     let d = resolve(&wb, 0, &c);
@@ -886,6 +892,7 @@ fn resolve_from_workbook() {
         label_number_format: None,
         number_format: None,
         innermost_categories: false,
+        error_bars: Default::default(),
     }];
     let d = resolve(&wb, 0, &c);
     assert_eq!(d.series[0].x.as_ref().map(|x| x.len()), Some(3));
@@ -907,6 +914,7 @@ fn resolve_from_workbook() {
         label_number_format: None,
         number_format: None,
         innermost_categories: false,
+        error_bars: Default::default(),
     }];
     let d = resolve(&wb, 7, &c);
     assert_eq!(d.series.len(), 1);
@@ -1198,6 +1206,15 @@ fn fuzz_random_data_and_sizes() {
                 kind: ALL_KINDS[(r.next() % ALL_KINDS.len() as u64) as usize],
                 secondary: r.next().is_multiple_of(3),
                 smooth: r.next().is_multiple_of(4),
+                error_bars: (0..r.next() % 3)
+                    .map(|_| crate::ErrorBarData {
+                        x: r.next().is_multiple_of(2),
+                        plus: (0..npts).map(|_| val(&mut r).unwrap_or(0.0)).collect(),
+                        minus: (0..npts).map(|_| val(&mut r).unwrap_or(0.0)).collect(),
+                        end_cap: r.next().is_multiple_of(2),
+                        color: [0, 0, 0, 255],
+                    })
+                    .collect(),
                 trendlines: (0..r.next() % 3)
                     .map(|_| TrendlineData {
                         spec: Trendline {
@@ -1596,6 +1613,7 @@ fn named_category_blocks_keep_their_levels_and_scope() {
             categories: Some("' Sales '!$A$1:$B$2".into()),
             values: "' Sales '!$C$1:$C$2".into(),
             innermost_categories: innermost,
+            error_bars: Default::default(),
             ..Series::default()
         }];
         let expected = resolve(&wb, 0, &direct);
@@ -1671,6 +1689,7 @@ fn pie_points_follow_workbook_theme() {
         label_number_format: None,
         number_format: None,
         innermost_categories: false,
+        error_bars: Default::default(),
     }];
     let d = resolve(&wb, 0, &c);
     let expected = vec![series_color(&wb.theme, 0), series_color(&wb.theme, 1)];
@@ -1749,6 +1768,7 @@ fn a_multi_level_category_block_draws_its_innermost_level() {
         categories: Some("Graph!$A$1:$B$4".into()),
         values: "Graph!$C$1:$C$4".into(),
         innermost_categories: true,
+        error_bars: Default::default(),
         ..Series::default()
     }];
     let data = resolve(&wb, 0, &c);
@@ -2150,6 +2170,7 @@ fn volatile_series_formulas_are_detected() {
             trendlines: vec![],
             label_number_format: None,
             innermost_categories: false,
+            error_bars: Default::default(),
             number_format: None,
         });
         c
@@ -2183,6 +2204,7 @@ fn volatile_defined_names_are_followed() {
             trendlines: vec![],
             label_number_format: None,
             innermost_categories: false,
+            error_bars: Default::default(),
             number_format: None,
         });
         c
@@ -2550,4 +2572,89 @@ fn bad_axis_settings_still_draw_something_sane() {
         c.axis_scaling.y = gridcraft_model::AxisScaling { min, max, major_unit: unit, log_base: log, reversed: false };
         assert_sane(&render(&c, &d, 640.0, 400.0, &ApproxMeasure), 640.0, 400.0);
     }
+}
+
+fn bar_data(amount: gridcraft_model::ErrorBarAmount) -> (Chart, ChartData) {
+    let mut c = chart(ChartKind::ColumnClustered);
+    c.data_labels = false;
+    let mut d = sample(ChartKind::ColumnClustered);
+    d.series.truncate(1);
+    d.series[0].values = vec![Some(10_000.0), Some(20_000.0), Some(30_000.0), Some(40_000.0), Some(50_000.0), Some(60_000.0)];
+    let eb = crate::resolve::resolve_error_bars_for_tests(amount, &d.series[0].values);
+    d.series[0].error_bars = vec![eb];
+    (c, d)
+}
+
+#[test]
+fn error_bars_are_drawn_and_a_percentage_scales_with_the_value() {
+    let (c, d) = bar_data(gridcraft_model::ErrorBarAmount::Percent(10.0));
+    let prims = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert_sane(&prims, 640.0, 400.0);
+    let dark = [0x40, 0x40, 0x40, 0xFF];
+    let spans: Vec<f32> = prims
+        .iter()
+        .filter_map(|p| match p {
+            Prim::Line { pts, color, .. } if *color == dark && pts.len() == 2 && pts[0][0] == pts[1][0] => Some((pts[0][1] - pts[1][1]).abs()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(spans.len(), 6, "one vertical bar per column");
+    assert!(spans.windows(2).all(|w| w[1] > w[0]), "taller columns get longer bars: {spans:?}");
+}
+
+#[test]
+fn error_bars_widen_the_automatic_axis() {
+    let (c, mut d) = bar_data(gridcraft_model::ErrorBarAmount::Fixed(0.0));
+    let top = |d: &ChartData| {
+        texts(&render(&c, d, 640.0, 400.0, &ApproxMeasure))
+            .into_iter()
+            .filter_map(|s| s.trim_start_matches('$').replace(',', "").parse::<f64>().ok())
+            .fold(0.0, f64::max)
+    };
+    let before = top(&d);
+    d.series[0].error_bars[0].plus = vec![500_000.0; 6];
+    assert!(top(&d) > before, "an axis that ends at the data would clip the bars");
+}
+
+#[test]
+fn a_one_sided_bar_has_no_cap_on_the_other_end() {
+    let (c, mut d) = bar_data(gridcraft_model::ErrorBarAmount::Fixed(5_000.0));
+    d.series[0].error_bars[0].minus = vec![0.0; 6];
+    d.series[0].error_bars[0].end_cap = false;
+    let prims = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert_sane(&prims, 640.0, 400.0);
+    let caps = prims
+        .iter()
+        .filter(|p| matches!(p, Prim::Line { pts, color, .. } if *color == [0x40, 0x40, 0x40, 0xFF] && pts.len() == 2 && pts[0][1] == pts[1][1]))
+        .count();
+    assert_eq!(caps, 0);
+}
+
+#[test]
+fn scatter_error_bars_follow_both_axes() {
+    let mut c = chart(ChartKind::Scatter);
+    c.data_labels = false;
+    let mut s = series("S", &[1.0, 2.0, 3.0], [200, 0, 0, 255], ChartKind::Scatter);
+    s.x = Some(vec![Some(1.0), Some(2.0), Some(3.0)]);
+    let bars = |x| crate::ErrorBarData { x, plus: vec![0.5; 3], minus: vec![0.5; 3], end_cap: true, color: [0x40, 0x40, 0x40, 0xFF] };
+    s.error_bars = vec![bars(false), bars(true)];
+    let d = ChartData { series: vec![s], ..ChartData::default() };
+    let prims = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert_sane(&prims, 640.0, 400.0);
+    let (mut vertical, mut horizontal) = (0, 0);
+    for p in &prims {
+        if let Prim::Line { pts, color, .. } = p
+            && *color == [0x40, 0x40, 0x40, 0xFF]
+            && pts.len() == 2
+        {
+            if pts[0][0] == pts[1][0] && pts[0][1] != pts[1][1] {
+                vertical += 1;
+            }
+            if pts[0][1] == pts[1][1] && pts[0][0] != pts[1][0] {
+                horizontal += 1;
+            }
+        }
+    }
+    // Each of the 3 points has a bar along each axis, and each bar's two caps run across the other.
+    assert_eq!((vertical, horizontal), (3 + 3 * 2, 3 + 3 * 2));
 }

@@ -272,6 +272,7 @@ fn set_chart_series(s: &mut Session, sheet: &str, series: &[(String, String, Str
             label_number_format: None,
             number_format: None,
             innermost_categories: false,
+            error_bars: Default::default(),
         })
         .collect();
     true

@@ -296,6 +296,69 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
             }
         });
     }
+    if chart.supports_data_table()
+        || matches!(chart.kind, gridcraft_chart::ChartKind::Scatter | gridcraft_chart::ChartKind::ScatterLines | gridcraft_chart::ChartKind::Bubble)
+    {
+        ui.collapsing("Error Bars", |ui| {
+            use gridcraft_engine::model::{ErrorBarAmount, ErrorBarDirection};
+            let cur = chart.series.iter().flat_map(|s| s.error_bars.iter()).find(|b| !b.x);
+            let mut on = cur.is_some();
+            if ui.checkbox(&mut on, "Show Error Bars").changed() {
+                app.run_or_alert("chart.addElement", json!({"chart": id, "element": "errorBars", "on": on}));
+            }
+            let Some(b) = cur else { return };
+            let (ty, value) = match &b.amount {
+                ErrorBarAmount::Fixed(v) => ("fixed", Some(*v)),
+                ErrorBarAmount::Percent(v) => ("percent", Some(*v)),
+                ErrorBarAmount::StdDev(v) => ("stdDev", Some(*v)),
+                ErrorBarAmount::StdErr => ("stdErr", None),
+                ErrorBarAmount::Custom { .. } => ("custom", None),
+            };
+            let dir = match b.direction {
+                ErrorBarDirection::Both => "both",
+                ErrorBarDirection::Plus => "plus",
+                ErrorBarDirection::Minus => "minus",
+            };
+            let end_cap = b.end_cap;
+            let send = |app: &mut SheetApp, ty: &str, value: Option<f64>, dir: &str, cap: bool| {
+                let mut p = json!({"chart": id, "element": "errorBars", "type": ty, "direction": dir, "endCap": cap});
+                if let Some(v) = value {
+                    p["value"] = json!(v);
+                }
+                app.run_or_alert("chart.addElement", p);
+            };
+            ui.horizontal_wrapped(|ui| {
+                for (l, t) in [("Fixed value", "fixed"), ("Percentage", "percent"), ("Standard deviation", "stdDev"), ("Standard error", "stdErr")] {
+                    if ui.selectable_label(ty == t, l).clicked() && ty != t {
+                        send(app, t, None, dir, end_cap);
+                    }
+                }
+            });
+            if let Some(v) = value {
+                ui.horizontal(|ui| {
+                    ui.label("Amount:");
+                    let field = egui::Id::unique(("gridcraft.chart_error_amount", id));
+                    if let Some(t) = crate::widgets::committed_text(ui, field, &v.to_string(), None) {
+                        match t.trim().parse::<f64>() {
+                            Ok(n) if n.is_finite() && n >= 0.0 => send(app, ty, Some(n), dir, end_cap),
+                            _ => app.alert("Type a number of 0 or more.".to_string()),
+                        }
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                for (l, d) in [("Both", "both"), ("Plus", "plus"), ("Minus", "minus")] {
+                    if ui.selectable_label(dir == d, l).clicked() && dir != d {
+                        send(app, ty, value, d, end_cap);
+                    }
+                }
+            });
+            let mut cap = end_cap;
+            if ui.checkbox(&mut cap, "End cap").changed() {
+                send(app, ty, value, dir, cap);
+            }
+        });
+    }
     ui.collapsing("Data Table", |ui| {
         let supported = chart.supports_data_table();
         let mut on = chart.data_table.is_some();

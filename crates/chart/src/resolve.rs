@@ -2,10 +2,10 @@
 
 use gridcraft_calc::evaluate;
 use gridcraft_core::{CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value, category_levels, number_to_text};
-use gridcraft_model::{Chart, ChartKind, Theme, Workbook, style::apply_tint};
+use gridcraft_model::{Chart, ChartKind, ErrorBarAmount, ErrorBarDirection, ErrorBars, Theme, Workbook, style::apply_tint};
 use gridcraft_numfmt::{NumberFormat, display_region, format_value_in, localize_general};
 
-use crate::{ChartData, Rgba, SeriesData, TrendlineData};
+use crate::{ChartData, ErrorBarData, Rgba, SeriesData, TrendlineData};
 
 /// Cap on points per series (keeps whole-column references from exploding).
 pub(crate) const MAX_POINTS: usize = 100_000;
@@ -495,6 +495,56 @@ pub fn series_name(wb: &Workbook, sheet: usize, name: &str) -> String {
     t.to_string()
 }
 
+/// Each point's error bar reach for `b` over a series with these values (and X values on a
+/// scatter or bubble chart).
+fn error_bar_data(wb: &Workbook, sheet: usize, b: &ErrorBars, values: &[Option<f64>], xs: Option<&[Option<f64>]>, limit: usize) -> ErrorBarData {
+    // The numbers the bars hang on: X values for bars along X, the values otherwise.
+    let base: Vec<Option<f64>> =
+        if b.x { xs.map(<[_]>::to_vec).unwrap_or_else(|| (1..=values.len()).map(|i| Some(i as f64)).collect()) } else { values.to_vec() };
+    let n = values.len();
+    let present: Vec<f64> = base.iter().flatten().copied().filter(|v| v.is_finite()).collect();
+    let mean = present.iter().sum::<f64>() / present.len().max(1) as f64;
+    let stdev = if present.len() > 1 { (present.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (present.len() - 1) as f64).sqrt() } else { 0.0 };
+    let custom = |f: &Option<String>| -> Vec<f64> {
+        let list = f.as_deref().map(|f| nums(wb, sheet, f, limit)).unwrap_or_default();
+        (0..n)
+            .map(|i| match list.len() {
+                0 => 0.0,
+                // One value reaches every point.
+                1 => list[0].unwrap_or(0.0),
+                _ => list.get(i).copied().flatten().unwrap_or(0.0),
+            })
+            .map(f64::abs)
+            .map(|v| if v.is_finite() { v } else { 0.0 })
+            .collect()
+    };
+    let (mut plus, mut minus) = match &b.amount {
+        ErrorBarAmount::Fixed(v) => (vec![v.abs(); n], vec![v.abs(); n]),
+        ErrorBarAmount::Percent(p) => {
+            let d: Vec<f64> = (0..n).map(|i| base.get(i).copied().flatten().map_or(0.0, |v| (v * p / 100.0).abs())).collect();
+            (d.clone(), d)
+        }
+        ErrorBarAmount::StdDev(k) => (vec![(stdev * k).abs(); n], vec![(stdev * k).abs(); n]),
+        ErrorBarAmount::StdErr => {
+            let e = if present.len() > 1 { stdev / (present.len() as f64).sqrt() } else { 0.0 };
+            (vec![e; n], vec![e; n])
+        }
+        ErrorBarAmount::Custom { plus, minus } => (custom(plus), custom(minus)),
+    };
+    match b.direction {
+        ErrorBarDirection::Both => {}
+        ErrorBarDirection::Plus => minus.iter_mut().for_each(|v| *v = 0.0),
+        ErrorBarDirection::Minus => plus.iter_mut().for_each(|v| *v = 0.0),
+    }
+    let color = b.color.as_ref().and_then(|c| c.resolve(&wb.theme)).map(|[r, g, b]| [r, g, b, 0xFF]).unwrap_or([0x40, 0x40, 0x40, 0xFF]);
+    ErrorBarData { x: b.x, plus, minus, end_cap: b.end_cap, color }
+}
+
+#[cfg(test)]
+pub(crate) fn resolve_error_bars_for_tests(amount: ErrorBarAmount, values: &[Option<f64>]) -> ErrorBarData {
+    error_bar_data(&Workbook::default(), 0, &ErrorBars::new(amount), values, None, 100)
+}
+
 /// Evaluates a chart's series formulas: names, values, categories (default "1", "2", …), X
 /// values (scatter/bubble), bubble sizes, number formats and colours (explicit, else the
 /// default palette derived from the workbook theme accents).
@@ -543,6 +593,8 @@ pub fn resolve(wb: &Workbook, sheet: usize, chart: &Chart) -> ChartData {
             })
             .collect::<Vec<_>>();
         trend_left = trend_left.saturating_sub(trendlines.len());
+        let values_for_bars = values.clone();
+        let x_for_bars = x.clone();
         series.push(SeriesData {
             name,
             values,
@@ -558,6 +610,7 @@ pub fn resolve(wb: &Workbook, sheet: usize, chart: &Chart) -> ChartData {
                 _ => ref_format(wb, sheet, &s.values),
             },
             label_number_format: s.label_number_format.clone(),
+            error_bars: s.error_bars.iter().take(2).map(|b| error_bar_data(wb, sheet, b, &values_for_bars, x_for_bars.as_deref(), limit)).collect(),
         });
     }
     let n = series.iter().map(|s| s.values.len()).max().unwrap_or(0);

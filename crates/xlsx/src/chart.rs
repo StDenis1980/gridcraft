@@ -10,8 +10,8 @@ use craft_drawingml::style::{ColorBase, ColorRef as DmlColor, Fill as DmlFill};
 use gridcraft_core::{CellRef, RangeRef, Value, category_levels};
 use gridcraft_formula::Expr;
 use gridcraft_model::{
-    AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, Color, LegendPos, LineDash, Series, Trendline, TrendlineKind,
-    Workbook,
+    AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, Color, ErrorBarAmount, ErrorBarDirection, ErrorBars, LegendPos,
+    LineDash, Series, Trendline, TrendlineKind, Workbook,
 };
 
 use crate::drawing::{dml_color, srgb};
@@ -114,6 +114,34 @@ fn map_chart_type(k: ChartType, plot: Option<&El>) -> ChartKind {
         ChartType::Combo => ChartKind::Combo,
         _ => ChartKind::ColumnClustered,
     }
+}
+
+/// One `c:errBars`; `None` when it asks for something the model can't draw.
+fn map_error_bars(e: &El, budget: &mut ChartReadBudget) -> Option<ErrorBars> {
+    let val = e.child_val("val").and_then(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite());
+    let side = |tag: &str, budget: &mut ChartReadBudget| -> Option<String> {
+        let el = e.child(tag)?;
+        el.path(&["numRef", "f"]).map(|f| chart_ref_from_file(&f.text)).filter(|f| !f.is_empty()).or_else(|| literal_array(Some(el), budget))
+    };
+    let amount = match e.child_val("errValType")? {
+        "fixedVal" => ErrorBarAmount::Fixed(val.unwrap_or(1.0)),
+        "percentage" => ErrorBarAmount::Percent(val.unwrap_or(5.0)),
+        "stdDev" => ErrorBarAmount::StdDev(val.unwrap_or(1.0)),
+        "stdErr" => ErrorBarAmount::StdErr,
+        "cust" => ErrorBarAmount::Custom { plus: side("plus", budget), minus: side("minus", budget) },
+        _ => return None,
+    };
+    Some(ErrorBars {
+        x: e.child_val("errDir") == Some("x"),
+        direction: match e.child_val("errBarType") {
+            Some("plus") => ErrorBarDirection::Plus,
+            Some("minus") => ErrorBarDirection::Minus,
+            _ => ErrorBarDirection::Both,
+        },
+        amount,
+        end_cap: !e.child("noEndCap").is_some_and(|c| c.flag("val", true)),
+        color: e.path(&["spPr", "ln", "solidFill"]).and_then(dml_color),
+    })
 }
 
 fn map_trendline(t: &DmlTrendline, el: Option<&El>) -> Trendline {
@@ -738,6 +766,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
                     .filter(|c| !c.is_empty() && !c.eq_ignore_ascii_case("General"))
                     .map(str::to_string),
                 innermost_categories: false,
+                error_bars: sel.map(|e| e.kids("errBars").take(2).filter_map(|b| map_error_bars(b, budget)).collect()).unwrap_or_default(),
                 label_number_format,
             };
             // A PivotChart's series keep their cached points, sorted with them below.
@@ -1192,6 +1221,9 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
             x.push_str(&trendline_xml(t, wb));
         }
     }
+    for b in s.error_bars.iter().take(2) {
+        x.push_str(&error_bars_xml(b, g, wb, si));
+    }
     match g {
         G::Scatter { .. } | G::Bubble => {
             if let Some(c) = &s.categories {
@@ -1216,6 +1248,42 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
         }
     }
     x.push_str("</c:ser>");
+    x
+}
+
+/// `<c:errBars>` with children in schema order: errDir, errBarType, errValType, noEndCap, plus,
+/// minus, val, spPr. `errDir` is only for scatter and bubble series.
+fn error_bars_xml(b: &ErrorBars, g: G, wb: &Workbook, si: usize) -> String {
+    let xy = matches!(g, G::Scatter { .. } | G::Bubble);
+    let mut x = String::from("<c:errBars>");
+    if xy {
+        let _ = write!(x, "<c:errDir val=\"{}\"/>", if b.x { "x" } else { "y" });
+    }
+    let dir = match b.direction {
+        ErrorBarDirection::Both => "both",
+        ErrorBarDirection::Plus => "plus",
+        ErrorBarDirection::Minus => "minus",
+    };
+    let (ty, val) = match &b.amount {
+        ErrorBarAmount::Fixed(v) => ("fixedVal", Some(*v)),
+        ErrorBarAmount::Percent(v) => ("percentage", Some(*v)),
+        ErrorBarAmount::StdDev(v) => ("stdDev", Some(*v)),
+        ErrorBarAmount::StdErr => ("stdErr", None),
+        ErrorBarAmount::Custom { .. } => ("cust", None),
+    };
+    let _ = write!(x, "<c:errBarType val=\"{dir}\"/><c:errValType val=\"{ty}\"/><c:noEndCap val=\"{}\"/>", u8::from(!b.end_cap));
+    if let ErrorBarAmount::Custom { plus, minus } = &b.amount {
+        // Both sides are written (an empty one as no points): Excel wants them for `cust`.
+        x.push_str(&num_data("plus", plus.as_deref(), None, wb, si));
+        x.push_str(&num_data("minus", minus.as_deref(), None, wb, si));
+    }
+    if let Some(v) = val.filter(|v| v.is_finite()) {
+        let _ = write!(x, "<c:val val=\"{v}\"/>");
+    }
+    if let Some(c) = b.color.as_ref().and_then(|c| srgb(c, &wb.theme)) {
+        let _ = write!(x, "<c:spPr><a:ln w=\"9525\"><a:solidFill>{c}</a:solidFill></a:ln></c:spPr>");
+    }
+    x.push_str("</c:errBars>");
     x
 }
 

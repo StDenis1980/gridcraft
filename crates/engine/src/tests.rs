@@ -7245,6 +7245,7 @@ fn a_multi_level_pivot_chart_draws_one_label_per_point_after_saves() {
             categories: Some("Graph!$A$4:$B$7".into()),
             values: "Graph!$C$4:$C$7".into(),
             innermost_categories: true,
+            error_bars: Default::default(),
             ..Series::default()
         }],
         legend: LegendPos::Bottom,
@@ -9827,4 +9828,28 @@ fn chart_set_axis_scale_is_validated_and_survives_a_save() {
     assert!(c.axis_scaling.x.reversed);
     s.execute("chart.set", json!({"axisScale": {"axis": "y", "min": null, "max": null, "majorUnit": null, "reversed": false}})).unwrap();
     assert!(s.doc().unwrap().wb.active().unwrap().charts[0].axis_scaling.y.is_auto());
+}
+
+#[test]
+fn chart_add_element_error_bars_validate_and_survive_a_save() {
+    let mut s = s();
+    chart_data(&mut s);
+    s.execute("insert.chart", json!({"type": "column", "range": "A1:B7"})).unwrap();
+    s.execute("chart.addElement", json!({"element": "errorBars", "type": "percent", "value": 10, "direction": "plus", "endCap": false})).unwrap();
+    for bad in [
+        json!({"element": "errorBars", "type": "wavy"}),
+        json!({"element": "errorBars", "type": "fixed", "value": -1}),
+        json!({"element": "errorBars", "type": "custom"}),
+        json!({"element": "errorBars", "axis": "x"}),
+        json!({"element": "errorBars", "direction": "up"}),
+        json!({"element": "errorBars", "series": 9}),
+    ] {
+        assert!(s.execute("chart.addElement", bad.clone()).is_err(), "{bad}");
+    }
+    reopen(&mut s);
+    let eb = s.doc().unwrap().wb.active().unwrap().charts[0].series[0].error_bars.clone();
+    assert_eq!(eb.len(), 1);
+    assert!(!eb[0].end_cap && eb[0].direction == gridcraft_model::ErrorBarDirection::Plus);
+    s.execute("chart.addElement", json!({"element": "errorBars", "on": false})).unwrap();
+    assert!(s.doc().unwrap().wb.active().unwrap().charts[0].series[0].error_bars.is_empty());
 }

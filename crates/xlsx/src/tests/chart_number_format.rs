@@ -239,3 +239,34 @@ fn a_100_percent_line_axis_keeps_no_bounds() {
     );
     assert!(ch.axis_scaling.y.is_auto());
 }
+
+#[test]
+fn error_bars_are_read_and_survive_a_save() {
+    use gridcraft_model::{ErrorBarAmount, ErrorBarDirection};
+    let ch = read(
+        "<c:scatterChart><c:scatterStyle val=\"lineMarker\"/><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>\
+         <c:errBars><c:errDir val=\"x\"/><c:errBarType val=\"plus\"/><c:errValType val=\"percentage\"/><c:noEndCap val=\"1\"/><c:val val=\"10\"/></c:errBars>\
+         <c:errBars><c:errDir val=\"y\"/><c:errBarType val=\"both\"/><c:errValType val=\"cust\"/><c:noEndCap val=\"0\"/>\
+         <c:plus><c:numRef><c:f>Data!$C$2:$C$5</c:f></c:numRef></c:plus>\
+         <c:minus><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>1</c:v></c:pt><c:pt idx=\"1\"><c:v>2</c:v></c:pt></c:numLit></c:minus>\
+         <c:spPr><a:ln w=\"9525\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></a:ln></c:spPr></c:errBars>\
+         <c:xVal><c:numRef><c:f>Data!$A$2:$A$5</c:f></c:numRef></c:xVal>\
+         <c:yVal><c:numRef><c:f>Data!$B$2:$B$5</c:f></c:numRef></c:yVal></c:ser>\
+         <c:axId val=\"1\"/><c:axId val=\"2\"/></c:scatterChart>\
+         <c:valAx><c:axId val=\"1\"/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:valAx><c:valAx><c:axId val=\"2\"/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>",
+    );
+    let eb = &ch.series[0].error_bars;
+    assert_eq!(eb.len(), 2);
+    assert!(eb[0].x && eb[0].direction == ErrorBarDirection::Plus && !eb[0].end_cap);
+    assert_eq!(eb[0].amount, ErrorBarAmount::Percent(10.0));
+    assert!(!eb[1].x && eb[1].end_cap && eb[1].color.is_some());
+    let ErrorBarAmount::Custom { plus, minus } = &eb[1].amount else { panic!("custom") };
+    assert_eq!(plus.as_deref(), Some("Data!$C$2:$C$5"));
+    assert!(minus.as_deref().is_some_and(|m| m.starts_with('{')), "{minus:?}");
+
+    let mut sheet = Sheet::new("Data");
+    sheet.charts.push(ch.clone());
+    let wb = Workbook { sheets: vec![Arc::new(sheet)], ..Workbook::default() };
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    assert_eq!(back.sheets[0].charts[0].series[0].error_bars, ch.series[0].error_bars);
+}
