@@ -80,6 +80,7 @@ fn series(name: &str, values: &[f64], color: Rgba, kind: ChartKind) -> SeriesDat
         number_format: "$#,##0".into(),
         label_number_format: None,
         error_bars: Vec::new(),
+        point_colors: Vec::new(),
     }
 }
 
@@ -780,6 +781,7 @@ fn resolve_from_workbook() {
             number_format: Some("0%".into()),
             innermost_categories: false,
             error_bars: Default::default(),
+            point_colors: Default::default(),
         },
         Series {
             name: None,
@@ -796,6 +798,7 @@ fn resolve_from_workbook() {
             number_format: None,
             innermost_categories: false,
             error_bars: Default::default(),
+            point_colors: Default::default(),
         },
         Series {
             name: Some("Literal".into()),
@@ -812,6 +815,7 @@ fn resolve_from_workbook() {
             number_format: Some("0.0%".into()),
             innermost_categories: false,
             error_bars: Default::default(),
+            point_colors: Default::default(),
         },
     ];
     let d = resolve(&wb, 0, &c);
@@ -856,6 +860,7 @@ fn resolve_from_workbook() {
             number_format: None,
             innermost_categories: false,
             error_bars: Default::default(),
+            point_colors: Default::default(),
         },
         Series {
             name: None,
@@ -872,6 +877,7 @@ fn resolve_from_workbook() {
             number_format: None,
             innermost_categories: false,
             error_bars: Default::default(),
+            point_colors: Default::default(),
         },
     ];
     let d = resolve(&wb, 0, &c);
@@ -893,6 +899,7 @@ fn resolve_from_workbook() {
         number_format: None,
         innermost_categories: false,
         error_bars: Default::default(),
+        point_colors: Default::default(),
     }];
     let d = resolve(&wb, 0, &c);
     assert_eq!(d.series[0].x.as_ref().map(|x| x.len()), Some(3));
@@ -915,6 +922,7 @@ fn resolve_from_workbook() {
         number_format: None,
         innermost_categories: false,
         error_bars: Default::default(),
+        point_colors: Default::default(),
     }];
     let d = resolve(&wb, 7, &c);
     assert_eq!(d.series.len(), 1);
@@ -1206,6 +1214,7 @@ fn fuzz_random_data_and_sizes() {
                 kind: ALL_KINDS[(r.next() % ALL_KINDS.len() as u64) as usize],
                 secondary: r.next().is_multiple_of(3),
                 smooth: r.next().is_multiple_of(4),
+                point_colors: (0..r.next() % 3).map(|_| ((r.next() % 40) as usize, [1, 2, 3, 255])).collect(),
                 error_bars: (0..r.next() % 3)
                     .map(|_| crate::ErrorBarData {
                         x: r.next().is_multiple_of(2),
@@ -1614,6 +1623,7 @@ fn named_category_blocks_keep_their_levels_and_scope() {
             values: "' Sales '!$C$1:$C$2".into(),
             innermost_categories: innermost,
             error_bars: Default::default(),
+            point_colors: Default::default(),
             ..Series::default()
         }];
         let expected = resolve(&wb, 0, &direct);
@@ -1690,6 +1700,7 @@ fn pie_points_follow_workbook_theme() {
         number_format: None,
         innermost_categories: false,
         error_bars: Default::default(),
+        point_colors: Default::default(),
     }];
     let d = resolve(&wb, 0, &c);
     let expected = vec![series_color(&wb.theme, 0), series_color(&wb.theme, 1)];
@@ -1769,6 +1780,7 @@ fn a_multi_level_category_block_draws_its_innermost_level() {
         values: "Graph!$C$1:$C$4".into(),
         innermost_categories: true,
         error_bars: Default::default(),
+        point_colors: Default::default(),
         ..Series::default()
     }];
     let data = resolve(&wb, 0, &c);
@@ -2171,6 +2183,7 @@ fn volatile_series_formulas_are_detected() {
             label_number_format: None,
             innermost_categories: false,
             error_bars: Default::default(),
+            point_colors: Default::default(),
             number_format: None,
         });
         c
@@ -2205,6 +2218,7 @@ fn volatile_defined_names_are_followed() {
             label_number_format: None,
             innermost_categories: false,
             error_bars: Default::default(),
+            point_colors: Default::default(),
             number_format: None,
         });
         c
@@ -2657,4 +2671,44 @@ fn scatter_error_bars_follow_both_axes() {
     }
     // Each of the 3 points has a bar along each axis, and each bar's two caps run across the other.
     assert_eq!((vertical, horizontal), (3 + 3 * 2, 3 + 3 * 2));
+}
+
+#[test]
+fn a_point_with_its_own_fill_changes_only_that_column_and_slice() {
+    let red = [200, 0, 0, 255];
+    let fills = |prims: &[Prim]| -> Vec<Option<Rgba>> {
+        prims
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Rect { fill, h, .. } if *h > 2.0 && *fill != Some([255, 255, 255, 255]) => Some(*fill),
+                _ => None,
+            })
+            .collect()
+    };
+    let mut d = sample(ChartKind::ColumnClustered);
+    d.series.truncate(1);
+    let c = chart(ChartKind::ColumnClustered);
+    let plain = fills(&render(&c, &d, 640.0, 400.0, &ApproxMeasure));
+    d.series[0].point_colors = vec![(2, red)];
+    let own = fills(&render(&c, &d, 640.0, 400.0, &ApproxMeasure));
+    assert_eq!(own.iter().filter(|f| **f == Some(red)).count(), 1, "just the third column");
+    assert_eq!(plain.len(), own.len());
+
+    let mut d = sample(ChartKind::Pie);
+    d.series.truncate(1);
+    let slices = |d: &ChartData| -> Vec<Rgba> {
+        render(&chart(ChartKind::Pie), d, 640.0, 400.0, &ApproxMeasure)
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Wedge { fill, .. } => Some(*fill),
+                _ => None,
+            })
+            .collect()
+    };
+    let before = slices(&d);
+    d.series[0].point_colors = vec![(1, red)];
+    let after = slices(&d);
+    assert_eq!(before.len(), after.len());
+    assert_eq!(after[1], red);
+    assert!(before.iter().zip(&after).enumerate().all(|(i, (a, b))| i == 1 || a == b), "other slices keep theirs");
 }

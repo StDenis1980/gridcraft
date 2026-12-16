@@ -9,6 +9,8 @@ use crate::{ChartData, ErrorBarData, Rgba, SeriesData, TrendlineData};
 
 /// Cap on points per series (keeps whole-column references from exploding).
 pub(crate) const MAX_POINTS: usize = 100_000;
+/// Cap on single-point fills per series.
+const MAX_POINT_COLORS: usize = 10_000;
 /// Cap on series per chart.
 pub(crate) const MAX_SERIES: usize = 255;
 /// Cap on trendlines per chart (not per series: each one is a fit over a series' points).
@@ -610,6 +612,12 @@ pub fn resolve(wb: &Workbook, sheet: usize, chart: &Chart) -> ChartData {
                 _ => ref_format(wb, sheet, &s.values),
             },
             label_number_format: s.label_number_format.clone(),
+            point_colors: s
+                .point_colors
+                .iter()
+                .take(MAX_POINT_COLORS)
+                .filter_map(|(j, c)| c.resolve(&wb.theme).map(|[r, g, b]| (*j as usize, [r, g, b, 0xFF])))
+                .collect(),
             error_bars: s.error_bars.iter().take(2).map(|b| error_bar_data(wb, sheet, b, &values_for_bars, x_for_bars.as_deref(), limit)).collect(),
         });
     }

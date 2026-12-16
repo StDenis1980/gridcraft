@@ -52,7 +52,7 @@ Sources: `crates/model/src/features.rs` (`ChartKind`, `Chart`, `Series`), `crate
 | Error bars | fixed, %, standard deviation/error, custom | all five, plus/minus/both, end caps and colour on column, bar, line, area (stack top), scatter and bubble series (X and Y): read, drawn, saved, widen the automatic axis; `chart.addElement {element: errorBars}` and Format Chart ▸ Error Bars (fixed, %, deviation, error; custom through the command). Not done: Format pane colour/width, series other than 2-D kinds |
 | Up/down bars, high-low lines, drop lines, series lines | yes | **missing** |
 | Data table under the chart | yes | yes for column, bar, line, area and compatible combo charts: live formatted values, blank cells, grouped category headers, optional legend keys, horizontal/vertical borders and outline; native `c:dTable` XLSX round-trip; shared UI/print/PDF rendering |
-| Per-series / per-point fill, line, marker, effects | Format pane for every element | series colour only; Format Chart pane covers chart-level options |
+| Per-series / per-point fill, line, marker, effects | Format pane for every element | series colour; a fill of its own for single columns, bars and pie/doughnut slices (`c:dPt`: read, drawn, saved; `chart.formatSelection {series, point, color}`, Format Chart ▸ Series ▸ Points…); line, marker, effects and point formatting of other kinds **missing** |
 | Chart styles and colour palettes | ~16 styles × colour sets | style number stored, own palettes |
 | Chart sheets | yes | **kept, not editable**: not shown, and written back unchanged in their place on save (#727); left out when a sheet they plot is deleted or renamed. No F11 / Move Chart > New sheet |
 | Chart templates (`.crtx`) | yes | **missing** |

@@ -410,6 +410,22 @@ pub(super) fn move_chart(s: &mut Session, p: &Json) -> Result<Json> {
 pub(super) fn format_series(s: &mut Session, p: &Json) -> Result<Json> {
     let idx = u32_param(p, "series").unwrap_or(0) as usize;
     let color = str_param(p, "color").and_then(Color::from_hex);
+    if let Some(point) = p.get("point") {
+        // One point's own fill (a column, bar or pie slice); `color` null or missing removes it.
+        let point = point.as_u64().filter(|n| *n < 10_000).ok_or_else(|| bad("point", "expected a point index below 10000"))? as u32;
+        if str_param(p, "color").is_some() && color.is_none() {
+            return Err(bad("color", "expected a #RRGGBB colour"));
+        }
+        return with_chart(s, p, |c| {
+            let se = c.series.get_mut(idx).ok_or_else(|| bad("series", "no such series"))?;
+            se.point_colors.retain(|(i, _)| *i != point);
+            if let Some(col) = color {
+                se.point_colors.push((point, col));
+                se.point_colors.sort_by_key(|(i, _)| *i);
+            }
+            Ok(())
+        });
+    }
     with_chart(s, p, |c| {
         if let Some(se) = c.series.get_mut(idx) {
             se.color = color;

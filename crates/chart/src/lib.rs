@@ -161,6 +161,9 @@ pub struct SeriesData {
     /// Error bars to draw, already resolved to a distance for every point.
     #[serde(default)]
     pub error_bars: Vec<ErrorBarData>,
+    /// Fills of single points (index, colour) that differ from the series colour.
+    #[serde(default)]
+    pub point_colors: Vec<(usize, Rgba)>,
 }
 
 /// Error bars of a series with each point's reach computed (0 where a side is off or a custom
@@ -182,6 +185,13 @@ pub struct TrendlineData {
     pub color: Rgba,
 }
 
+impl SeriesData {
+    /// The colour point `j` is drawn in when it has a fill of its own.
+    pub fn point_color_override(&self, j: usize) -> Option<Rgba> {
+        self.point_colors.iter().find(|(i, _)| *i == j).map(|(_, c)| *c)
+    }
+}
+
 impl Default for SeriesData {
     fn default() -> Self {
         SeriesData {
@@ -197,6 +207,7 @@ impl Default for SeriesData {
             number_format: "General".into(),
             label_number_format: None,
             error_bars: vec![],
+            point_colors: vec![],
         }
     }
 }

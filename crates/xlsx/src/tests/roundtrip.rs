@@ -458,6 +458,7 @@ fn sample() -> Workbook {
             number_format: None,
             innermost_categories: false,
             error_bars: Default::default(),
+            point_colors: Default::default(),
         }],
         legend: LegendPos::Bottom,
         data_labels: true,

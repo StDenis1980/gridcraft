@@ -270,3 +270,22 @@ fn error_bars_are_read_and_survive_a_save() {
     let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
     assert_eq!(back.sheets[0].charts[0].series[0].error_bars, ch.series[0].error_bars);
 }
+
+#[test]
+fn single_point_fills_are_read_and_survive_a_save() {
+    let ch = read(
+        "<c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>\
+         <c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:invertIfNegative val=\"0\"/>\
+         <c:dPt><c:idx val=\"1\"/><c:invertIfNegative val=\"0\"/><c:bubble3D val=\"0\"/><c:spPr><a:solidFill><a:srgbClr val=\"C00000\"/></a:solidFill></c:spPr></c:dPt>\
+         <c:dPt><c:idx val=\"3\"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr></c:dPt>\
+         <c:val><c:numRef><c:f>Data!$B$2:$B$5</c:f></c:numRef></c:val></c:ser>\
+         <c:axId val=\"1\"/><c:axId val=\"2\"/></c:barChart>",
+    );
+    assert_eq!(ch.series[0].point_colors.len(), 1, "a dPt without a solid fill is not a colour");
+    assert_eq!(ch.series[0].point_colors[0].0, 1);
+    let mut sheet = Sheet::new("Data");
+    sheet.charts.push(ch.clone());
+    let wb = Workbook { sheets: vec![Arc::new(sheet)], ..Workbook::default() };
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    assert_eq!(back.sheets[0].charts[0].series[0].point_colors, ch.series[0].point_colors);
+}
