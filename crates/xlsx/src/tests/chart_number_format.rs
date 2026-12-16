@@ -170,6 +170,7 @@ fn chart(id: u32, kind: ChartKind, series: Vec<Series>, axes: AxisNumberFormats)
         by_rows: false,
         pivot: None,
         axis_number_formats: axes,
+        axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
     }
 }
@@ -204,4 +205,37 @@ fn typed_formats_round_trip() {
         let fmts = |c: &Chart| c.series.iter().map(|s| s.label_number_format.clone()).collect::<Vec<_>>();
         assert_eq!(fmts(a), fmts(b), "chart {}", b.id);
     }
+}
+
+#[test]
+fn axis_scaling_is_read_and_survives_a_save() {
+    let plot = "<c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>\
+         <c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:val><c:numRef><c:f>Data!$B$2:$B$5</c:f></c:numRef></c:val></c:ser>\
+         <c:axId val=\"10\"/><c:axId val=\"20\"/></c:barChart>\
+         <c:catAx><c:axId val=\"10\"/><c:scaling><c:orientation val=\"maxMin\"/></c:scaling><c:crossAx val=\"20\"/></c:catAx>\
+         <c:valAx><c:axId val=\"20\"/><c:scaling><c:logBase val=\"10\"/><c:orientation val=\"minMax\"/><c:max val=\"1000\"/><c:min val=\"1\"/></c:scaling>\
+         <c:crossAx val=\"10\"/><c:majorUnit val=\"1\"/></c:valAx>";
+    let ch = read(plot);
+    let y = &ch.axis_scaling.y;
+    assert_eq!((y.min, y.max, y.log_base, y.major_unit, y.reversed), (Some(1.0), Some(1000.0), Some(10.0), Some(1.0), false));
+    assert!(ch.axis_scaling.x.reversed, "categories in reverse order");
+
+    let mut sheet = Sheet::new("Data");
+    sheet.charts.push(ch.clone());
+    let wb = Workbook { sheets: vec![Arc::new(sheet)], ..Workbook::default() };
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    assert_eq!(back.sheets[0].charts[0].axis_scaling, ch.axis_scaling);
+}
+
+#[test]
+fn a_100_percent_line_axis_keeps_no_bounds() {
+    // Read as plain stacked (absolute values), so 0–1 bounds Excel wrote for it must not clip.
+    let ch = read(
+        "<c:lineChart><c:grouping val=\"percentStacked\"/>\
+         <c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:val><c:numRef><c:f>Data!$B$2:$B$5</c:f></c:numRef></c:val></c:ser>\
+         <c:axId val=\"10\"/><c:axId val=\"20\"/></c:lineChart>\
+         <c:catAx><c:axId val=\"10\"/><c:crossAx val=\"20\"/></c:catAx>\
+         <c:valAx><c:axId val=\"20\"/><c:scaling><c:orientation val=\"minMax\"/><c:max val=\"1\"/><c:min val=\"0\"/></c:scaling><c:crossAx val=\"10\"/></c:valAx>",
+    );
+    assert!(ch.axis_scaling.y.is_auto());
 }

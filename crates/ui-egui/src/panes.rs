@@ -262,6 +262,40 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
             }
         });
     });
+    if chart.supports_data_table()
+        || matches!(chart.kind, gridcraft_chart::ChartKind::Scatter | gridcraft_chart::ChartKind::ScatterLines | gridcraft_chart::ChartKind::Bubble)
+    {
+        ui.collapsing("Axis Options", |ui| {
+            let y = &chart.axis_scaling.y;
+            let number = |v: Option<f64>| v.map(|v| v.to_string()).unwrap_or_default();
+            for (label, key, value) in [("Minimum:", "min", y.min), ("Maximum:", "max", y.max), ("Major unit:", "majorUnit", y.major_unit)] {
+                ui.horizontal(|ui| {
+                    ui.label(label);
+                    let field = egui::Id::unique(("gridcraft.chart_axis", id, key));
+                    if let Some(t) = crate::widgets::committed_text(ui, field, &number(value), None) {
+                        // Empty means Automatic; anything else must be a number.
+                        let v = if t.trim().is_empty() { Some(Json::Null) } else { t.trim().parse::<f64>().ok().map(|n| json!(n)) };
+                        match v {
+                            Some(v) => app.run_or_alert("chart.set", json!({"chart": id, "axisScale": {"axis": "y", key: v}})),
+                            None => app.alert("Type a number, or leave the box empty for Automatic.".to_string()),
+                        }
+                    }
+                });
+            }
+            let mut log = y.log().is_some();
+            if ui.checkbox(&mut log, "Logarithmic scale").changed() {
+                app.run_or_alert("chart.set", json!({"chart": id, "axisScale": {"axis": "y", "logBase": if log { json!(10) } else { Json::Null }}}));
+            }
+            let mut rev = y.reversed;
+            if ui.checkbox(&mut rev, "Values in reverse order").changed() {
+                app.run_or_alert("chart.set", json!({"chart": id, "axisScale": {"axis": "y", "reversed": rev}}));
+            }
+            let mut cats = chart.axis_scaling.x.reversed;
+            if ui.checkbox(&mut cats, "Categories in reverse order").changed() {
+                app.run_or_alert("chart.set", json!({"chart": id, "axisScale": {"axis": "x", "reversed": cats}}));
+            }
+        });
+    }
     ui.collapsing("Data Table", |ui| {
         let supported = chart.supports_data_table();
         let mut on = chart.data_table.is_some();

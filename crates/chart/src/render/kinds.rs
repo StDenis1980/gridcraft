@@ -120,7 +120,7 @@ pub(super) fn pareto(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx) {
     let value_fmt = if binned { Fmt::new("General") } else { label_fmt(s) };
     // A cumulative percentage axis is fixed at 0–100%: Excel shows it that way, and the line
     // below maps each cumulative share straight onto the plot height.
-    let ys2 = Scale { min: 0.0, max: 1.0, step: 0.2 };
+    let ys2 = Scale { min: 0.0, max: 1.0, step: 0.2, ..Scale::LINEAR };
     let plot = frame(
         ctx,
         area,

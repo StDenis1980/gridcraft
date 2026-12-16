@@ -471,6 +471,7 @@ fn sample() -> Workbook {
         by_rows: false,
         pivot: None,
         axis_number_formats: Default::default(),
+        axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
     };
     for kind in [
@@ -2630,6 +2631,7 @@ fn issue_778_xlsx_xml_import_save_reopen_roundtrip() {
         by_rows: false,
         pivot: None,
         axis_number_formats: Default::default(),
+        axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
     });
     wb.sheets[0] = Arc::new(s);

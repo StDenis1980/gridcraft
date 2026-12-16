@@ -7260,6 +7260,7 @@ fn a_multi_level_pivot_chart_draws_one_label_per_point_after_saves() {
         first_slice_angle: 0,
         hole_size: 50,
         axis_number_formats: Default::default(),
+        axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
     });
     let labels = ["Ottawa", "Toronto", "Boston", "NYC"];
@@ -9800,4 +9801,30 @@ fn convert_to_comments_respects_sheet_protection() {
     assert_eq!(s.doc().unwrap().undo.len(), undo_len);
     s.execute("review.unprotectSheet", json!({})).unwrap();
     assert_eq!(s.execute("review.convertToComments", json!({})).unwrap()["converted"], 1);
+}
+
+#[test]
+fn chart_set_axis_scale_is_validated_and_survives_a_save() {
+    let mut s = s();
+    chart_data(&mut s);
+    s.execute("insert.chart", json!({"type": "column", "range": "A1:B7"})).unwrap();
+    s.execute("chart.set", json!({"axisScale": {"axis": "y", "min": 0, "max": 100, "majorUnit": 20, "reversed": true}})).unwrap();
+    s.execute("chart.set", json!({"axisScale": {"axis": "x", "reversed": true}})).unwrap();
+    for bad in [
+        json!({"axis": "z", "min": 1}),
+        json!({"axis": "y", "min": 5, "max": 5}),
+        json!({"axis": "y", "majorUnit": 0}),
+        json!({"axis": "y", "logBase": 1}),
+        json!({"axis": "y", "logBase": 10, "min": -1}),
+        json!({"axis": "y", "min": "low"}),
+    ] {
+        assert!(s.execute("chart.set", json!({"axisScale": bad.clone()})).is_err(), "{bad}");
+    }
+    reopen(&mut s);
+    let c = &s.doc().unwrap().wb.active().unwrap().charts[0];
+    let y = &c.axis_scaling.y;
+    assert_eq!((y.min, y.max, y.major_unit, y.reversed), (Some(0.0), Some(100.0), Some(20.0), true));
+    assert!(c.axis_scaling.x.reversed);
+    s.execute("chart.set", json!({"axisScale": {"axis": "y", "min": null, "max": null, "majorUnit": null, "reversed": false}})).unwrap();
+    assert!(s.doc().unwrap().wb.active().unwrap().charts[0].axis_scaling.y.is_auto());
 }

@@ -43,6 +43,7 @@ fn smooth_line_setting_round_trips() {
         by_rows: false,
         pivot: None,
         axis_number_formats: Default::default(),
+        axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
     });
     let mut smooth_series = base_series.clone();
@@ -66,6 +67,7 @@ fn smooth_line_setting_round_trips() {
         by_rows: false,
         pivot: None,
         axis_number_formats: Default::default(),
+        axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
     });
     wb.sheets = vec![Arc::new(s)];

@@ -305,6 +305,7 @@ pub fn build_chart(s: &Session, p: &Json) -> Result<(usize, Chart)> {
         by_rows,
         pivot: None,
         axis_number_formats: Default::default(),
+        axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
     };
     Ok((sheet, chart))
@@ -359,6 +360,9 @@ pub(super) fn chart_set(s: &mut Session, p: &Json) -> Result<Json> {
             }
         }
         update_data_table(c, p, bool_param(p, "dataTable"))?;
+        if let Some(a) = p.get("axisScale") {
+            update_axis_scaling(c, a)?;
+        }
         if let Some(method) = quartiles {
             for series in &mut c.series {
                 series.quartiles = method;
@@ -414,6 +418,65 @@ pub(super) fn chart_set(s: &mut Session, p: &Json) -> Result<Json> {
         }
         Ok(Json::Null)
     })
+}
+
+/// `chart.set {axisScale: {axis: x|y|y2, min?, max?, majorUnit?, logBase?, reversed?}}`: a number
+/// fixes that setting, `null` returns it to Automatic. `x` is the horizontal value axis of
+/// scatter and bubble charts; on other charts only its `reversed` (categories in reverse order)
+/// applies.
+fn update_axis_scaling(c: &mut Chart, a: &Json) -> Result<()> {
+    let which = a.get("axis").and_then(Json::as_str).ok_or_else(|| bad("axisScale", "`axis` must be x, y or y2"))?;
+    let mut sc = match which {
+        "x" => c.axis_scaling.x.clone(),
+        "y" => c.axis_scaling.y.clone(),
+        "y2" => c.axis_scaling.y2.clone(),
+        _ => return Err(bad("axisScale", "`axis` must be x, y or y2")),
+    };
+    let number = |key: &str| -> Result<Option<Option<f64>>> {
+        match a.get(key) {
+            None => Ok(None),
+            Some(Json::Null) => Ok(Some(None)),
+            Some(v) => match v.as_f64().filter(|n| n.is_finite()) {
+                Some(n) => Ok(Some(Some(n))),
+                None => Err(bad("axisScale", format!("`{key}` must be a number or null"))),
+            },
+        }
+    };
+    if let Some(v) = number("min")? {
+        sc.min = v;
+    }
+    if let Some(v) = number("max")? {
+        sc.max = v;
+    }
+    if let Some(v) = number("majorUnit")? {
+        if v.is_some_and(|u| u <= 0.0) {
+            return Err(bad("axisScale", "`majorUnit` must be greater than 0"));
+        }
+        sc.major_unit = v;
+    }
+    if let Some(v) = number("logBase")? {
+        if v.is_some_and(|b| !(2.0..=1000.0).contains(&b)) {
+            return Err(bad("axisScale", "`logBase` must be from 2 to 1000"));
+        }
+        sc.log_base = v;
+    }
+    if let Some(v) = a.get("reversed") {
+        sc.reversed = v.as_bool().ok_or_else(|| bad("axisScale", "`reversed` must be a boolean"))?;
+    }
+    if let (Some(lo), Some(hi)) = (sc.min, sc.max)
+        && lo >= hi
+    {
+        return Err(bad("axisScale", "`min` must be less than `max`"));
+    }
+    if sc.log().is_some() && (sc.min.is_some_and(|m| m <= 0.0) || sc.max.is_some_and(|m| m <= 0.0)) {
+        return Err(bad("axisScale", "a logarithmic axis needs `min` and `max` above 0"));
+    }
+    match which {
+        "x" => c.axis_scaling.x = sc,
+        "y" => c.axis_scaling.y = sc,
+        _ => c.axis_scaling.y2 = sc,
+    }
+    Ok(())
 }
 
 /// Shared by Chart Properties and Add Chart Element; no separate UI state.

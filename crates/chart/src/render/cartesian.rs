@@ -4,7 +4,7 @@ use super::lines::{decimate_area, draw_markers, draw_runs};
 use super::trend::{draw_trend_labels, draw_trendlines, max_backward, max_forward, max_forward_slots, supports_trendline};
 use super::{
     Chart, ChartData, ChartKind, Ctx, Fmt, HAlign, LABEL_SIZE, MAX_CATS, MAX_LABELS, MAX_LINE_PTS, MAX_MARKERS, MIN_BAR_PX, Prim, Rgba, Scale,
-    SeriesData, TEXT, VAlign, WHITE, axis_fmt, clean, label_fmt, nice_scale,
+    SeriesData, TEXT, VAlign, WHITE, apply_scaling, axis_fmt, clean, label_fmt, nice_scale,
 };
 
 // ---------------------------------------------------------------- cartesian (column/bar/line/area/combo)
@@ -272,12 +272,20 @@ fn axis_scales(chart: &Chart, data: &ChartData, fams: &[Fam], sec: &[bool], span
         let typed = if axis { chart.axis_number_formats.y2.as_deref() } else { chart.axis_number_formats.y.as_deref() };
         let (scale, fmt) = if all100 {
             (
-                Scale { min: if lo < -1e-9 { -1.0 } else { 0.0 }, max: if hi > 1e-9 || lo >= -1e-9 { 1.0 } else { 0.0 }, step: 0.2 },
+                Scale { min: if lo < -1e-9 { -1.0 } else { 0.0 }, max: if hi > 1e-9 || lo >= -1e-9 { 1.0 } else { 0.0 }, step: 0.2, ..Scale::LINEAR },
                 Fmt::new(typed.unwrap_or("0%")),
             )
         } else {
             let code = typed.or_else(|| members.first().and_then(|i| data.series.get(*i)).map(|s| s.number_format.as_str())).unwrap_or("General");
-            (nice_scale(lo, hi, force_zero), Fmt::new(code))
+            let auto = nice_scale(lo, hi, force_zero);
+            let sc = if axis { &chart.axis_scaling.y2 } else { &chart.axis_scaling.y };
+            let min_pos = members
+                .iter()
+                .filter_map(|i| data.series.get(*i))
+                .flat_map(|s| s.values.iter().flatten().copied())
+                .filter(|v| *v > 0.0)
+                .fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.min(v))));
+            (apply_scaling(auto, sc, lo, hi, min_pos), Fmt::new(code))
         };
         axes.push((scale, fmt));
         if !axis && sec.iter().all(|s| !s) {
@@ -342,10 +350,13 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
         .map(|(_, s)| max_forward(s))
         .fold(0.0, f64::max);
     let ncat_slots = ncat.saturating_add(fwd.min(max_forward_slots(ncat)).ceil() as usize).min(MAX_CATS.max(ncat));
-    let labels: Vec<String> = (0..ncat_slots).map(|j| if j < ncat { cat_label(data, j) } else { String::new() }).collect();
+    // "Categories in reverse order": slot `j` shows category `ncat_slots - 1 - j`.
+    let rev_cats = chart.axis_scaling.x.reversed;
+    let slot_cat = |j: usize| if rev_cats { ncat_slots - 1 - j } else { j };
+    let labels: Vec<String> = (0..ncat_slots).map(|j| if slot_cat(j) < ncat { cat_label(data, slot_cat(j)) } else { String::new() }).collect();
     // Outer levels padded to the slots (forecast slots stay in the last group).
     let outer: Vec<Vec<String>> =
-        data.category_levels.iter().map(|l| (0..ncat_slots).map(|j| l.get(j).cloned().unwrap_or_default()).collect()).collect();
+        data.category_levels.iter().map(|l| (0..ncat_slots).map(|j| l.get(slot_cat(j)).cloned().unwrap_or_default()).collect()).collect();
     let (area, table) = super::table::reserve(ctx, chart, data, area, ncat_slots);
     let category_axis = super::table::category_axis(&table, &labels, &outer);
     let plot = frame(ctx, area, category_axis, &y1, y2.as_ref(), horizontal, chart.gridlines);
@@ -355,7 +366,10 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
     let scale_of = |i: usize| -> Scale { if sec.get(i).copied().unwrap_or(false) { y2.as_ref().map(|a| a.scale).unwrap_or(*s1) } else { *s1 } };
     let cat_len = if horizontal { plot.h } else { plot.w };
     let cw = cat_len / ncat_slots as f32;
-    let center = |j: usize| if horizontal { plot.bottom() - (j as f32 + 0.5) * cw } else { plot.x + (j as f32 + 0.5) * cw };
+    let center = |j: usize| {
+        let j = slot_cat(j);
+        if horizontal { plot.bottom() - (j as f32 + 0.5) * cw } else { plot.x + (j as f32 + 0.5) * cw }
+    };
     let vpos = |v: f64, sc: &Scale| if horizontal { plot.x + sc.frac(v) * plot.w } else { plot.bottom() - sc.frac(v) * plot.h };
 
     let (slot_of, nslots) = column_slots(&fams, &sec);
@@ -523,8 +537,11 @@ pub(super) fn scatter(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx) 
         }
     }
     let Some((ylo, yhi)) = value_range(all.iter().flatten().flatten().map(|p| p.1)) else { return };
-    let xs = nice_scale(xlo, xhi, false);
-    let ys = nice_scale(ylo, yhi, false);
+    let min_pos = |f: &dyn Fn(&(f64, f64)) -> f64| {
+        all.iter().flatten().flatten().map(f).filter(|v| *v > 0.0).fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.min(v))))
+    };
+    let xs = apply_scaling(nice_scale(xlo, xhi, false), &chart.axis_scaling.x, xlo, xhi, min_pos(&|p| p.0));
+    let ys = apply_scaling(nice_scale(ylo, yhi, false), &chart.axis_scaling.y, ylo, yhi, min_pos(&|p| p.1));
     let fx = Fmt::new(chart.axis_number_formats.x.as_deref().unwrap_or("General"));
     let fy = axis_fmt(chart.axis_number_formats.y.as_deref(), data);
     let plot = frame(ctx, area, CatAxis::Numeric(xs, &fx), &ValAxis { scale: ys, fmt: &fy }, None, false, chart.gridlines);

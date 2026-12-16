@@ -645,6 +645,47 @@ pub struct Trendline {
     pub dash: Option<LineDash>,
 }
 
+/// How one chart axis is scaled (`c:scaling` and `c:majorUnit`). Everything `None`/`false` is
+/// Excel's "Automatic" (a plain, forward, linear axis).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AxisScaling {
+    /// Fixed lowest value (`c:min`).
+    pub min: Option<f64>,
+    /// Fixed highest value (`c:max`).
+    pub max: Option<f64>,
+    /// Fixed distance between major gridlines (`c:majorUnit`).
+    pub major_unit: Option<f64>,
+    /// Logarithmic scale with this base, 2 to 1000 (`c:logBase`).
+    pub log_base: Option<f64>,
+    /// Values in reverse order (`c:orientation` = `maxMin`); on a category axis, categories in
+    /// reverse order.
+    pub reversed: bool,
+}
+
+impl AxisScaling {
+    /// Whether nothing differs from Excel's automatic axis.
+    pub fn is_auto(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The logarithmic base, only when it is one Excel accepts (2 to 1000).
+    pub fn log(&self) -> Option<f64> {
+        self.log_base.filter(|b| b.is_finite() && (2.0..=1000.0).contains(b))
+    }
+}
+
+/// The scaling of a chart's axes, by the same names as [`AxisNumberFormats`]; `x` is the
+/// horizontal value axis of scatter and bubble charts, or the category axis of the others (only
+/// `reversed` applies there).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AxisScalings {
+    pub x: AxisScaling,
+    pub y: AxisScaling,
+    pub y2: AxisScaling,
+}
+
 /// Number formats typed on a chart's axes (`c:numFmt` with `sourceLinked="0"`); `None` follows the
 /// source cells, as Excel's "Linked to source" does.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -722,6 +763,8 @@ pub struct Chart {
     pub pivot: Option<String>,
     #[serde(default)]
     pub axis_number_formats: AxisNumberFormats,
+    #[serde(default)]
+    pub axis_scaling: AxisScalings,
     /// A PivotChart's typed data label formats by series items (column items, then the value
     /// field when there are several), as of its last refresh. A refresh that drops series keeps
     /// theirs here, so they come back with their format. Only the current series' formats are
@@ -1451,6 +1494,7 @@ mod series_kind_tests {
             by_rows: false,
             pivot: None,
             axis_number_formats: Default::default(),
+            axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
         }
     }
@@ -1616,6 +1660,7 @@ mod tests {
             by_rows: false,
             pivot: None,
             axis_number_formats: Default::default(),
+            axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
         };
         let mut json = serde_json::to_value(&chart).expect("serialize chart");
