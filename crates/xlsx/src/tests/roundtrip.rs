@@ -2815,3 +2815,20 @@ fn issue_778_full_workbook_import_save_reopen_roundtrip() {
     let out_chart = read_part("xl/charts/chart1.xml");
     assert!(out_chart.contains("<c:numCache>") && out_chart.contains("<c:v>42.5</c:v>"), "{out_chart}");
 }
+
+#[test]
+fn filter_mode_roundtrips_without_criteria() {
+    let mut wb = Workbook::new();
+    let sh = wb.sheet_mut(0).unwrap();
+    for (a, v) in [("A1", 0.0), ("A2", 1.0), ("A3", 2.0)] {
+        sh.cells.set(at(a), Cell::value(Value::Number(v)));
+    }
+    sh.autofilter = Some(AutoFilter { range: rr("A1:A3"), criteria: Vec::new() });
+    sh.rows.entry(2).or_default().hidden = true;
+    assert!(!sh.is_row_filtered(2), "without filter mode the row was hidden by hand");
+    sh.filter_mode = true;
+    assert!(sh.is_row_filtered(2));
+    let back = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap().0;
+    let sh = back.sheet(0).unwrap();
+    assert!(sh.filter_mode && sh.is_row_filtered(2));
+}

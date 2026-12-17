@@ -149,8 +149,11 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     // sheetPr
     let fit = sheet.print.fit_to.is_some();
     let summary = !sheet.summary_below || !sheet.summary_right;
-    if sheet.tab_color.is_some() || fit || summary {
+    if sheet.tab_color.is_some() || fit || summary || sheet.filter_mode {
         let mut pr = craft_xml::El::new("sheetPr");
+        if sheet.filter_mode {
+            pr.set_attr("filterMode", "1");
+        }
         if let Some(c) = &sheet.tab_color {
             let xml = format!("<tabColor {}/>", color_attrs(c));
             if let Some(el) = parse_craft_fragment(&xml) {
