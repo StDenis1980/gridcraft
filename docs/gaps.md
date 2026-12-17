@@ -69,7 +69,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
   Arabic (system, fontconfig and craft-fonts faces); a UI font with Arabic of its own (DejaVu Sans
   in the Flatpak) still draws interface Arabic ahead of fontconfig's choice (#229); #142
   (Chinese text) awaits confirmation; #54 (symbols as boxes on Fedora); no shaping for Arabic or
-  Devanagari in the UI. PDF now shapes Arabic with licensed glyph outlines, preserves cell reading direction, and mirrors RTL sheets.
+  Devanagari in the UI. PDF now shapes Arabic with licensed glyph outlines, preserves cell reading direction, and mirrors RTL sheets. PDF export also embeds installed system fonts for Thai, Devanagari, Chinese, Japanese and Korean text (up to six fallback fonts, found by file name); these scripts are drawn character by character, without Devanagari conjuncts or Thai mark positioning, and a Han character takes the first CJK font that has it.
 - **Impact:** blocks most of the world's users even with an English UI.
 - **Estimate:** 12–20 h. [localization-parity.md](localization-parity.md)
 

@@ -283,11 +283,16 @@ fn to_unicode(glyphs: &BTreeMap<u16, char>) -> String {
     s
 }
 
-/// The fonts installed per standard face, indexed like [`Font::ALL`].
-static INSTALLED: RwLock<[Option<Arc<EmbeddedFont>>; Font::ALL.len()]> = RwLock::new([const { None }; Font::ALL.len()]);
+/// How many extra fonts [`install_fallback_font`] takes, after the one per standard face.
+pub const FALLBACK_FONTS: usize = 6;
+/// Installed font slots: one per standard face, indexed like [`Font::ALL`], then the fallbacks.
+pub(crate) const EMBED_SLOTS: usize = Font::ALL.len() + FALLBACK_FONTS;
+
+/// The installed fonts: one per standard face, then the fallback fonts.
+static INSTALLED: RwLock<[Option<Arc<EmbeddedFont>>; EMBED_SLOTS]> = RwLock::new([const { None }; EMBED_SLOTS]);
 
 /// A snapshot of the installed fonts, so a whole string is measured and drawn with one set.
-pub(crate) type Installed = [Option<Arc<EmbeddedFont>>; Font::ALL.len()];
+pub(crate) type Installed = [Option<Arc<EmbeddedFont>>; EMBED_SLOTS];
 
 pub(crate) fn installed() -> Installed {
     with_installed(Installed::clone)
@@ -307,10 +312,23 @@ pub fn install_font(face: Font, font: EmbeddedFont) {
     }
 }
 
+/// Adds a font that draws the characters no face's font has (Thai, Devanagari, CJK…), after the
+/// faces' own. Returns false when [`FALLBACK_FONTS`] are installed already.
+pub fn install_fallback_font(font: EmbeddedFont) -> bool {
+    let mut fonts = INSTALLED.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    match fonts.iter_mut().skip(Font::ALL.len()).find(|slot| slot.is_none()) {
+        Some(slot) => {
+            *slot = Some(Arc::new(font));
+            true
+        }
+        None => false,
+    }
+}
+
 /// Removes every installed font: non-WinAnsi text goes back to the non-embedded CID font.
 pub fn clear_fonts() {
     let mut fonts = INSTALLED.write().unwrap_or_else(std::sync::PoisonError::into_inner);
-    *fonts = [const { None }; Font::ALL.len()];
+    *fonts = [const { None }; EMBED_SLOTS];
 }
 
 /// Whether any font is installed for `face`'s family or the sans regular face.
@@ -325,7 +343,8 @@ pub fn can_draw(face: Font, c: char) -> bool {
 }
 
 /// The installed font that draws `c` for `face`: the face itself, then the family's regular
-/// face, then the sans regular face. `None` (when `c` is `Some`) also when none has the glyph.
+/// face, then the sans regular face, then the fallback fonts. `None` (when `c` is `Some`) also
+/// when none has the glyph.
 pub(crate) fn resolve(fonts: &Installed, face: Font, c: Option<char>) -> Option<(usize, u16)> {
     let regular = Font::styled(face.family(), false, false);
     let order = [face.index(), regular.index(), Font::Helvetica.index()];
@@ -344,5 +363,7 @@ pub(crate) fn resolve(fonts: &Installed, face: Font, c: Option<char>) -> Option<
             }
         }
     }
-    None
+    // Then the fallback fonts, in the order they were installed.
+    let c = c?;
+    (Font::ALL.len()..EMBED_SLOTS).find_map(|i| fonts.get(i)?.as_ref()?.glyph(c).map(|g| (i, g)))
 }
