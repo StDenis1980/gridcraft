@@ -1,5 +1,6 @@
 //! System TrueType fonts for PDF export, so text the standard PDF fonts cannot encode
-//! (Cyrillic, Greek, …) is embedded instead of left to the reader's fonts.
+//! (Cyrillic, Greek, Thai, Devanagari, Chinese, Japanese, Korean…) is embedded instead of left to the
+//! reader's fonts.
 //!
 //! The first export looks for a metric-compatible family per standard face (Arial or
 //! Liberation Sans for Helvetica, Times New Roman or Liberation Serif for Times, Courier New or
@@ -105,6 +106,32 @@ fn candidates(face: Font) -> &'static [&'static str] {
     }
 }
 
+/// Fonts for the scripts the face fonts above lack, one list per script, best first. Each list
+/// that finds a font installs it as a fallback; a font found by two lists is installed once. A
+/// Han character is drawn by the first CJK font that has it, so Japanese text may get Chinese
+/// forms of the shared ideographs when a Chinese font is installed too.
+const FALLBACKS: &[&[&str]] = &[
+    // Thai
+    &["NotoSansThai-Regular.ttf", "leelawui.ttf", "tahoma.ttf", "Garuda.ttf", "Loma.ttf", "Waree.ttf", "FreeSans.ttf", "Thonburi.ttc"],
+    // Devanagari
+    &["NotoSansDevanagari-Regular.ttf", "Nirmala.ttf", "Nirmala.ttc", "mangal.ttf", "Lohit-Devanagari.ttf", "FreeSerif.ttf", "FreeSans.ttf"],
+    // Simplified Chinese
+    &["msyh.ttc", "simsun.ttc", "NotoSansSC-Regular.ttf", "wqy-microhei.ttc", "wqy-zenhei.ttc", "PingFang.ttc", "STHeiti Light.ttc"],
+    // Japanese
+    &[
+        "YuGothR.ttc",
+        "meiryo.ttc",
+        "msgothic.ttc",
+        "NotoSansJP-Regular.ttf",
+        "ipag.ttf",
+        "ipagp.ttf",
+        "fonts-japanese-gothic.ttf",
+        "Hiragino Sans GB.ttc",
+    ],
+    // Korean
+    &["malgun.ttf", "gulim.ttc", "NanumGothic.ttf", "NotoSansKR-Regular.ttf", "AppleSDGothicNeo.ttc", "AppleGothic.ttf"],
+];
+
 /// The folders fonts are installed in on this platform.
 fn font_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
@@ -140,7 +167,7 @@ const MAX_DIRS: usize = 2_000;
 const MAX_FILES: usize = 50_000;
 const MAX_DEPTH: usize = 5;
 
-/// Every `.ttf` file under `dirs`, as (lower-case file name, path), within the limits above.
+/// Every `.ttf` and `.ttc` file under `dirs`, as (lower-case file name, path), within the limits above.
 fn list_fonts(dirs: &[PathBuf]) -> Vec<(String, PathBuf)> {
     let mut found = Vec::new();
     let mut pending: Vec<(PathBuf, usize)> = dirs.iter().map(|d| (d.clone(), 0)).collect();
@@ -160,7 +187,7 @@ fn list_fonts(dirs: &[PathBuf]) -> Vec<(String, PathBuf)> {
                 }
             } else if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
                 let lower = name.to_lowercase();
-                if lower.ends_with(".ttf") && found.len() < MAX_FILES {
+                if (lower.ends_with(".ttf") || lower.ends_with(".ttc")) && found.len() < MAX_FILES {
                     found.push((lower, path));
                 }
             }
@@ -171,10 +198,15 @@ fn list_fonts(dirs: &[PathBuf]) -> Vec<(String, PathBuf)> {
 
 /// Loads the best candidate for `face` among `files`.
 fn load(face: Font, files: &[(String, PathBuf)]) -> Option<EmbeddedFont> {
-    candidates(face).iter().find_map(|want| {
+    first_of(candidates(face), files).map(|(_, font)| font)
+}
+
+/// The first of `names` that is among `files` and is a font that can be embedded, with its path.
+fn first_of(names: &[&str], files: &[(String, PathBuf)]) -> Option<(PathBuf, EmbeddedFont)> {
+    names.iter().find_map(|want| {
         let want = want.to_lowercase();
         let (_, path) = files.iter().find(|(name, _)| *name == want)?;
-        read_font(path)
+        Some((path.clone(), read_font(path)?))
     })
 }
 
@@ -194,7 +226,8 @@ pub fn ensure_installed() -> usize {
     *DONE.get_or_init(|| install_from(&font_dirs()))
 }
 
-/// Installs a font per standard face from `dirs`. Returns how many faces got one.
+/// Installs a font per standard face from `dirs`, and fallback fonts for Thai, Devanagari and CJK
+/// text. Returns how many faces got one.
 pub fn install_from(dirs: &[PathBuf]) -> usize {
     let files = list_fonts(dirs);
     let mut installed = 0;
@@ -202,6 +235,17 @@ pub fn install_from(dirs: &[PathBuf]) -> usize {
         if let Some(font) = load(face, &files) {
             gridcraft_pdf::install_font(face, font);
             installed += 1;
+        }
+    }
+    // Fonts for the other scripts; the face fonts stay first, so Latin, Cyrillic, Greek and
+    // Hebrew look as before.
+    let mut taken: Vec<PathBuf> = Vec::new();
+    for names in FALLBACKS {
+        if let Some((path, font)) = first_of(names, &files)
+            && !taken.contains(&path)
+            && gridcraft_pdf::install_fallback_font(font)
+        {
+            taken.push(path);
         }
     }
     installed

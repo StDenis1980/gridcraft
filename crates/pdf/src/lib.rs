@@ -28,7 +28,7 @@ mod symbol;
 
 pub use symbol::{symbol_code, symbol_width};
 
-pub use embed::{EmbeddedFont, FontError, MAX_FONT_BYTES, can_draw, clear_fonts, has_font, install_font};
+pub use embed::{EmbeddedFont, FALLBACK_FONTS, FontError, MAX_FONT_BYTES, can_draw, clear_fonts, has_font, install_fallback_font, install_font};
 
 /// Paragraph base direction. Context follows spreadsheet reading order: the first
 /// non-whitespace character determines direction, including digits and punctuation.
@@ -424,7 +424,7 @@ const EXT_FONT: usize = CID_FONT + 1;
 /// [`Font::ALL`] face, after the Latin Extended-A faces.
 const EMBEDDED_FONT: usize = EXT_FONT + Font::ALL.len();
 /// Number of font resources a page can use.
-const FONT_SLOTS: usize = EMBEDDED_FONT + Font::ALL.len();
+const FONT_SLOTS: usize = EMBEDDED_FONT + embed::EMBED_SLOTS;
 /// Base font of the CID font used for characters WinAnsiEncoding lacks.
 const CID_BASE_FONT: &str = "STSong-Light";
 /// Default glyph width of the CID font (full-width), in 1/1000 em.
@@ -646,7 +646,7 @@ pub struct Page {
     /// The fonts installed when the document started, and the glyphs drawn with each (glyph id
     /// to the character it stands for, for the `ToUnicode` map).
     embedded: embed::Installed,
-    glyphs: [std::collections::BTreeMap<u16, char>; Font::ALL.len()],
+    glyphs: [std::collections::BTreeMap<u16, char>; embed::EMBED_SLOTS],
     images: Vec<ImageData>,
     /// Image bytes this page may still keep before the document's image budget is spent. Set by
     /// [`PdfDoc::add_page`] and [`PdfDoc::page_mut`], which hand out one page at a time.
