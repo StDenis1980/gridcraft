@@ -8249,6 +8249,7 @@ fn a_script_cannot_switch_windows() {
 mod chart_data;
 mod controls;
 mod equation;
+mod inverse_sweep;
 mod json_golden;
 mod macros;
 mod objects;
