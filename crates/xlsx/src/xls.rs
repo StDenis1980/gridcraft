@@ -222,6 +222,7 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
         sheet.cells.set(cell_ref(*at), Cell { value: value(&c.value), formula, style: style(c.format), py: None });
     }
     sheet.merges = s.merges.iter().map(|r| range(*r)).collect();
+    sheet.filter_mode = s.filter_mode;
     if let Some(h) = s.default_row_height {
         sheet.default_row_height = pt_to_px(f64::from(h) / 20.0);
     }
