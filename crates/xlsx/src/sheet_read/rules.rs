@@ -1,6 +1,6 @@
 use super::{
-    CfOperator, CfRule, CfValueKind, CondFormat, Ctx, El, ErrorStyle, MAX_COND_CELLS, RangeRef, Sheet, Style, Validation, ValidationKind, from_file,
-    parse_sqref, read_color,
+    CfOperator, CfRule, CfValueKind, Color, CondFormat, Ctx, DataBarAxis, El, ErrorStyle, MAX_COND_CELLS, RangeRef, Sheet, Style, Validation,
+    ValidationKind, from_file, parse_sqref, read_color,
 };
 
 fn cf_op(s: Option<&str>) -> CfOperator {
@@ -135,6 +135,8 @@ fn cf_rule(cx: &Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, style: Box<Sty
                 color: db.child("color").map(|c| read_color(c, &cx.palette)).unwrap_or_default(),
                 gradient: true,
                 show_value: db.flag("showValue", true),
+                negative: None,
+                axis: DataBarAxis::None,
             }
         }
         "iconSet" => {
@@ -155,8 +157,8 @@ fn cf_rule(cx: &Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, style: Box<Sty
 /// `xm:f` formulas, an inline `x14:dxf` and priorities shared with the main-section rules.
 /// Read: cellIs, expression, (not)containsBlanks, (not)containsErrors, duplicate/unique values,
 /// top10, aboveAverage and timePeriod. The x14 extension a main-section data bar links to by
-/// `x14:id` adds no rule, only that bar's solid fill (its other settings are skipped with a
-/// warning). Skipped with a warning (and so lost on save): other data bars, icon sets, colour
+/// `x14:id` adds no rule, only that bar's fill style, axis and negative colour (its borders and
+/// bar lengths are skipped with a warning). Skipped with a warning (and so lost on save): other data bars, icon sets, colour
 /// scales and the text rules containsText, notContainsText, beginsWith and endsWith.
 pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cells: &mut u64) {
     for cf in e.kids("conditionalFormatting") {
@@ -167,17 +169,31 @@ pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cell
             let linked = r.attr("id").and_then(|id| cx.cf_ext_ids.iter().find(|(i, _)| i == id.trim())).map(|(_, n)| *n);
             if let Some(n) = linked {
                 match (sheet.cond_formats.get_mut(n), r.child("dataBar")) {
-                    (Some(CondFormat { rule: CfRule::DataBar { gradient, .. }, .. }), Some(db)) => {
+                    (Some(CondFormat { rule: CfRule::DataBar { gradient, negative, axis, .. }, .. }), Some(db)) => {
                         *gradient = db.flag("gradient", true);
-                        // Only the fill style is modelled, with negatives in the bar's colour and no axis;
-                        // borders, lengths, other axis positions or negative colours are lost.
-                        let modelled = |k: &str, v: &str| {
-                            k == "gradient"
-                                || (k == "axisPosition" && v == "none")
-                                || (k == "negativeBarColorSameAsPositive" && matches!(v, "1" | "true"))
+                        // The x14 defaults: an automatic axis and a separate negative colour (red).
+                        *axis = match db.attr("axisPosition") {
+                            Some("none") => DataBarAxis::None,
+                            Some("middle") => DataBarAxis::Midpoint,
+                            _ => DataBarAxis::Automatic,
                         };
-                        if db.attrs.iter().any(|(k, v)| !modelled(k, v)) || db.children.iter().any(|k| k.name != "cfvo") {
-                            cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was partly skipped (only its solid fill is kept)"));
+                        *negative = if db.flag("negativeBarColorSameAsPositive", false) {
+                            None
+                        } else {
+                            Some(db.child("negativeFillColor").map(|c| read_color(c, &cx.palette)).unwrap_or(Color::Rgb(0xFF0000)))
+                        };
+                        // Borders, bar lengths, direction and the axis colour are not modelled.
+                        let lost_attr = |k: &str, v: &str| match k {
+                            "border" | "negativeBarBorderColorSameAsPositive" => matches!(v, "1" | "true"),
+                            "minLength" | "maxLength" | "direction" => true,
+                            _ => false,
+                        };
+                        if db.attrs.iter().any(|(k, v)| lost_attr(k, v))
+                            || db.children.iter().any(|k| k.name == "borderColor" || k.name == "negativeBorderColor")
+                        {
+                            cx.warn(format!(
+                                "Excel 2010 conditional format extension \"{ty}\" was partly skipped (its borders and bar lengths are not kept)"
+                            ));
                         }
                     }
                     _ => cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was skipped")),

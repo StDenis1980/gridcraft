@@ -38,7 +38,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
 - **Estimate:** 25–40 h. [target-app-parity.md](target-app-parity.md#performance), [hardware-parity.md](hardware-parity.md)
 
 ### 3. Some unmodelled XLSX content is dropped on save (FF)
-- **Missing:** slicers and their caches, timelines, unmodelled `extLst` entries (among them x14 data bar settings beyond a solid fill,
+- **Missing:** slicers and their caches, timelines, unmodelled `extLst` entries (among them x14 data bar borders, bar lengths and axis colour (the fill style, negative colour and axis are kept),
   icon sets, colour scales and the text rules containsText, notContainsText, beginsWith and
   endsWith), chart details. Pass-through (#330) keeps custom XML, external links, connections,
   sheet query tables and supported table-linked query parts, printer settings, form and ActiveX controls, OLE objects and sheet

@@ -298,9 +298,9 @@ fn paint_cell_decorations(q: &QuadrantPaint<'_>, c: CellRef, rect: Rect, lk: &Lo
         return true;
     }
     if let Some(l) = cfl
-        && let Some((frac, rgb, gradient)) = l.bar
+        && let Some(bar) = l.bar
     {
-        paint_data_bar(p, rect, frac, rgb, gradient);
+        paint_data_bar(p, rect, bar);
     }
     if let Some(l) = cfl
         && let Some((set, idx)) = &l.icon
@@ -318,8 +318,15 @@ fn paint_cell_decorations(q: &QuadrantPaint<'_>, c: CellRef, rect: Rect, lk: &Lo
 /// Most repeats of a fill character laid out in one cell.
 const MAX_FILL_REPEATS: usize = 8192;
 
-fn paint_data_bar(p: &egui::Painter, rect: Rect, frac: f32, rgb: [u8; 3], gradient: bool) {
-    let bar = Rect::from_min_size(pos2(rect.left() + 2.0, rect.top() + 2.0), vec2((rect.width() - 4.0) * frac, rect.height() - 4.0));
+fn paint_data_bar(p: &egui::Painter, rect: Rect, look: gridcraft_engine::cf::BarLook) {
+    let gridcraft_engine::cf::BarLook { start, end, rgb, gradient, axis } = look;
+    let inner = rect.width() - 4.0;
+    let bar =
+        Rect::from_min_size(pos2(rect.left() + 2.0 + inner * start, rect.top() + 2.0), vec2(inner * (end - start).max(0.0), rect.height() - 4.0));
+    if let Some(a) = axis {
+        let x = rect.left() + 2.0 + inner * a;
+        p.line_segment([pos2(x, rect.top() + 1.0), pos2(x, rect.bottom() - 1.0)], Stroke::new(1.0, Color32::from_gray(90)));
+    }
     let col = theme::color32(rgb);
     if gradient {
         let mut mesh = egui::Mesh::default();
