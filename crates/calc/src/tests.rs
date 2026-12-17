@@ -3900,3 +3900,21 @@ fn computed_criterion_that_reenters_itself_is_not_met() {
     t.set("B60", "=DCOUNT($F$2:$G$7,\"age\",N46:N47)");
     assert_eq!(t.num("B60"), 0.0);
 }
+
+#[test]
+fn external_reference_keeps_the_saved_value() {
+    let mut t = T::new();
+    for (at, formula) in [("A1", "='[1]Data'!A1"), ("A2", "=VLOOKUP(1,'[1]Data'!$A:$C,2,FALSE)")] {
+        let mut cell = Cell::formula(Formula::new(formula));
+        cell.value = Value::Number(7.0);
+        t.wb.sheet_mut(0).unwrap().cells.set(c(at), cell);
+    }
+    t.wb.sheet_mut(0).unwrap().cells.set(c("B1"), Cell::formula(Formula::new("=A1+A2")));
+    t.calc.recalc_all(&mut t.wb);
+    assert_eq!(t.num("A1"), 7.0);
+    assert_eq!(t.num("A2"), 7.0);
+    assert_eq!(t.num("B1"), 14.0);
+    // With no saved value there is nothing to keep.
+    t.set("C1", "='[1]Data'!A1");
+    assert_eq!(t.get("C1"), Value::Error(CellError::Ref));
+}

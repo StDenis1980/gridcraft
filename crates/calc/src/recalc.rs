@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use gridcraft_core::{Array, CellError, CellRef, RangeRef, Value};
-use gridcraft_formula::Expr;
+use gridcraft_formula::{Expr, SheetSel};
 use gridcraft_model::{CalcMode, Workbook};
 
 use crate::eval::{Evaluator, Host, precedents, stack_position};
@@ -583,7 +583,15 @@ impl Calc {
             dirty.sort_by_key(|(s, c)| (*s, c.row, c.col));
             let mut exprs: HashMap<Key, std::sync::Arc<Expr>> = HashMap::with_capacity_and_hasher(dirty.len(), Default::default());
             for k in &dirty {
-                if let Some(e) = wb.sheet(k.0).and_then(|s| s.cell(k.1)).and_then(|c| c.formula.as_ref()).and_then(|f| f.expr_arc()) {
+                let Some(cell) = wb.sheet(k.0).and_then(|s| s.cell(k.1)) else { continue };
+                if let Some(e) = cell.formula.as_ref().and_then(|f| f.expr_arc()) {
+                    // Another workbook isn't read, so a formula that refers to one keeps the
+                    // value saved with it, as Excel does until the link is updated. Without an
+                    // expression here it reads as that value. (Not a spilling formula: its
+                    // spilled cells are laid out again from a calculation.)
+                    if cell.value != Value::Empty && !self.standing.areas.contains_key(k) && refers_outside(wb, &e) {
+                        continue;
+                    }
                     exprs.insert(*k, e);
                 }
             }
@@ -814,6 +822,18 @@ fn fill_spill(sheet: &mut gridcraft_model::Sheet, anchor: CellRef, range: RangeR
 /// when no clock is available.
 pub fn now_serial() -> f64 {
     gridcraft_core::date::unix_now_ms().map_or(46302.5, gridcraft_core::date::serial_from_unix_ms)
+}
+
+/// Whether `e` has a reference into another workbook (`[1]Sheet!A1`). `[` can't be part of a
+/// sheet name, so such a name never matches one of this workbook's sheets.
+fn refers_outside(wb: &Workbook, e: &Expr) -> bool {
+    e.references().iter().any(|r| {
+        let name = match &r.sheet {
+            SheetSel::Named(n) | SheetSel::Span(n, _) => n,
+            SheetSel::Current => return false,
+        };
+        name.starts_with('[') && wb.sheet_index(name).is_none()
+    })
 }
 
 /// Evaluates a formula in the context of a cell without storing it (conditional formats, data
