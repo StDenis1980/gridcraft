@@ -743,7 +743,9 @@ fn pdf_prints_cjk_text_instead_of_question_marks() {
     s.execute("range.setValues", json!({"range": "A1", "values": [["签字清单", 2]]})).unwrap();
     let (pdf, _) = pdf_of(&mut s, json!({}));
     assert!(!contains(&pdf, "(????) Tj"), "CJK cell printed as (????) Tj");
-    assert!(contains(&pdf, "<7B7E5B576E055355> Tj"));
+    // The text is drawn in an embedded system font when the machine has a CJK one (its glyph
+    // ids depend on the font), else in the non-embedded CID font as UTF-16.
+    assert!(contains(&pdf, "<7B7E5B576E055355> Tj") || contains(&pdf, "/FontFile2"), "CJK text is in neither font");
     assert!(contains(&pdf, "(2) Tj"));
 }
 
