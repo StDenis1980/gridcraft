@@ -237,29 +237,42 @@ pub fn read_sheet(cx: &mut Ctx<'_>, part: &str, name: &str) -> Result<(Sheet, cr
         visibility: CraftVisibility::Visible,
         part: Some(part.to_string()),
     };
-    let prev_warnings = cx.pkg.craft_mut().warnings().len();
+    let prev_warnings = cx.pkg.craft_mut()?.warnings().len();
     let mut remaining_cells = MAX_CELLS.saturating_sub(cx.cells);
-    let mut rows = Vec::new();
-    let sheet_part = cx
-        .pkg
-        .craft_mut()
-        .sheet(&entry, |row| {
-            let n = row.cells.len() as u64;
-            if n > remaining_cells {
-                return Err(craft_xlsx::Error::TooLarge(format!("the workbook has more than {MAX_CELLS} cells")));
-            }
-            remaining_cells -= n;
-            rows.push(row);
-            Ok(())
-        })
-        .map_err(|e| match e {
-            craft_xlsx::Error::TooLarge(m) if m.contains("XML") || m.contains("node") || m.contains("nested") => {
-                IoError::Format(format!("sheet \"{name}\" is damaged ({m})"))
-            }
-            other => craft_error(other),
-        })?;
-    let total_cells: u64 = rows.iter().map(|r| r.cells.len() as u64).sum();
+    // Rows go into the sheet as they are read: keeping every craft row until the end doubled the
+    // memory of a big sheet while it opened. A sheet found damaged afterwards puts back what it
+    // charged.
+    let (cells_before, warnings_before, legacy_before) = (cx.cells, cx.report.warnings.len(), cx.legacy_formulas.len());
+    let mut total_cells: u64 = 0;
+    let mut row_error: Option<craft_xlsx::Error> = None;
+    let mut craft = cx.pkg.take_craft().ok_or_else(|| IoError::Format("the sheet package is in use".into()))?;
+    let read = craft.sheet(&entry, |row| {
+        let n = row.cells.len() as u64;
+        if n > remaining_cells {
+            return Err(craft_xlsx::Error::TooLarge(format!("the workbook has more than {MAX_CELLS} cells")));
+        }
+        remaining_cells -= n;
+        total_cells += n;
+        if let Err(e) = read_craft_row(cx, &mut sheet, &mut st, &row) {
+            row_error = Some(e);
+            return Err(craft_xlsx::Error::Invalid("row".into()));
+        }
+        Ok(())
+    });
+    cx.pkg.put_craft(craft);
+    if let Some(e) = row_error {
+        return Err(craft_error(e));
+    }
+    let sheet_part = read.map_err(|e| match e {
+        craft_xlsx::Error::TooLarge(m) if m.contains("XML") || m.contains("node") || m.contains("nested") => {
+            IoError::Format(format!("sheet \"{name}\" is damaged ({m})"))
+        }
+        other => craft_error(other),
+    })?;
     if sheet_part.dropped_cells > 0 && sheet_part.dropped_cells.saturating_add(total_cells) > crate::xml::MAX_XML_NODES as u64 {
+        cx.cells = cells_before;
+        cx.report.warnings.truncate(warnings_before);
+        cx.legacy_formulas.truncate(legacy_before);
         cx.warn(format!("sheet \"{name}\" is damaged: more than {} cells", crate::xml::MAX_XML_NODES));
         return Ok((Sheet::new(name), Default::default()));
     }
@@ -267,11 +280,8 @@ pub fn read_sheet(cx: &mut Ctx<'_>, part: &str, name: &str) -> Result<(Sheet, cr
     if too_many_merges {
         cx.warn(format!("sheet \"{name}\" is damaged: more than {} merge cells", crate::xml::MAX_XML_NODES));
     }
-    for row in &rows {
-        read_craft_row(cx, &mut sheet, &mut st, row).map_err(craft_error)?;
-    }
     charge_cells(cx, sheet_part.dropped_cells)?;
-    let new_warnings: Vec<String> = cx.pkg.craft_mut().warnings().get(prev_warnings..).unwrap_or_default().to_vec();
+    let new_warnings: Vec<String> = cx.pkg.craft_mut()?.warnings().get(prev_warnings..).unwrap_or_default().to_vec();
     for w in new_warnings {
         cx.warn(w);
     }
@@ -418,14 +428,14 @@ fn apply_craft_sheet_part(
 }
 
 fn read_sheet_notes_and_tables(cx: &mut Ctx<'_>, sp: &CraftSheetPart, rels: &[Rel], sheet: &mut Sheet) -> Result<(), IoError> {
-    let tables = cx.pkg.craft_mut().tables(sp).map_err(craft_error)?;
+    let tables = cx.pkg.craft_mut()?.tables(sp).map_err(craft_error)?;
     for (part, t) in tables {
         let mut model = parts::from_craft_table(cx, &t);
         parts::read_query_table(cx, &part, &t, &mut model);
         model.id = cx.next_object_id();
         sheet.tables.push(model);
     }
-    if let Some(comments) = cx.pkg.craft_mut().comments(sp).map_err(craft_error)? {
+    if let Some(comments) = cx.pkg.craft_mut()?.comments(sp).map_err(craft_error)? {
         parts::apply_craft_comments(&comments, sheet);
     }
     for rel in rels.iter().filter(|r| r.kind == "threadedComment") {
@@ -434,7 +444,7 @@ fn read_sheet_notes_and_tables(cx: &mut Ctx<'_>, sp: &CraftSheetPart, rels: &[Re
         }
     }
     if !sheet.comments.is_empty() {
-        match cx.pkg.craft_mut().note_shapes(sp) {
+        match cx.pkg.craft_mut()?.note_shapes(sp) {
             Ok(shapes) => parts::apply_craft_note_shapes(&shapes, sheet),
             Err(e) => cx.warn(format!("sheet \"{}\": note drawing could not be read ({e})", sheet.name)),
         }

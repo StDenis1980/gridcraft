@@ -18,7 +18,9 @@ const LIMITS: craft_opc::Limits = craft_opc::Limits::new(MAX_ENTRIES, MAX_PART, 
 
 pub struct Package<'a> {
     opc: craft_opc::LazyPackage<'a>,
-    craft: craft_xlsx::Package<'a>,
+    /// `None` only while [`Package::take_craft`] has it out (a sheet read converts rows into the
+    /// rest of the context as they arrive).
+    craft: Option<craft_xlsx::Package<'a>>,
 }
 
 /// A relationship.
@@ -61,11 +63,21 @@ impl<'a> Package<'a> {
     pub fn open(bytes: &'a [u8]) -> Result<Package<'a>, IoError> {
         let opc = craft_opc::LazyPackage::open(bytes, &LIMITS).map_err(error)?;
         let craft = craft_xlsx::Package::open(bytes, &craft_xlsx::Limits::default()).map_err(craft_error)?;
-        Ok(Package { opc, craft })
+        Ok(Package { opc, craft: Some(craft) })
     }
 
-    pub(crate) fn craft_mut(&mut self) -> &mut craft_xlsx::Package<'a> {
-        &mut self.craft
+    pub(crate) fn craft_mut(&mut self) -> Result<&mut craft_xlsx::Package<'a>, IoError> {
+        self.craft.as_mut().ok_or_else(|| IoError::Format("the sheet package is in use".into()))
+    }
+
+    /// Takes the craft package out, so a caller can use it while it also borrows the rest of the
+    /// context; give it back with [`Package::put_craft`].
+    pub(crate) fn take_craft(&mut self) -> Option<craft_xlsx::Package<'a>> {
+        self.craft.take()
+    }
+
+    pub(crate) fn put_craft(&mut self, craft: craft_xlsx::Package<'a>) {
+        self.craft = Some(craft);
     }
 
     /// Every part's (normalized) name, sorted.
