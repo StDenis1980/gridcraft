@@ -10,6 +10,13 @@ use gridcraft_formula::Expr;
 /// whatever order they come in, with bounded stack.
 const MAX_NESTED: usize = 64;
 
+/// Smallest range (in cells) whose constant values are kept for the rest of the pass: many
+/// formulas read the same whole columns (100 SUMIFS over `A:A` and `B:B`), and each read walks the
+/// cell store and copies every value again.
+const MIN_KEPT_RANGE: usize = 4096;
+/// Most cells kept that way in one pass, so the copies stay a bounded share of memory.
+const MAX_KEPT_RANGE_CELLS: usize = 2_000_000;
+
 /// Formula evaluations iterative calculation may spend on one recalculation (passes × formulas
 /// evaluated again), however high Maximum Iterations is.
 const MAX_ITERATION_WORK: usize = 10_000_000;
@@ -86,6 +93,11 @@ pub(super) struct PassHost<'a> {
     /// cell and last column; each value maps a last row to the block's result (`None`: the block
     /// has a formula, a Python cell, an error value or a spilled value, so every longer one has too).
     sums: HashMap<(usize, CellRef, u32), BlockSums>,
+    /// Ranges that hold only constants, as `range_values` returned them (no formula, Python or
+    /// spilled cell in them, and no spill in the pass), for reads of the same range later in the pass.
+    dense: HashMap<(usize, RangeRef), std::sync::Arc<Vec<Value>>>,
+    /// Cells in the ranges of `dense`.
+    dense_cells: usize,
     /// The kept results of the Python cells in the pass: a Python cell isn't evaluated, its
     /// result is laid out (an array spills from the cell, as a formula's does). Each one is in
     /// `pending` until it is laid out, so a formula that reads it first gets its new value.
@@ -130,6 +142,8 @@ impl<'a> PassHost<'a> {
             stack_top: 0,
             out_of_stack: false,
             sums: HashMap::default(),
+            dense: HashMap::default(),
+            dense_cells: 0,
             python: HashMap::default(),
         }
     }
@@ -633,6 +647,12 @@ impl Host for PassHost<'_> {
     }
     fn range_values(&mut self, sheet: usize, range: RangeRef) -> Vec<Value> {
         let (h, w) = (range.height() as usize, range.width() as usize);
+        // Not once a formula has spilled: its values may land in empty cells of the range.
+        if self.spills.is_empty()
+            && let Some(kept) = self.dense.get(&(sheet, range))
+        {
+            return kept.as_ref().clone();
+        }
         #[cfg(test)]
         {
             self.materialized_range_cells += h * w;
@@ -663,11 +683,16 @@ impl Host for PassHost<'_> {
         {
             self.spill_visits += _seen;
         }
+        let constants_only = formulas.is_empty() && _seen == 0 && self.spills.is_empty();
         for (i, c) in formulas {
             let v = self.cell_value(sheet, c);
             if let Some(slot) = out.get_mut(i) {
                 *slot = v;
             }
+        }
+        if constants_only && out.len() >= MIN_KEPT_RANGE && self.dense_cells.saturating_add(out.len()) <= MAX_KEPT_RANGE_CELLS {
+            self.dense_cells += out.len();
+            self.dense.insert((sheet, range), std::sync::Arc::new(out.clone()));
         }
         if !self.spills.is_empty() {
             let mut hits = Vec::new();

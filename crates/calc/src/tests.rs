@@ -3918,3 +3918,19 @@ fn external_reference_keeps_the_saved_value() {
     t.set("C1", "='[1]Data'!A1");
     assert_eq!(t.get("C1"), Value::Error(CellError::Ref));
 }
+
+/// Reads of one big block of constants share a copy within a pass, but a spill that lands in the
+/// block still shows to every reader, whichever read first.
+#[test]
+fn a_range_kept_for_the_pass_still_sees_a_spill_into_it() {
+    let mut t = T::new();
+    for r in 11..=5000u32 {
+        t.wb.sheet_mut(0).unwrap().cells.set(CellRef::new(r - 1, 0), Cell::value(Value::Number(1.0)));
+    }
+    t.set("C1", "=SUM(A2:A5000)");
+    t.set("C2", "=SUMIFS(A2:A5000,A2:A5000,\">0\")");
+    t.set("C3", "=SUM(A2:A5000)");
+    t.set("A1", "=SEQUENCE(10)");
+    let expected = (2..=10).sum::<u32>() as f64 + 4990.0;
+    assert_eq!((t.num("C1"), t.num("C2"), t.num("C3")), (expected, expected, expected));
+}
