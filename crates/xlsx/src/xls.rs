@@ -305,9 +305,6 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
     sheet
 }
 
-/// Pictures in PNG or JPEG, placed from the sheet's own column widths and row heights (so after
-/// the columns and rows are set). The anchor's offsets are a fraction of the cell: 1/1024 of the
-/// column's width and 1/256 of the row's height ([MS-XLS] 2.5.193).
 /// Cells with a hyperlink on one sheet at most, as the .xlsx reader allows.
 const MAX_LINK_CELLS: usize = 10_000;
 /// Characters of one hyperlink target at most, as the .xlsx reader allows.
@@ -343,6 +340,9 @@ fn place_hyperlinks(sheet: &mut Sheet, s: &x::Sheet, report: &mut ReadReport) {
     }
 }
 
+/// Pictures in PNG or JPEG, placed from the sheet's own column widths and row heights (so after
+/// the columns and rows are set). The anchor's offsets are a fraction of the cell: 1/1024 of the
+/// column's width and 1/256 of the row's height ([MS-XLS] 2.5.193).
 fn place_objects(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
     for p in &s.pictures {
         if !matches!(p.mime, "image/png" | "image/jpeg") {
