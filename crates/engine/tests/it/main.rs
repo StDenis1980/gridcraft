@@ -25,6 +25,7 @@ mod line_count_overflow;
 mod long_operator_chains;
 mod merged_selection_keys;
 mod offset_overflow;
+mod open_fuzz;
 mod pdf_cyrillic;
 mod pdf_scripts;
 mod percent_entry;
