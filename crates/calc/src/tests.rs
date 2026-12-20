@@ -4050,3 +4050,48 @@ fn indexed_exact_lookups_are_much_faster_on_a_large_table() {
     eprintln!("{formulas} lookups over {n} rows: indexed {fast:?}, scanning about {scan:?}");
     assert!(scan > fast * 10, "indexed {fast:?} against scanning {scan:?}");
 }
+
+#[test]
+fn indexed_lookups_over_formula_keys_follow_the_calculation_order() {
+    // Keys that are formulas (some of them reading cells below the lookups), a lookup inside the
+    // key column's own chain, and a key column that depends on a lookup (a circular reference).
+    let n = 120u32;
+    let mut wb = Workbook::new();
+    let sheet = wb.sheet_mut(0).unwrap();
+    for r in 0..n {
+        // Key r is "k" & (r mod 7): duplicates, so the first one must win.
+        sheet.cells.set(CellRef::new(r, 0), Cell::formula(Formula::new(&format!("=\"k\"&MOD(D{},7)", r + 1))));
+        sheet.cells.set(CellRef::new(r, 1), Cell::formula(Formula::new(&format!("=D{}*10", r + 1))));
+        sheet.cells.set(CellRef::new(r, 3), Cell::value(Value::Number(f64::from(r))));
+    }
+    for i in 0..20u32 {
+        sheet.cells.set(CellRef::new(i, 5), Cell::formula(Formula::new(&format!("=VLOOKUP(\"K{}\",$A$1:$B${n},2,FALSE)", i % 9))));
+        sheet.cells.set(CellRef::new(i, 6), Cell::formula(Formula::new(&format!("=MATCH(\"k{}\",$A$1:$A${n},0)", i % 9))));
+    }
+    // A loop: the lookup reads a column whose cells read the lookup's own cell.
+    for r in 0..n {
+        sheet.cells.set(CellRef::new(r, 8), Cell::formula(Formula::new(&format!("=IF(ROW()=1,J1,D{})", r + 1))));
+    }
+    sheet.cells.set(CellRef::new(0, 9), Cell::formula(Formula::new(&format!("=MATCH(0,$I$1:$I${n},0)"))));
+    let mut calc = Calc::new();
+    calc.recalc_all(&mut wb);
+    for i in 0..20u32 {
+        for col in [5u32, 6] {
+            let at = CellRef::new(i, col);
+            let text = wb.sheet(0).unwrap().cell(at).and_then(|x| x.formula.as_ref()).map(|f| f.text.clone()).unwrap();
+            assert_eq!(wb.sheet(0).unwrap().value(at), crate::evaluate(&wb, 0, at, &text), "{}", at.a1());
+        }
+    }
+    assert_eq!(wb.sheet(0).unwrap().value(CellRef::new(0, 5)), Value::Number(0.0));
+    assert_eq!(wb.sheet(0).unwrap().value(CellRef::new(1, 5)), Value::Number(10.0));
+    assert_eq!(wb.sheet(0).unwrap().value(CellRef::new(8, 5)), Value::Error(CellError::NA), "no key k7");
+    // MATCH skips an error entry, as it always has: the read that meets the loop falls back to the scan.
+    assert_eq!(wb.sheet(0).unwrap().value(CellRef::new(0, 9)), Value::Error(CellError::NA));
+    // The same workbook, calculated cell by cell as an edit would, gives the same values.
+    let mut again = Calc::new();
+    again.rebuild(&wb);
+    let before: Vec<Value> = (0..20).map(|i| wb.sheet(0).unwrap().value(CellRef::new(i, 5))).collect();
+    again.cells_changed(&mut wb, &[(0, CellRef::new(0, 3))]);
+    let after: Vec<Value> = (0..20).map(|i| wb.sheet(0).unwrap().value(CellRef::new(i, 5))).collect();
+    assert_eq!(before, after);
+}
