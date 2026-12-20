@@ -113,3 +113,13 @@ Rules: upstream first (fixes useful to everyone go to storytold as PRs); every c
 automated tests and updated docs in the same PR; files people exchange (.docx, .xlsx, .pptx, PDF)
 come first; Spain and Ukraine first (UI language, spelling, number/date formats, national
 certificates).
+
+## Road to 100% (2026-12-16, levels approved by the owner)
+
+Levels: **A** = public beta 4 Feb 2027, at least 90% of the essentials, signed builds. **B** = version 1.0, end of 2027, at least 90% of mainstream features. **C** = full parity, 2028 and later, mostly through upstream sync. Hours are upstream agent-hour estimates from `docs/gaps.md` where given. Task IDs match the owner's task board.
+
+Upstream full parity estimate: 700–1100 h.
+
+- **A:** signed builds; real-file corpus via `gridcraft-cli check` (GRD-A2); keep unmodelled xlsx content on save (A3); chart axes, error bars, per-point formatting (A4); non-Latin text and PDF export (A5); calculation correctness (A6); `.xls` import (A7, 24–36 h); crash and freeze fixes (A8); pt-PT/pt-BR regions and function names (A9).
+- **B:** large workbooks (B1); PivotTables (B2, 20–30 h); keyboard navigation and key tips (B3, 18–28 h); page layout and print (B4, 8–12 h); remaining functions with an oracle suite (B5); accessibility (B6).
+- **C:** data import and data model; Solver and analysis tools; co-authoring; insert objects; XLSB/ODS; multi-window; add-ins and automation; AI functions; mobile; fonts and look.
