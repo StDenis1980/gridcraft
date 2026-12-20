@@ -3934,3 +3934,119 @@ fn a_range_kept_for_the_pass_still_sees_a_spill_into_it() {
     let expected = (2..=10).sum::<u32>() as f64 + 4990.0;
     assert_eq!((t.num("C1"), t.num("C2"), t.num("C3")), (expected, expected, expected));
 }
+
+/// A lookup table of `n` rows (keys in A, values in B and C), and a block of wide lookup rows.
+fn lookup_book(n: usize, seed: u64) -> Workbook {
+    let mut state = seed;
+    let mut next = |m: usize| {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((state >> 33) as usize) % m
+    };
+    let words = ["alpha", "Alpha", "ALPHA", "beta", "Gamma", "d*lta", "\u{e9}clair", "\u{c9}CLAIR", "x y", "~*", "a?c"];
+    let mut wb = Workbook::new();
+    let sheet = wb.sheet_mut(0).unwrap();
+    let key = |next: &mut dyn FnMut(usize) -> usize| match next(5) {
+        0 | 1 => Value::Number(next(40) as f64),
+        2 | 3 => Value::from(words[next(words.len())]),
+        _ => Value::Bool(next(2) == 1),
+    };
+    for r in 0..n {
+        sheet.cells.set(CellRef::new(r as u32, 0), Cell::value(key(&mut next)));
+        sheet.cells.set(CellRef::new(r as u32, 1), Cell::value(Value::Number(r as f64)));
+        sheet.cells.set(CellRef::new(r as u32, 2), Cell::value(Value::from(format!("row{r}"))));
+    }
+    // Wide rows for HLOOKUP: keys along row 1 from column K, two value rows below.
+    for k in 0..n.min(200) {
+        let col = 10 + k as u32;
+        sheet.cells.set(CellRef::new(0, col), Cell::value(key(&mut next)));
+        sheet.cells.set(CellRef::new(1, col), Cell::value(Value::Number(k as f64)));
+        sheet.cells.set(CellRef::new(2, col), Cell::value(Value::from(format!("col{k}"))));
+    }
+    // Needles in column E from row 1, of every kind; formulas in F..M beside them.
+    for i in 0..400u32 {
+        let needle = match i % 11 {
+            0 | 1 => Value::Number(next(45) as f64),
+            2 | 3 => Value::from(words[next(words.len())]),
+            4 => Value::from("al*"),
+            5 => Value::from("?eta"),
+            6 => Value::from("~*"),
+            7 => Value::Bool(next(2) == 1),
+            8 => Value::Error(CellError::Div0),
+            9 => Value::Empty,
+            _ => Value::from("nothing"),
+        };
+        sheet.cells.set(CellRef::new(i, 4), Cell::value(needle));
+        let r = i + 1;
+        let last = n;
+        for (col, f) in [
+            format!("=VLOOKUP(E{r},$A$1:$C${last},2,FALSE)"),
+            format!("=VLOOKUP(E{r},$A:$C,3,0)"),
+            format!("=VLOOKUP(E{r},$A$1:$C${last},4,FALSE)"),
+            format!("=MATCH(E{r},$A$1:$A${last},0)"),
+            format!("=XLOOKUP(E{r},$A$1:$A${last},$C$1:$C${last})"),
+            format!("=XLOOKUP(E{r},$A$1:$A${last},$B$1:$B${last},\"none\",0,1)"),
+            format!("=HLOOKUP(E{r},$K$1:$GR$3,2,FALSE)"),
+            format!("=HLOOKUP(E{r},$K$1:$GR$3,3,0)"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            sheet.cells.set(CellRef::new(i, 5 + col as u32), Cell::formula(Formula::new(&f)));
+        }
+    }
+    wb
+}
+
+#[test]
+fn indexed_exact_lookups_give_the_scan_s_answers() {
+    for seed in [1, 2, 3] {
+        let mut wb = lookup_book(300, seed);
+        let mut calc = Calc::new();
+        calc.recalc_all(&mut wb);
+        let mut checked = 0;
+        for i in 0..400u32 {
+            for col in 5..13u32 {
+                let at = CellRef::new(i, col);
+                let text = wb.sheet(0).unwrap().cell(at).and_then(|x| x.formula.as_ref()).map(|f| f.text.clone()).unwrap();
+                let slow = crate::evaluate(&wb, 0, at, &text);
+                assert_eq!(wb.sheet(0).unwrap().value(at), slow, "seed {seed}: {} {text}", at.a1());
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 3200);
+    }
+}
+
+#[test]
+// Wall-clock time, read off wasm only (this test doesn't run there).
+#[allow(clippy::disallowed_methods)]
+fn indexed_exact_lookups_are_much_faster_on_a_large_table() {
+    let n = 20_000;
+    let mut wb = Workbook::new();
+    let sheet = wb.sheet_mut(0).unwrap();
+    for r in 0..n {
+        sheet.cells.set(CellRef::new(r, 0), Cell::value(Value::from(format!("key{r}"))));
+        sheet.cells.set(CellRef::new(r, 1), Cell::value(Value::Number(f64::from(r))));
+    }
+    let formulas = 1_000u32;
+    for i in 0..formulas {
+        sheet.cells.set(CellRef::new(i, 3), Cell::formula(Formula::new(&format!("=VLOOKUP(\"key{}\",$A$1:$B${n},2,FALSE)", n - 1 - i))));
+    }
+    let mut calc = Calc::new();
+    let started = std::time::Instant::now();
+    calc.recalc_all(&mut wb);
+    let fast = started.elapsed();
+    for i in 0..formulas {
+        assert_eq!(wb.sheet(0).unwrap().value(CellRef::new(i, 3)), Value::Number(f64::from(n - 1 - i)));
+    }
+    // The scan each formula did before, through the evaluator that keeps no index.
+    let started = std::time::Instant::now();
+    for i in 0..50 {
+        let at = CellRef::new(i, 3);
+        let text = wb.sheet(0).unwrap().cell(at).and_then(|x| x.formula.as_ref()).map(|f| f.text.clone()).unwrap();
+        assert_eq!(crate::evaluate(&wb, 0, at, &text), Value::Number(f64::from(n - 1 - i)));
+    }
+    let scan = started.elapsed() * (formulas / 50);
+    eprintln!("{formulas} lookups over {n} rows: indexed {fast:?}, scanning about {scan:?}");
+    assert!(scan > fast * 10, "indexed {fast:?} against scanning {scan:?}");
+}

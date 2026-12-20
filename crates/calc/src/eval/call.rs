@@ -145,6 +145,10 @@ impl<'h> Evaluator<'h> {
                 self.host.note_volatile();
                 self.builtin(name, args)
             }
+            "VLOOKUP" | "HLOOKUP" | "MATCH" => match self.exact_lookup(name, args) {
+                Some(found) => found,
+                None => self.builtin(name, args),
+            },
             _ => self.builtin(name, args),
         }
     }
