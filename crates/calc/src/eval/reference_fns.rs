@@ -278,28 +278,53 @@ impl<'h> Evaluator<'h> {
             let horizontal = l.range.height() == 1 && l.range.width() > 1;
             let same_len = if vertical { r.range.height() == l.range.height() } else { r.range.width() == l.range.width() };
             if !matches!(key, Value::Array(_)) && (vertical || horizontal) && same_len {
-                let mut xargs = vec![Arg::val(key), Arg::reference(self.area_value(&l))];
-                // An empty match_mode before a given search_mode is the default (0), not the end.
-                let given = |i: usize| args.get(i).is_some_and(|e| !matches!(e, Expr::Missing));
-                let last = if given(5) {
-                    5
-                } else if given(4) {
-                    4
-                } else {
-                    3
+                // The default search (exact, first to last) over a block of constants answers from
+                // the host's hashed index.
+                let plain = |i: usize, mode: f64| match args.get(i) {
+                    None | Some(Expr::Missing) => true,
+                    Some(Expr::Number(n)) => *n == mode,
+                    _ => false,
                 };
-                for i in 4..=last {
-                    match args.get(i) {
-                        Some(Expr::Missing) | None => xargs.push(Arg::val(Value::Number(0.0))),
-                        Some(e) => {
-                            let value = self.value(e);
-                            let blank_value = value == Value::Empty;
-                            xargs.push(Arg { value, from_ref: false, blank_value });
+                let indexed = if plain(4, 0.0) && plain(5, 1.0) {
+                    let block = self.read_range(&l);
+                    self.host.exact_index(l.sheet, block).map(|index| match &key {
+                        Value::Error(e) => Value::Error(*e),
+                        Value::Empty => {
+                            index.first_match(&Value::Number(0.0), false).map_or(Value::Error(CellError::NA), |p| Value::number((p + 1) as f64))
                         }
+                        k => index.first_match(k, false).map_or(Value::Error(CellError::NA), |p| Value::number((p + 1) as f64)),
+                    })
+                } else {
+                    None
+                };
+                let looked = match indexed {
+                    Some(found) => found,
+                    None => {
+                        let mut xargs = vec![Arg::val(key), Arg::reference(self.area_value(&l))];
+                        // An empty match_mode before a given search_mode is the default (0), not the end.
+                        let given = |i: usize| args.get(i).is_some_and(|e| !matches!(e, Expr::Missing));
+                        let last = if given(5) {
+                            5
+                        } else if given(4) {
+                            4
+                        } else {
+                            3
+                        };
+                        for i in 4..=last {
+                            match args.get(i) {
+                                Some(Expr::Missing) | None => xargs.push(Arg::val(Value::Number(0.0))),
+                                Some(e) => {
+                                    let value = self.value(e);
+                                    let blank_value = value == Value::Empty;
+                                    xargs.push(Arg { value, from_ref: false, blank_value });
+                                }
+                            }
+                        }
+                        let mut ctx = FnCtx { ev: self, criteria: None, lambda: None };
+                        gridcraft_functions::call(spec, &xargs, &mut ctx)
                     }
-                }
-                let mut ctx = FnCtx { ev: self, criteria: None, lambda: None };
-                return match gridcraft_functions::call(spec, &xargs, &mut ctx) {
+                };
+                return match looked {
                     Value::Number(p) if p >= 1.0 => {
                         let k = p as u32 - 1;
                         let range = if vertical {

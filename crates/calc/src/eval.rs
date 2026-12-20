@@ -15,6 +15,7 @@ mod array;
 mod call;
 mod format;
 mod lambda;
+mod lookup_fast;
 mod reference_fns;
 mod special;
 
@@ -216,6 +217,12 @@ pub trait Host {
     /// Values of a block, row-major. Hosts can override with a sparse fast path.
     fn range_values(&mut self, sheet: usize, range: RangeRef) -> Vec<Value> {
         range.iter().map(|c| self.cell_value(sheet, c)).collect()
+    }
+    /// A hashed index over one column or row of constants (for exact-match lookups), valid for as
+    /// long as the host's values don't change. `None`: this host keeps none, or the line isn't one
+    /// it can index (too short, or it holds formulas), and the caller reads the values.
+    fn exact_index(&mut self, _sheet: usize, _line: RangeRef) -> Option<Arc<gridcraft_functions::ExactIndex>> {
+        None
     }
     /// Finds the smallest rectangle covering the non-empty cells of a block without reading its
     /// full grid. The outer `None` leaves the read to `range_values`. `Some(None)` means all blank.

@@ -4,6 +4,7 @@
 //! Reference-only behaviour (INDEX returning a reference, OFFSET, ROW…) belongs to the host.
 
 use std::cmp::Ordering;
+use std::collections::HashMap;
 
 use gridcraft_core::{Array, CellError, Value, col_to_letters, compare};
 
@@ -57,6 +58,96 @@ fn same_type(a: &Value, b: &Value) -> bool {
 fn find_exact(x: &Value, hay: &[Value], wild: bool, reverse: bool) -> Option<usize> {
     let wild = wild && matches!(x, Value::Text(t) if has_wildcards(t));
     if reverse { hay.iter().rposition(|v| lookup_equal(x, v, wild)) } else { hay.iter().position(|v| lookup_equal(x, v, wild)) }
+}
+
+/// What an exact lookup over one fixed vector of values asks again and again: the position of the
+/// first entry equal to a needle, as [`find_exact`] answers it for a needle that may hold wildcards.
+/// The entries are hashed once, so each probe is a table lookup instead of a scan.
+///
+/// Equal entries can differ in spelling (case, and for text outside ASCII characters the order
+/// ignores), so every kind of entry is keyed by the strictest thing that equal ones share: numbers
+/// by their bits (zero either sign), ASCII text by its lower case. Text outside ASCII, which may
+/// equal ASCII text, is checked from a short list of its own; a needle outside ASCII, or with
+/// wildcards, scans.
+#[derive(Debug)]
+pub struct ExactIndex {
+    values: Vec<Value>,
+    numbers: HashMap<u64, usize>,
+    texts: HashMap<Box<str>, usize>,
+    /// Positions of text that isn't ASCII.
+    other_text: Vec<usize>,
+    bools: [Option<usize>; 2],
+    errors: Vec<(CellError, usize)>,
+    empty: Option<usize>,
+}
+
+fn number_key(x: f64) -> u64 {
+    if x == 0.0 { 0 } else { x.to_bits() }
+}
+
+impl ExactIndex {
+    pub fn new(values: Vec<Value>) -> ExactIndex {
+        let mut ix = ExactIndex {
+            numbers: HashMap::new(),
+            texts: HashMap::new(),
+            other_text: Vec::new(),
+            bools: [None; 2],
+            errors: Vec::new(),
+            empty: None,
+            values: Vec::new(),
+        };
+        for (i, v) in values.iter().enumerate() {
+            match v {
+                Value::Number(x) if !x.is_nan() => {
+                    ix.numbers.entry(number_key(*x)).or_insert(i);
+                }
+                Value::Text(t) if t.is_ascii() => {
+                    ix.texts.entry(t.to_ascii_lowercase().into_boxed_str()).or_insert(i);
+                }
+                Value::Text(_) => ix.other_text.push(i),
+                Value::Bool(b) => {
+                    ix.bools[usize::from(*b)].get_or_insert(i);
+                }
+                Value::Error(e) if !ix.errors.iter().any(|(x, _)| x == e) => ix.errors.push((*e, i)),
+                Value::Empty => {
+                    ix.empty.get_or_insert(i);
+                }
+                _ => {}
+            }
+        }
+        ix.values = values;
+        ix
+    }
+
+    /// Entries in the vector.
+    pub fn len(&self) -> usize {
+        self.values.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.values.is_empty()
+    }
+
+    /// The 0-based position of the first entry equal to `x`, as [`find_exact`] finds it: with
+    /// `wild`, a text needle matches by pattern (VLOOKUP, HLOOKUP and MATCH with an exact match);
+    /// without, as text (XLOOKUP and XMATCH in their default mode).
+    pub fn first_match(&self, x: &Value, wild: bool) -> Option<usize> {
+        match x {
+            Value::Number(n) => self.numbers.get(&number_key(*n)).copied().filter(|_| !n.is_nan()),
+            Value::Bool(b) => self.bools[usize::from(*b)],
+            Value::Error(e) => self.errors.iter().find(|(x, _)| x == e).map(|(_, i)| *i),
+            Value::Empty => self.empty,
+            Value::Text(t) if t.is_ascii() && !(wild && has_wildcards(t)) => {
+                let same = self.texts.get(t.to_ascii_lowercase().as_str()).copied();
+                let other = self.other_text.iter().copied().find(|&i| self.values.get(i).is_some_and(|v| lookup_equal(x, v, false)));
+                match (same, other) {
+                    (Some(a), Some(b)) => Some(a.min(b)),
+                    (a, b) => a.or(b),
+                }
+            }
+            _ => find_exact(x, &self.values, wild, false),
+        }
+    }
 }
 
 /// Approximate match of VLOOKUP, HLOOKUP, LOOKUP and MATCH: the position of the largest entry
@@ -595,6 +686,59 @@ mod tests {
 
     use crate::Arg;
     use crate::util::testutil::*;
+
+    use super::{ExactIndex, find_exact};
+
+    /// A small deterministic generator (no random-number dependency in this crate).
+    struct Lcg(u64);
+    impl Lcg {
+        fn next(&mut self, n: usize) -> usize {
+            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((self.0 >> 33) as usize) % n
+        }
+    }
+
+    fn sample(g: &mut Lcg) -> Value {
+        const TEXTS: [&str; 18] =
+            ["a", "A", "ab", "Ab", "AB", "b?", "a*", "~*", "*", "?", "\u{e9}", "\u{c9}", "e\u{301}", "ss", "\u{df}", "a\u{ad}b", "xy z", ""];
+        const NUMBERS: [f64; 9] = [0.0, -0.0, 1.0, 2.5, -3.0, 0.1 + 0.2, 0.3, 1e300, f64::NAN];
+        match g.next(8) {
+            0 | 1 => Value::Number(NUMBERS[g.next(NUMBERS.len())]),
+            2..=4 => Value::from(TEXTS[g.next(TEXTS.len())]),
+            5 => Value::Bool(g.next(2) == 1),
+            6 => [Value::Empty, Value::Error(CellError::NA), Value::Error(CellError::Div0)][g.next(3)].clone(),
+            _ => Value::Number(g.next(6) as f64),
+        }
+    }
+
+    #[test]
+    fn exact_index_answers_as_the_scan_does() {
+        let mut g = Lcg(7);
+        for round in 0..400 {
+            let len = 1 + g.next(40);
+            let hay: Vec<Value> = (0..len).map(|_| sample(&mut g)).collect();
+            let index = ExactIndex::new(hay.clone());
+            assert_eq!(index.len(), len);
+            for _ in 0..60 {
+                let x = sample(&mut g);
+                for wild in [true, false] {
+                    assert_eq!(index.first_match(&x, wild), find_exact(&x, &hay, wild, false), "round {round}, wild {wild}: {x:?} in {hay:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn exact_index_keeps_first_match_and_wildcards() {
+        let hay = vec![Value::from("Apple"), Value::from("apple"), Value::Number(1.0), Value::from("b*"), Value::from("\u{e9}")];
+        let ix = ExactIndex::new(hay);
+        assert_eq!(ix.first_match(&Value::from("APPLE"), true), Some(0));
+        assert_eq!(ix.first_match(&Value::from("ap*"), true), Some(0));
+        assert_eq!(ix.first_match(&Value::from("b~*"), true), Some(3));
+        assert_eq!(ix.first_match(&Value::from("\u{c9}"), true), Some(4));
+        assert_eq!(ix.first_match(&Value::Number(1.0), true), Some(2));
+        assert_eq!(ix.first_match(&Value::from("1"), true), None, "text never matches a number");
+    }
 
     fn table() -> Value {
         arr(vec![

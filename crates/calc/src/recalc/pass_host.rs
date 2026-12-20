@@ -17,6 +17,10 @@ const MIN_KEPT_RANGE: usize = 4096;
 /// Most cells kept that way in one pass, so the copies stay a bounded share of memory.
 const MAX_KEPT_RANGE_CELLS: usize = 2_000_000;
 
+/// Fewest entries in a column or row for exact-match lookups to hash it: a shorter one is as
+/// quick to scan as to build.
+const MIN_INDEXED_LINE: usize = 64;
+
 /// Formula evaluations iterative calculation may spend on one recalculation (passes × formulas
 /// evaluated again), however high Maximum Iterations is.
 const MAX_ITERATION_WORK: usize = 10_000_000;
@@ -42,6 +46,8 @@ pub(super) struct PassHost<'a> {
     pub(super) standing: Option<&'a super::Standing>,
     now: f64,
     cycle: bool,
+    /// Circular references met so far in the pass (`cycle` is set once per formula, and reset).
+    cycle_events: usize,
     pub(super) cycles: Vec<Key>,
     depth: usize,
     /// A formula needed at [`MAX_NESTED`] levels deep: the evaluations in progress are abandoned
@@ -96,6 +102,11 @@ pub(super) struct PassHost<'a> {
     /// Ranges that hold only constants, as `range_values` returned them (no formula, Python or
     /// spilled cell in them, and no spill in the pass), for reads of the same range later in the pass.
     dense: HashMap<(usize, RangeRef), std::sync::Arc<Vec<Value>>>,
+    /// Hashed indexes of columns and rows of constants that exact-match lookups search, kept for
+    /// the pass (`None`: the line holds a formula, so it is read as before).
+    exact: HashMap<(usize, RangeRef), Option<std::sync::Arc<gridcraft_functions::ExactIndex>>>,
+    /// Entries in the indexes of `exact`.
+    exact_cells: usize,
     /// Cells in the ranges of `dense`.
     dense_cells: usize,
     /// The kept results of the Python cells in the pass: a Python cell isn't evaluated, its
@@ -119,6 +130,7 @@ impl<'a> PassHost<'a> {
             standing: None,
             now,
             cycle: false,
+            cycle_events: 0,
             cycles: vec![],
             depth: 0,
             suspend: None,
@@ -144,6 +156,8 @@ impl<'a> PassHost<'a> {
             sums: HashMap::default(),
             dense: HashMap::default(),
             dense_cells: 0,
+            exact: HashMap::default(),
+            exact_cells: 0,
             python: HashMap::default(),
         }
     }
@@ -344,6 +358,7 @@ impl PassHost<'_> {
         }
         if self.in_progress.contains(&k) || self.waiting.contains(&k) {
             self.cycle = true;
+            self.cycle_events += 1;
             if self.iterate {
                 return self.circular_read(k);
             }
@@ -595,6 +610,42 @@ fn fit_to_range(v: Value, range: RangeRef) -> Value {
 }
 
 impl Host for PassHost<'_> {
+    fn exact_index(&mut self, sheet: usize, line: RangeRef) -> Option<std::sync::Arc<gridcraft_functions::ExactIndex>> {
+        // Like `dense`: not once a formula has spilled, as its values may land in empty cells.
+        if self.iterate || !self.spills.is_empty() {
+            return None;
+        }
+        if let Some(kept) = self.exact.get(&(sheet, line)) {
+            return kept.clone();
+        }
+        let cells = line.height() as usize * line.width() as usize;
+        if cells < MIN_INDEXED_LINE || self.exact_cells.saturating_add(cells) > MAX_KEPT_RANGE_CELLS {
+            return None;
+        }
+        let sh = self.wb.sheet(sheet)?;
+        // A Python cell's result is laid out, not calculated, and spilled values may change.
+        if sh.cells.iter_range(line).any(|(_, cell)| cell.py.is_some()) || stored_spill_in(sh, line, &mut |_, _| true) != 0 {
+            self.exact.insert((sheet, line), None);
+            return None;
+        }
+        let formulas = sh.cells.iter_range(line).any(|(_, cell)| cell.formula.is_some());
+        // Formulas in the line are calculated by reading it. That is final unless an evaluation in
+        // progress is being abandoned or met a circular reference or the end of the stack, whose
+        // errors aren't the formulas' values.
+        let unsettled = |s: &Self| s.suspend.is_some() || !s.waiting.is_empty() || s.out_of_stack;
+        if formulas && unsettled(self) {
+            return None;
+        }
+        let events = self.cycle_events;
+        let values = self.range_values(sheet, line);
+        if formulas && (unsettled(self) || self.cycle_events != events || !self.spills.is_empty()) {
+            return None;
+        }
+        let index = Some(std::sync::Arc::new(gridcraft_functions::ExactIndex::new(values)));
+        self.exact_cells += cells;
+        self.exact.insert((sheet, line), index.clone());
+        index
+    }
     fn workbook(&self) -> &Workbook {
         self.wb
     }
