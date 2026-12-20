@@ -292,6 +292,7 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
         );
     }
     sheet.autofilter = s.autofilter.map(|r| AutoFilter { range: range(r), criteria: Vec::new() });
+    sheet.filter_mode = s.filter_mode;
     if let Some(text) = &s.print_area {
         sheet.print.print_area = crate::read::parse_print_area(text);
     }

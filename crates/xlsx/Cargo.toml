@@ -40,5 +40,7 @@ getrandom = "0.4"
 getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
+# A small .xls built in code, for the filter mode test.
+craft-xls = { workspace = true, features = ["test-support"] }
 # Every registered function name, for the formula file-spelling test.
 gridcraft-functions = { workspace = true }
