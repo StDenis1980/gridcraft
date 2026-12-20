@@ -1152,15 +1152,19 @@ const X14_CF_SHEET: &str = r#"<sheetData/>
 
 /// Rules in the `x14:conditionalFormattings` extension (such as those referring to other sheets)
 /// carry `xm:f` formulas and an inline `x14:dxf`; their priorities interleave with the main
-/// section's. A data bar's linked extension adds no rule, only the bar's solid fill (its other
-/// settings are skipped with a warning); x14 icon sets are skipped with a warning.
+/// section's. A data bar's linked extension adds no rule, only the bar's solid fill (its borders
+/// are skipped with a warning); icon sets are read, with a warning for custom icons.
 #[test]
 fn x14_conditional_formats_are_read() {
     let (wb, rep) = read_xlsx(&super::minimal(X14_CF_SHEET, &[], "", "")).unwrap();
     let mut cfs = wb.sheet(0).unwrap().cond_formats.clone();
     cfs.sort_by_key(|cf| cf.priority);
-    assert_eq!(cfs.iter().map(|cf| cf.priority).collect::<Vec<_>>(), [1, 2, 3], "{cfs:?}");
-    let [expr, bar, cell] = &cfs[..] else { panic!("{cfs:?}") };
+    assert_eq!(cfs.iter().map(|cf| cf.priority).collect::<Vec<_>>(), [1, 2, 3, 4], "{cfs:?}");
+    let [expr, bar, cell, icons] = &cfs[..] else { panic!("{cfs:?}") };
+    match &icons.rule {
+        CfRule::IconSet { set, thresholds, .. } => assert_eq!((set.as_str(), thresholds.len()), ("3Stars", 3)),
+        r => panic!("{r:?}"),
+    }
     assert_eq!(expr.ranges, [rr("A1:A10"), rr("C1")]);
     assert!(expr.stop_if_true);
     match &expr.rule {
@@ -1183,10 +1187,56 @@ fn x14_conditional_formats_are_read() {
         }
         r => panic!("{r:?}"),
     }
-    // Unsupported x14 kinds still warn, by name; nothing else does.
-    assert!(rep.warnings.iter().any(|w| w.contains("\"dataBar\"")), "{:?}", rep.warnings);
-    assert!(rep.warnings.iter().any(|w| w.contains("\"iconSet\"")), "{:?}", rep.warnings);
-    assert_eq!(rep.warnings.iter().filter(|w| w.contains("conditional format")).count(), 2, "{:?}", rep.warnings);
+    assert!(rep.warnings.iter().all(|w| !w.contains("conditional format")), "{:?}", rep.warnings);
+}
+
+const X14_ONLY_CF_SHEET: &str = r#"<sheetData/>
+  <extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:conditionalFormattings>
+    <x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:cfRule type="colorScale" priority="1"><x14:colorScale><x14:cfvo type="num"><xm:f>Lists!$A$1</xm:f></x14:cfvo><x14:cfvo type="max"/><x14:color rgb="FFFFFFFF"/><x14:color rgb="FF00AA00"/></x14:colorScale></x14:cfRule><xm:sqref>A1:A5</xm:sqref></x14:conditionalFormatting>
+    <x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:cfRule type="dataBar" priority="2" id="{00000000-0000-0000-0000-00000000000B}"><x14:dataBar minLength="0" maxLength="100" axisPosition="middle"><x14:cfvo type="num"><xm:f>Lists!$A$2</xm:f></x14:cfvo><x14:cfvo type="autoMax"/><x14:negativeFillColor rgb="FF112233"/></x14:dataBar></x14:cfRule><xm:sqref>B1:B5</xm:sqref></x14:conditionalFormatting>
+    <x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:cfRule type="containsText" priority="3" operator="containsText" id="{00000000-0000-0000-0000-00000000000C}"><xm:f>NOT(ISERROR(SEARCH(Lists!$B$1,C1)))</xm:f><xm:f>Lists!$B$1</xm:f><x14:dxf><font><b/></font></x14:dxf></x14:cfRule><xm:sqref>C1:C5</xm:sqref></x14:conditionalFormatting>
+    <x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:cfRule type="iconSet" priority="4" id="{00000000-0000-0000-0000-00000000000D}"><x14:iconSet iconSet="3Triangles"><x14:cfvo type="percent"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>67</xm:f></x14:cfvo><x14:cfIcon iconSet="3Stars" iconId="1"/></x14:iconSet></x14:cfRule><xm:sqref>D1:D5</xm:sqref></x14:conditionalFormatting>
+  </x14:conditionalFormattings></ext></extLst>"#;
+
+/// Colour scales, data bars, icon sets and text rules that exist only in the x14 extension
+/// (their `cfvo` or text refer to other sheets) are read: a text rule whose text is a formula
+/// becomes a formula rule, and custom icons are reported as skipped.
+#[test]
+fn x14_only_rules_are_read() {
+    let (wb, rep) = read_xlsx(&super::minimal(X14_ONLY_CF_SHEET, &[], "", "")).unwrap();
+    let mut cfs = wb.sheet(0).unwrap().cond_formats.clone();
+    cfs.sort_by_key(|cf| cf.priority);
+    let [scale, bar, text, icons] = &cfs[..] else { panic!("{cfs:?}") };
+    match &scale.rule {
+        CfRule::ColorScale { stops } => {
+            assert_eq!(stops.len(), 2);
+            assert_eq!(stops[0].0, CfValueKind::Formula("Lists!$A$1".into()));
+            assert_eq!(stops[1].1, Color::Rgb(0x00AA00));
+        }
+        r => panic!("{r:?}"),
+    }
+    match &bar.rule {
+        CfRule::DataBar { min, negative, axis, .. } => {
+            assert_eq!(*min, CfValueKind::Formula("Lists!$A$2".into()));
+            assert_eq!(*negative, Some(Color::Rgb(0x112233)));
+            assert_eq!(*axis, DataBarAxis::Midpoint);
+        }
+        r => panic!("{r:?}"),
+    }
+    match &text.rule {
+        CfRule::Expression { formula, style } => {
+            assert_eq!(formula, "NOT(ISERROR(SEARCH(Lists!$B$1,C1)))");
+            assert!(style.font.bold);
+        }
+        r => panic!("{r:?}"),
+    }
+    assert!(matches!(&icons.rule, CfRule::IconSet { set, thresholds, .. } if set == "3Triangles" && thresholds.len() == 3), "{icons:?}");
+    assert_eq!(rep.warnings.iter().filter(|w| w.contains("conditional format")).count(), 1, "{:?}", rep.warnings);
+    assert!(rep.warnings.iter().any(|w| w.contains("custom icons")), "{:?}", rep.warnings);
+    // They survive a save and read back.
+    let bytes = write_xlsx(&wb).unwrap();
+    let (back, _) = read_xlsx(&bytes).unwrap();
+    assert_eq!(back.sheet(0).unwrap().cond_formats.len(), 4);
 }
 
 /// A rule referring to another sheet is written in the x14 extension (as the LibreOffice-saved

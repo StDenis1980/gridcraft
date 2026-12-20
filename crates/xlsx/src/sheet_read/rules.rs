@@ -152,14 +152,81 @@ fn cf_rule(cx: &Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, style: Box<Sty
     })
 }
 
+/// The x14 settings of a data bar: gradient, axis position and negative colour (the x14
+/// defaults are an automatic axis and a separate red negative colour). Borders, bar lengths,
+/// direction and the axis colour are not modelled and are reported.
+fn apply_x14_bar(cx: &mut Ctx<'_>, db: &El, ty: &str, gradient: &mut bool, negative: &mut Option<Color>, axis: &mut DataBarAxis) {
+    *gradient = db.flag("gradient", true);
+    *axis = match db.attr("axisPosition") {
+        Some("none") => DataBarAxis::None,
+        Some("middle") => DataBarAxis::Midpoint,
+        _ => DataBarAxis::Automatic,
+    };
+    *negative = if db.flag("negativeBarColorSameAsPositive", false) {
+        None
+    } else {
+        Some(db.child("negativeFillColor").map(|c| read_color(c, &cx.palette)).unwrap_or(Color::Rgb(0xFF0000)))
+    };
+    let lost_attr = |k: &str, v: &str| match k {
+        "border" | "negativeBarBorderColorSameAsPositive" => matches!(v, "1" | "true"),
+        // Bars are drawn over the whole width (lengths 0 and 100), which is what Excel writes.
+        "minLength" => v.trim().parse::<f64>().is_ok_and(|n| n != 0.0),
+        "maxLength" => v.trim().parse::<f64>().is_ok_and(|n| n != 100.0),
+        "direction" => v != "context",
+        _ => false,
+    };
+    if db.attrs.iter().any(|(k, v)| lost_attr(k, v)) || db.children.iter().any(|k| k.name == "borderColor" || k.name == "negativeBorderColor") {
+        cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was partly skipped (its borders and bar lengths are not kept)"));
+    }
+}
+
+/// A rule that exists only in the x14 extension (nothing in the main section links to it):
+/// colour scales, data bars and icon sets whose `cfvo` refer to other sheets, the x14 icon sets
+/// and the text rules with a formula for their text. `None` when the kind or body is unknown.
+fn x14_only_rule(cx: &mut Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, style: Box<Style>) -> Option<CfRule> {
+    match ty {
+        "colorScale" => cf_rule(cx, r, ty, formulas, style),
+        "iconSet" => {
+            if r.child("iconSet").is_some_and(|i| i.kids("cfIcon").next().is_some()) {
+                cx.warn("Excel 2010 conditional format extension \"iconSet\" was partly skipped (its custom icons are not kept)");
+            }
+            cf_rule(cx, r, ty, formulas, style)
+        }
+        "dataBar" => {
+            let db = r.child("dataBar")?;
+            let mut rule = cf_rule(cx, r, ty, formulas, style)?;
+            if let CfRule::DataBar { color, gradient, negative, axis, .. } = &mut rule {
+                // The fill is in a `color` child (2006 form) or a `fillColor` child; Excel's own blue otherwise.
+                *color = match db.child("color").or_else(|| db.child("fillColor")) {
+                    Some(c) => read_color(c, &cx.palette),
+                    None => Color::Rgb(0x638EC6),
+                };
+                apply_x14_bar(cx, db, ty, gradient, negative, axis);
+            }
+            Some(rule)
+        }
+        "containsText" | "notContainsText" | "beginsWith" | "endsWith" => {
+            if r.attr("text").is_some() {
+                return cf_rule(cx, r, ty, formulas, style);
+            }
+            // The text is a formula (for example a cell on another sheet): keep the rule as the
+            // formula Excel stores for it, `NOT(ISERROR(SEARCH(text, cell)))` and the like.
+            let formula = formulas.into_iter().next().filter(|f| !f.is_empty())?;
+            Some(CfRule::Expression { formula, style })
+        }
+        _ => None,
+    }
+}
+
 /// `x14:conditionalFormattings` (MS-XLSX 2.4.6): rules kept out of the main section, such as
 /// those whose formulas refer to other sheets in the one LibreOffice-saved file seen. They carry
 /// `xm:f` formulas, an inline `x14:dxf` and priorities shared with the main-section rules.
 /// Read: cellIs, expression, (not)containsBlanks, (not)containsErrors, duplicate/unique values,
 /// top10, aboveAverage and timePeriod. The x14 extension a main-section data bar links to by
 /// `x14:id` adds no rule, only that bar's fill style, axis and negative colour (its borders and
-/// bar lengths are skipped with a warning). Skipped with a warning (and so lost on save): other data bars, icon sets, colour
-/// scales and the text rules containsText, notContainsText, beginsWith and endsWith.
+/// bar lengths are skipped with a warning). Rules found only here are read too: colour scales,
+/// data bars and icon sets (custom icons are skipped with a warning) and the text rules, which
+/// become formula rules when their text is a formula.
 pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cells: &mut u64) {
     for cf in e.kids("conditionalFormatting") {
         let ranges = parse_sqref(cf.child("sqref").map(|s| s.text.as_str()));
@@ -170,31 +237,7 @@ pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cell
             if let Some(n) = linked {
                 match (sheet.cond_formats.get_mut(n), r.child("dataBar")) {
                     (Some(CondFormat { rule: CfRule::DataBar { gradient, negative, axis, .. }, .. }), Some(db)) => {
-                        *gradient = db.flag("gradient", true);
-                        // The x14 defaults: an automatic axis and a separate negative colour (red).
-                        *axis = match db.attr("axisPosition") {
-                            Some("none") => DataBarAxis::None,
-                            Some("middle") => DataBarAxis::Midpoint,
-                            _ => DataBarAxis::Automatic,
-                        };
-                        *negative = if db.flag("negativeBarColorSameAsPositive", false) {
-                            None
-                        } else {
-                            Some(db.child("negativeFillColor").map(|c| read_color(c, &cx.palette)).unwrap_or(Color::Rgb(0xFF0000)))
-                        };
-                        // Borders, bar lengths, direction and the axis colour are not modelled.
-                        let lost_attr = |k: &str, v: &str| match k {
-                            "border" | "negativeBarBorderColorSameAsPositive" => matches!(v, "1" | "true"),
-                            "minLength" | "maxLength" | "direction" => true,
-                            _ => false,
-                        };
-                        if db.attrs.iter().any(|(k, v)| lost_attr(k, v))
-                            || db.children.iter().any(|k| k.name == "borderColor" || k.name == "negativeBorderColor")
-                        {
-                            cx.warn(format!(
-                                "Excel 2010 conditional format extension \"{ty}\" was partly skipped (its borders and bar lengths are not kept)"
-                            ));
-                        }
+                        apply_x14_bar(cx, db, ty, gradient, negative, axis);
                     }
                     _ => cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was skipped")),
                 }
@@ -203,29 +246,34 @@ pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cell
             if ranges.is_empty() {
                 continue;
             }
-            // Only rule kinds whose formulas are kept and written back here; the others' x14
-            // forms add settings (bar fills and axes, custom icons) the model doesn't hold.
-            let supported = matches!(
-                ty,
-                "cellIs"
-                    | "expression"
-                    | "containsBlanks"
-                    | "notContainsBlanks"
-                    | "containsErrors"
-                    | "notContainsErrors"
-                    | "duplicateValues"
-                    | "uniqueValues"
-                    | "top10"
-                    | "aboveAverage"
-                    | "timePeriod"
-            );
+            // The other kinds in the extension have no main-section form to link to.
+            let only_x14 = matches!(ty, "colorScale" | "dataBar" | "iconSet" | "containsText" | "notContainsText" | "beginsWith" | "endsWith");
+            let supported = only_x14
+                || matches!(
+                    ty,
+                    "cellIs"
+                        | "expression"
+                        | "containsBlanks"
+                        | "notContainsBlanks"
+                        | "containsErrors"
+                        | "notContainsErrors"
+                        | "duplicateValues"
+                        | "uniqueValues"
+                        | "top10"
+                        | "aboveAverage"
+                        | "timePeriod"
+                );
             if !supported {
                 cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was skipped"));
                 continue;
             }
             let style = Box::new(r.child("dxf").map(|x| crate::styles::read_x14_dxf(x, &cx.palette, &cx.num_fmts)).unwrap_or_default());
             let formulas: Vec<String> = r.kids("f").map(|f| from_file(f.text.trim())).collect();
-            if let Some(rule) = cf_rule(cx, r, ty, formulas, style)
+            let rule = if only_x14 { x14_only_rule(cx, r, ty, formulas, style) } else { cf_rule(cx, r, ty, formulas, style) };
+            if rule.is_none() {
+                cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was skipped"));
+            }
+            if let Some(rule) = rule
                 && !push_cf(cx, sheet, &ranges, block_cells, r, rule, kept_cells)
             {
                 break;

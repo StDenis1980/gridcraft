@@ -38,13 +38,12 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
 - **Estimate:** 25–40 h. [target-app-parity.md](target-app-parity.md#performance), [hardware-parity.md](hardware-parity.md)
 
 ### 3. Some unmodelled XLSX content is dropped on save (FF)
-- **Missing:** slicers and their caches, timelines, unmodelled `extLst` entries (among them x14 data bar borders, bar lengths and axis colour (the fill style, negative colour and axis are kept),
-  icon sets, colour scales and the text rules containsText, notContainsText, beginsWith and
-  endsWith), chart details. Pass-through (#330) keeps custom XML, external links, connections,
+- **Missing:** slicers and their caches, timelines, unmodelled `extLst` entries (among them x14 data bar borders, bar lengths and axis colour (the fill style, negative colour and axis are kept)
+  and custom icons of x14 icon sets), chart details. Pass-through (#330) keeps custom XML, external links, connections,
   sheet query tables and supported table-linked query parts, printer settings, form and ActiveX controls, OLE objects and sheet
-  backgrounds; x14-only colour-scale, data-bar and icon-set rules with cross-sheet `cfvo` are
-  still dropped on read with a warning, while the other Excel 2010 conditional format rules
-  (including cross-sheet cell-value and expression rules) are read and written. In tested
+  backgrounds; the Excel 2010 conditional format rules (colour scales, data bars, icon sets and the text
+  rules that exist only in the extension too, cross-sheet cell-value and expression rules) are read and written; a
+  text rule whose text is a formula becomes a formula rule. Not checked against a real Excel file. In tested
   synthetic files, Excel for Mac 16.114 stored cross-sheet expression and `cfvo` rules in x14;
   GridCraft-written main-section cfvo files opened without a repair prompt.
 - **Evidence:** `crates/xlsx/src/passthrough.rs` (what is kept, and why the rest isn't).
