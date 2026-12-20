@@ -450,12 +450,15 @@ fn write_sheet_notes_frag(
 }
 
 fn write_sheet_drawing_rel(wb: &Workbook, si: usize, sheet: &Sheet, rels: &mut Rels, out: &mut Out) -> Option<String> {
-    if sheet.images.is_empty() && sheet.charts.is_empty() && sheet.shapes.is_empty() {
+    let kept_items = sheet.preserved.as_deref().is_some_and(|p| !p.drawing_items.is_empty());
+    if sheet.images.is_empty() && sheet.charts.is_empty() && sheet.shapes.is_empty() && !kept_items {
         return None;
     }
     out.drawings += 1;
     let dn = out.drawings;
     let mut drels = Rels::default();
+    // First, so that the kept objects' relationship ids stay as the file had them.
+    let kept = crate::passthrough::write_kept_drawing_items(sheet, &mut drels, out);
     let mut objs: Vec<Obj<'_>> = vec![];
     for img in &sheet.images {
         if img.data.is_empty() {
@@ -496,7 +499,7 @@ fn write_sheet_drawing_rel(wb: &Workbook, si: usize, sheet: &Sheet, rels: &mut R
     for sh in &sheet.shapes {
         objs.push(Obj::Shape(sh));
     }
-    out.part(&format!("xl/drawings/drawing{dn}.xml"), Some(CT_DRAWING), crate::drawing::write_drawing(sheet, &wb.theme, &objs).into_bytes());
+    out.part(&format!("xl/drawings/drawing{dn}.xml"), Some(CT_DRAWING), crate::drawing::write_drawing(sheet, &wb.theme, &objs, &kept).into_bytes());
     if !drels.is_empty() {
         out.part(&format!("xl/drawings/_rels/drawing{dn}.xml.rels"), None, drels.xml().into_bytes());
     }

@@ -1324,6 +1324,7 @@ mod tests {
             known_function: None,
             python: Default::default(),
             chart_parts: vec![],
+            drawing_items: vec![],
             cells: 0,
             shared_formula_bytes: 0,
             legacy_formulas: vec![],

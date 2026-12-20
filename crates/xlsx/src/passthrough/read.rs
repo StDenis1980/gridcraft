@@ -331,6 +331,84 @@ impl KeptReader {
         }
     }
 
+    /// Keeps the drawing objects the drawing reader left out as unmodelled (`Ctx::drawing_items`:
+    /// SmartArt diagrams, grouped shapes…) with the parts their relationships reach. An object
+    /// whose parts can't be kept is dropped, as before.
+    pub fn drawing_items(&mut self, cx: &mut Ctx<'_>, sheet: &mut Sheet) {
+        let read = std::mem::take(&mut cx.drawing_items);
+        if read.is_empty() {
+            return;
+        }
+        if !self.on {
+            cx.warn(format!("{} drawing object(s) GridCraft does not model were dropped", read.len()));
+            return;
+        }
+        let mut p = sheet.preserved.as_deref().cloned().unwrap_or_default();
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut dropped = 0usize;
+        for (part, xml) in read {
+            let all = match raw_rels(cx, &part) {
+                Ok(r) => r,
+                Err(why) => {
+                    cx.warn(format!("a drawing object was dropped: {why}"));
+                    dropped += 1;
+                    continue;
+                }
+            };
+            let mut ids: Vec<String> = vec![];
+            let mapped = map_rel_ids(&xml, &mut |id| {
+                ids.push(id.to_string());
+                Some(id.to_string())
+            });
+            if mapped.is_none() {
+                dropped += 1;
+                continue;
+            }
+            // A diagram's data part names its pre-rendered drawing by relationship id, though the
+            // frame doesn't refer to it.
+            if xml.contains("drawingml/2006/diagram") {
+                ids.extend(all.iter().filter(|r| kind(&r.rel_type).eq_ignore_ascii_case("diagramDrawing")).map(|r| r.id.clone()));
+            }
+            let mut rels: Vec<PreservedRel> = vec![];
+            let mut parts: Vec<PreservedPart> = vec![];
+            let mut ok = true;
+            for id in ids {
+                let Some(rel) = all.iter().find(|r| r.id == id) else {
+                    ok = false;
+                    break;
+                };
+                match self.closure(cx, rel, &seen, &[]) {
+                    Ok(ps) => {
+                        seen.extend(ps.iter().map(|q| normalize(&q.name)));
+                        parts.extend(ps);
+                        rels.push(rel.clone());
+                    }
+                    Err(_) => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if !ok {
+                dropped += 1;
+                continue;
+            }
+            p.drawing_items.push(xml);
+            for r in rels {
+                if !p.drawing_rels.iter().any(|x| x.id == r.id) {
+                    p.drawing_rels.push(r);
+                }
+            }
+            p.drawing_parts.extend(parts);
+        }
+        if dropped > 0 {
+            cx.warn(format!("{dropped} drawing object(s) (SmartArt, grouped shapes…) could not be kept and were dropped"));
+        }
+        if !p.drawing_items.is_empty() {
+            sheet.preserved = Some(Arc::new(p));
+        }
+    }
+
     /// The caches of the kept PivotTables, each with its `<pivotCache>` entry (original `cacheId`
     /// and relationship id).
     fn keep_pivot_caches(&mut self, cx: &mut Ctx<'_>, wb_xml: &xml::El, wb_rels: &[PreservedRel], p: &mut Preserved, seen: &mut HashSet<String>) {

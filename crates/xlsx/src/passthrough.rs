@@ -37,6 +37,12 @@
 //! - An embedded chart's original XML is written back only while the model's chart still equals
 //!   what was read from it (its position aside) and every sheet its formulas name still exists;
 //!   otherwise GridCraft writes the chart from the model, as it does for charts it created.
+//! - Drawing objects GridCraft has no model for (SmartArt diagrams, grouped shapes…) are kept as
+//!   whole anchor elements and written after the modelled objects, with the parts they refer to
+//!   (diagram data, layout, colours, quick style and pre-rendered drawing, grouped pictures) and
+//!   the drawing's relationship ids unchanged. They stay where they were drawn: rows and columns
+//!   inserted or deleted don't move them. Slicers and timelines are not kept: they name
+//!   PivotTable cache ids and item numbers that GridCraft rewrites.
 //! - Strict Open XML files are not passed through (their namespaces differ from what we write).
 //! - Sizes are bounded: per part and per workbook.
 
@@ -70,7 +76,8 @@ pub use rebase::{SheetKept, rebase_links};
 #[cfg(test)]
 pub(crate) use write::sheet_names_in;
 pub use write::{
-    KeptOut, SheetIds, WorkbookKept, finish_style_ids, kept_chart, workbook_elements, write_kept_chart, write_package_rels, write_workbook,
+    KeptOut, SheetIds, WorkbookKept, finish_style_ids, kept_chart, workbook_elements, write_kept_chart, write_kept_drawing_items, write_package_rels,
+    write_workbook,
 };
 
 /// Most bytes kept for one workbook.

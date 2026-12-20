@@ -39,7 +39,7 @@ impl<'a> SheetKept<'a> {
             )
         };
         let names = write_parts(out, &parts);
-        let ids = attach(rels, &sheet_rels, &names);
+        let ids = attach(rels, &sheet_rels, &names, false);
         SheetKept { p: Some(p), names, ids }
     }
 

@@ -199,11 +199,11 @@ fn write_parts_named(out: &mut Out, parts: &[PreservedPart], mut names: NameMap)
 }
 
 /// Adds the owner's relationships; returns old id → new id.
-pub(super) fn attach(rels: &mut Rels, list: &[PreservedRel], names: &NameMap) -> HashMap<String, String> {
+pub(super) fn attach(rels: &mut Rels, list: &[PreservedRel], names: &NameMap, keep_ids: bool) -> HashMap<String, String> {
     let mut ids = HashMap::new();
     for r in list {
         if let Some(target) = rel_target(r, names) {
-            let id = rels.add_raw(&r.rel_type, &target, r.external);
+            let id = if keep_ids { rels.add_raw_as(&r.id, &r.rel_type, &target, r.external) } else { rels.add_raw(&r.rel_type, &target, r.external) };
             ids.insert(r.id.clone(), id);
         }
     }
@@ -457,6 +457,16 @@ pub fn write_kept_chart(k: &PreservedChart, name: &str, drawing_rels: &mut Rels,
     drawing_rels.add("chart", &format!("/{name}"))
 }
 
+/// Writes the parts behind a sheet's kept drawing objects, adds their relationships to the drawing
+/// part's `drawing_rels`, and returns the objects with their relationship ids renumbered.
+pub fn write_kept_drawing_items(sheet: &Sheet, drawing_rels: &mut Rels, out: &mut Out) -> Vec<String> {
+    let Some(p) = sheet.preserved.as_deref().filter(|p| !p.drawing_items.is_empty()) else { return vec![] };
+    let names = write_parts(out, &p.drawing_parts);
+    // Parts such as a diagram's data refer to the drawing's relationships by id, so they keep it.
+    let ids = attach(drawing_rels, &p.drawing_rels, &names, true);
+    p.drawing_items.iter().filter_map(|x| remap(x, &ids)).collect()
+}
+
 /// Writes the workbook's kept parts and relationships. Chart sheets that can't be written back
 /// (see [`chart_sheet_usable`]) are left out with the parts only they reach.
 pub fn write_workbook(wb: &Workbook, wb_rels: &mut Rels, out: &mut Out) -> WorkbookKept {
@@ -506,7 +516,7 @@ pub fn write_workbook(wb: &Workbook, wb_rels: &mut Rels, out: &mut Out) -> Workb
     let parts: Vec<PreservedPart> = p.parts.iter().filter(|q| !gone.contains(&normalize(&q.name))).cloned().collect();
     let rels: Vec<PreservedRel> = p.rels.iter().filter(|r| !dropped_ids.contains(r.id.as_str())).cloned().collect();
     let names = write_parts(out, &parts);
-    let ids = attach(wb_rels, &rels, &names);
+    let ids = attach(wb_rels, &rels, &names, false);
     for r in &p.package_rels {
         if let Some(target) = rel_target(r, &names) {
             out.kept.root.push((r.rel_type.clone(), target, r.external));
