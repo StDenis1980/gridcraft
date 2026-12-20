@@ -2064,3 +2064,110 @@ fn damaged_or_oversized_kept_charts_fall_back_to_the_model() {
         check(&wb, what);
     }
 }
+
+const PNG: &[u8] = &[
+    0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, b'I', b'H', b'D', b'R', 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4,
+    0x89,
+];
+
+/// A sheet whose drawing holds a picture (modelled), a SmartArt diagram, a group with a picture
+/// inside, and a slicer (which can't be kept without the PivotTable cache it points at).
+fn drawing_package() -> (Vec<u8>, Vec<u8>) {
+    let mut group_png = PNG.to_vec();
+    group_png.extend_from_slice(b"group");
+    let types = r#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/diagrams/data1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml"/><Override PartName="/xl/diagrams/layout1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.diagramLayout+xml"/><Override PartName="/xl/diagrams/quickStyle1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.diagramStyle+xml"/><Override PartName="/xl/diagrams/colors1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.diagramColors+xml"/><Override PartName="/xl/diagrams/drawing1.xml" ContentType="application/vnd.ms-office.drawingml.diagramDrawing+xml"/></Types>"#;
+    let workbook = format!(
+        r#"<?xml version="1.0"?><workbook xmlns="{NS_MAIN}" xmlns:r="{NS_R}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+    );
+    let sheet = format!(
+        r#"<?xml version="1.0"?><worksheet xmlns="{NS_MAIN}" xmlns:r="{NS_R}"><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><drawing r:id="rId1"/></worksheet>"#
+    );
+    let pos = |c: u32| {
+        format!(
+            "<xdr:from><xdr:col>{c}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>{}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>6</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>",
+            c + 3
+        )
+    };
+    let drawing = format!(
+        r#"<?xml version="1.0"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{NS_R}"><xdr:twoCellAnchor>{p0}<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Picture 1"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr/></xdr:pic><xdr:clientData/></xdr:twoCellAnchor><xdr:twoCellAnchor>{p4}<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="3" name="Diagram 2"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" r:dm="rId2" r:lo="rId3" r:qs="rId4" r:cs="rId5"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor><xdr:twoCellAnchor>{p8}<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="4" name="Group 3"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="5" name="Picture 4"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId6"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr/></xdr:pic></xdr:grpSp><xdr:clientData/></xdr:twoCellAnchor><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:sle15="http://schemas.microsoft.com/office/drawing/2012/slicer" Requires="sle15"><xdr:twoCellAnchor>{p12}<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="6" name="Slicer 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/drawing/2010/slicer"><sle:slicer xmlns:sle="http://schemas.microsoft.com/office/drawing/2010/slicer" name="Slicer 1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></mc:Choice><mc:Fallback/></mc:AlternateContent></xdr:wsDr>"#,
+        p0 = pos(0),
+        p4 = pos(4),
+        p8 = pos(8),
+        p12 = pos(12)
+    );
+    let sheet_rels = rels(&[("rId1", "drawing", "../drawings/drawing1.xml")]);
+    let drawing_rels = rels(&[
+        ("rId1", "image", "../media/image1.png"),
+        ("rId2", "diagramData", "../diagrams/data1.xml"),
+        ("rId3", "diagramLayout", "../diagrams/layout1.xml"),
+        ("rId4", "diagramQuickStyle", "../diagrams/quickStyle1.xml"),
+        ("rId5", "diagramColors", "../diagrams/colors1.xml"),
+        ("rId7", "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing", "../diagrams/drawing1.xml"),
+        ("rId6", "image", "../media/image2.png"),
+    ]);
+    let root_rels = rels(&[("rId1", "officeDocument", "xl/workbook.xml")]);
+    let wb_rels = rels(&[("rId1", "worksheet", "worksheets/sheet1.xml")]);
+    // The diagram's own data part refers to its drawing part by the id the data model gives it.
+    let data = r#"<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:extLst><a:ext xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" uri="http://schemas.microsoft.com/office/drawing/2008/diagram"><dsp:dataModelExt xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" relId="rId7" minVer="http://schemas.openxmlformats.org/drawingml/2006/diagram"/></a:ext></dgm:extLst></dgm:dataModel>"#;
+    let zip = make_zip(&[
+        ("[Content_Types].xml", types.as_bytes()),
+        ("_rels/.rels", root_rels.as_bytes()),
+        ("xl/workbook.xml", workbook.as_bytes()),
+        ("xl/_rels/workbook.xml.rels", wb_rels.as_bytes()),
+        ("xl/worksheets/sheet1.xml", sheet.as_bytes()),
+        ("xl/worksheets/_rels/sheet1.xml.rels", sheet_rels.as_bytes()),
+        ("xl/drawings/drawing1.xml", drawing.as_bytes()),
+        ("xl/drawings/_rels/drawing1.xml.rels", drawing_rels.as_bytes()),
+        ("xl/media/image1.png", PNG),
+        ("xl/media/image2.png", &group_png),
+        ("xl/diagrams/data1.xml", data.as_bytes()),
+        ("xl/diagrams/layout1.xml", b"<layoutDef/>"),
+        ("xl/diagrams/quickStyle1.xml", b"<styleDef/>"),
+        ("xl/diagrams/colors1.xml", b"<colorsDef/>"),
+        ("xl/diagrams/drawing1.xml", b"<drawing/>"),
+    ]);
+    (zip, group_png)
+}
+
+#[test]
+fn smartart_and_grouped_shapes_survive_a_round_trip() {
+    let (bytes, group_png) = drawing_package();
+    let (wb, rep) = read_xlsx(&bytes).unwrap();
+    let sheet = wb.sheet(0).unwrap();
+    assert_eq!(sheet.images.len(), 1, "the picture is modelled: {:?}", rep.warnings);
+    assert_eq!(sheet.preserved.as_deref().map(|p| p.drawing_items.len()), Some(2), "{:?}", rep.warnings);
+
+    let check = |out: &[u8]| {
+        let u = Unpacked::new(out);
+        u.assert_valid();
+        let sheet = sheet_part(&u, "Data");
+        let (_, drawing) = u.target(&sheet, &attr_of(&u.text(&sheet), "drawing", "r:id"));
+        let dx = u.text(&drawing);
+        assert!(dx.contains("drawingml/2006/diagram\""), "the diagram frame is kept: {dx}");
+        assert!(dx.contains("<xdr:grpSp>") || dx.contains("<xdr:grpSp "), "the group is kept: {dx}");
+        assert!(!dx.contains("slicer"), "a slicer is not kept: {dx}");
+        assert_eq!(dx.matches("<xdr:pic>").count() + dx.matches("<xdr:pic ").count(), 2, "the modelled picture and the grouped one: {dx}");
+        for (attr, content) in [("r:dm", &b"<dgm:dataModel"[..]), ("r:lo", b"<layoutDef/>"), ("r:qs", b"<styleDef/>"), ("r:cs", b"<colorsDef/>")] {
+            let id = attr_of(&dx, "dgm:relIds", attr);
+            let (_, part) = u.target(&drawing, &id);
+            assert!(u.parts[&part].starts_with(content), "{attr} → {part}");
+        }
+        let group_rid = {
+            let i = dx.find("<xdr:grpSp").unwrap();
+            attr_of(&dx[i..], "a:blip", "r:embed")
+        };
+        let (_, image) = u.target(&drawing, &group_rid);
+        assert_eq!(u.parts[&image], group_png);
+        // The diagram's data part still names its drawing part by the id it had.
+        let (_, data) = u.target(&drawing, &attr_of(&dx, "dgm:relIds", "r:dm"));
+        let rel_id = attr_of(&u.text(&data), "dsp:dataModelExt", "relId");
+        let (kind, part) = u.target(&drawing, &rel_id);
+        assert!(kind.ends_with("diagramDrawing"), "{kind}");
+        assert_eq!(u.parts[&part], b"<drawing/>");
+    };
+    let out = write_xlsx(&wb).unwrap();
+    check(&out);
+    // And again from the written file.
+    let (again, _) = read_xlsx(&out).unwrap();
+    check(&write_xlsx(&again).unwrap());
+}

@@ -114,6 +114,14 @@ pub struct Preserved {
     pub sheets: Vec<PreservedSheet>,
     /// The original parts of the sheet's embedded charts (sheet owner only).
     pub charts: Vec<PreservedChart>,
+    /// Drawing objects GridCraft does not model (SmartArt diagrams, grouped shapes…), each one a
+    /// whole anchor element as it stood in the sheet's drawing part, written back after the
+    /// modelled objects (sheet owner only). Their relationship ids are the drawing part's own.
+    pub drawing_items: Vec<String>,
+    /// The drawing part's relationships those objects use, ids as in [`Self::drawing_items`].
+    pub drawing_rels: Vec<PreservedRel>,
+    /// Every kept part reachable from [`Self::drawing_rels`].
+    pub drawing_parts: Vec<PreservedPart>,
 }
 
 impl Preserved {
@@ -125,6 +133,7 @@ impl Preserved {
             && self.vml.is_none()
             && self.sheets.is_empty()
             && self.charts.is_empty()
+            && self.drawing_items.is_empty()
     }
     /// Total bytes held.
     pub fn byte_len(&self) -> usize {
@@ -132,6 +141,7 @@ impl Preserved {
             .iter()
             .chain(self.vml.iter())
             .chain(self.charts.iter().flat_map(|c| c.parts.iter()))
+            .chain(self.drawing_parts.iter())
             .fold(0usize, |n, p| n.saturating_add(p.data.len()))
     }
 }

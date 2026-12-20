@@ -62,6 +62,9 @@ pub struct Ctx<'a> {
     /// The current sheet's charts read from chart parts: (model chart id, chart part name). Their
     /// original XML is kept for saving (see `passthrough`).
     pub chart_parts: Vec<(u32, String)>,
+    /// The current sheet's drawing objects GridCraft does not model, as (drawing part, anchor XML),
+    /// kept as they are for saving (see `passthrough`).
+    pub drawing_items: Vec<(String, String)>,
     /// The code of the workbook's Python cells, from its Python part.
     pub python: crate::python_part::ScriptsIn,
     /// Cell elements read so far, across every sheet (capped by `sheet_read::MAX_CELLS`).
@@ -440,6 +443,7 @@ pub fn read_xlsx<'a>(bytes: &'a [u8], opts: crate::ReadOptions<'a>) -> Result<(W
         shared_formula_bytes: 0,
         known_function,
         chart_parts: vec![],
+        drawing_items: vec![],
         python: Default::default(),
         cells: 0,
     };
@@ -548,6 +552,7 @@ pub fn read_xlsx<'a>(bytes: &'a [u8], opts: crate::ReadOptions<'a>) -> Result<(W
         sheet.preserved = crate::extlist::keep_sheet(&mut cx, &name, sheet.preserved.take(), kept.keeps());
         sheet.file_id = se.attr_u32("sheetId").unwrap_or(0);
         kept.charts(&mut cx, &mut sheet);
+        kept.drawing_items(&mut cx, &mut sheet);
         sheet.visibility = match se.attr("state") {
             Some("hidden") => Visibility::Hidden,
             Some("veryHidden") => Visibility::VeryHidden,

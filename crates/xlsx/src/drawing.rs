@@ -139,6 +139,33 @@ fn mime_for(name: &str) -> &'static str {
     }
 }
 
+/// Whether an anchor holds something GridCraft has no model for, which is kept as it is instead: a
+/// grouped shape, or a graphic frame that is neither a chart nor a slicer or timeline (SmartArt
+/// diagrams, tables…). Slicers and timelines depend on the PivotTable cache ids and item numbers
+/// GridCraft rewrites, so they stay dropped.
+fn is_unmodelled(a: &CraftAnchor) -> bool {
+    match a.kind() {
+        craft_xlsx::ObjectKind::Group => true,
+        craft_xlsx::ObjectKind::GraphicFrame => {
+            let data = a.object.child("a:graphic").and_then(|g| g.child("a:graphicData"));
+            let uri = data.and_then(|d| d.attr("uri")).unwrap_or("");
+            let is_chart = data.is_some_and(|d| d.elements().any(|c| c.name.rsplit(':').next() == Some("chart")));
+            let tied_to_pivots = uri.contains("slicer") || uri.contains("timeline");
+            !is_chart && !tied_to_pivots && !uri.is_empty()
+        }
+        _ => false,
+    }
+}
+
+fn keep_item(cx: &mut Ctx<'_>, part: &str, el: &craft_xml::El) {
+    // The relationship-id attributes are found by their declared prefix, so the item carries it.
+    let mut el = el.clone();
+    el.set_attr("xmlns:r", crate::write::NS_REL);
+    let mut w = craft_xml::Writer::new();
+    w.tree(&el);
+    cx.drawing_items.push((part.to_string(), w.finish()));
+}
+
 pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(), IoError> {
     let Some(bytes) = cx.pkg.read(part)? else {
         cx.warn(format!("missing part {part}"));
@@ -164,9 +191,15 @@ pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(
     let mut alt_anchors: Vec<CraftAnchor> = Vec::new();
     for item in &dr.items {
         match item {
+            CraftItem::Anchor(a) if is_unmodelled(a) => keep_item(cx, part, &a.to_el()),
             CraftItem::Anchor(a) => anchors.push(a),
             CraftItem::Other(e) if e.name == "mc:AlternateContent" => {
-                alt_anchors.extend(CraftDrawing::alternate_anchors(e));
+                let alts = CraftDrawing::alternate_anchors(e);
+                if alts.iter().any(is_unmodelled) {
+                    keep_item(cx, part, e);
+                } else {
+                    alt_anchors.extend(alts);
+                }
             }
             CraftItem::Other(_) => {}
         }
@@ -243,8 +276,12 @@ pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(
                         }
                     } else if uri.contains("chartex") || uri.contains("chartEx") {
                         cx.warn(format!("a histogram, waterfall, treemap… chart without its chart part was skipped ({part}, object {n})"));
+                    } else if uri.contains("slicer") || uri.contains("timeline") {
+                        cx.warn(format!(
+                            "a slicer or timeline was dropped: it depends on a PivotTable cache GridCraft rewrites ({part}, object {n})"
+                        ));
                     } else {
-                        cx.warn(format!("an embedded object (SmartArt, OLE…) was skipped ({part}, object {n})"));
+                        cx.warn(format!("an embedded object (OLE…) was skipped ({part}, object {n})"));
                     }
                 }
                 "sp" | "cxnSp" => {
@@ -645,7 +682,8 @@ pub enum Obj<'a> {
 }
 
 /// The drawing part for a sheet's objects (relationship ids already assigned).
-pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>]) -> String {
+/// `kept` are drawing objects GridCraft does not model, whole anchor elements, written after the others.
+pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>], kept: &[String]) -> String {
     let mut items = Vec::with_capacity(objs.len());
     for (i, o) in objs.iter().enumerate() {
         let id = i + 2;
@@ -704,6 +742,11 @@ pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>]) -> String {
                     items.push(CraftItem::Anchor(CraftAnchor { placement, object, client_data: None }));
                 }
             }
+        }
+    }
+    for xml in kept {
+        if let Some(el) = parse_craft_fragment(xml) {
+            items.push(CraftItem::Other(el));
         }
     }
     let dr = CraftDrawing { items, attrs: Vec::new() };
