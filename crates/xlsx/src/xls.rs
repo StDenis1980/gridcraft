@@ -14,8 +14,8 @@ use gridcraft_core::{CellError, CellRef, DateSystem, RangeRef, Value};
 use gridcraft_model::style::Protection;
 use gridcraft_model::{
     Alignment, Anchor, AnchorMode, AutoFilter, BorderLine, BorderStyle, Borders, CalcMode, CalcSettings, Cell, CfOperator, CfRule, Color, Comment,
-    CondFormat, DefinedName, ErrorStyle, Fill, Font, Formula, HAlign, Image, LineInfo, NumFmt, PatternType, Sheet, Style, StyleId, StyleTable,
-    Underline, VAlign, Validation, ValidationKind, VertAlign, Visibility, Workbook,
+    CondFormat, DefinedName, ErrorStyle, Fill, Font, Formula, HAlign, Hyperlink, Image, LineInfo, NumFmt, PatternType, Sheet, Style, StyleId,
+    StyleTable, Underline, VAlign, Validation, ValidationKind, VertAlign, Visibility, Workbook,
 };
 
 use crate::tables::{col_width_to_px, pt_to_px};
@@ -75,7 +75,7 @@ fn warning(w: &x::Warning) -> String {
         W::ConditionalFormattingSkipped | W::ConditionalFormatting12 => "Some conditional formatting in .xls files was not imported.".into(),
         W::DataValidationSkipped => "Some data validation rules in .xls files could not be read and were skipped.".into(),
         W::DataValidationIgnored => "Some data validation records in .xls files were ignored, as Excel ignores them: they have no DVal record before them, or come after the number of rules it gives.".into(),
-        W::Hyperlinks => "Hyperlinks in .xls files are not imported yet.".into(),
+        W::Hyperlinks => "Some hyperlinks in .xls files could not be read and were skipped.".into(),
         W::PivotTables => "PivotTables in .xls files are not imported yet; their values were kept.".into(),
         W::CellsOutsideGrid(n) => format!("{n} cells outside the grid were skipped."),
         W::FormulaKept(why) => format!("Some formulas use {why}; their saved results were kept as values."),
@@ -131,6 +131,7 @@ pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: Fu
             }
         }
         let mut sheet = sheet_of(s, &styles, &mut unparsed);
+        place_hyperlinks(&mut sheet, s, &mut report);
         place_objects(&mut sheet, s, &mut next_object_id);
         wb.sheets.push(Arc::new(sheet));
     }
@@ -153,7 +154,7 @@ pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: Fu
     // The overview comes first.
     report.warnings.insert(
         0,
-        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read, and so were comments, PNG and JPEG pictures, \"cell value is\" and formula conditional formats and the AutoFilter range. Charts, hyperlinks and other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
+        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read, and so were hyperlinks, comments, PNG and JPEG pictures, \"cell value is\" and formula conditional formats and the AutoFilter range. Charts and other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
     );
     Ok((wb, report))
 }
@@ -307,6 +308,41 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
 /// Pictures in PNG or JPEG, placed from the sheet's own column widths and row heights (so after
 /// the columns and rows are set). The anchor's offsets are a fraction of the cell: 1/1024 of the
 /// column's width and 1/256 of the row's height ([MS-XLS] 2.5.193).
+/// Cells with a hyperlink on one sheet at most, as the .xlsx reader allows.
+const MAX_LINK_CELLS: usize = 10_000;
+/// Characters of one hyperlink target at most, as the .xlsx reader allows.
+const MAX_LINK_TARGET: usize = 2_084 * 2;
+
+/// The sheet's hyperlinks, one per cell the link covers. A file or address with a place in it
+/// reads as `target#place`; a link with only a place is a link inside the workbook.
+fn place_hyperlinks(sheet: &mut Sheet, s: &x::Sheet, report: &mut ReadReport) {
+    let mut dropped = false;
+    for h in &s.hyperlinks {
+        let external = h.target.is_some();
+        let target = match (h.target.as_deref(), h.location.as_deref()) {
+            (Some(t), Some(l)) => format!("{t}#{l}"),
+            (Some(t), None) => t.to_string(),
+            (None, Some(l)) => l.trim_start_matches('#').to_string(),
+            (None, None) => continue,
+        };
+        if target.is_empty() || target.len() > MAX_LINK_TARGET {
+            dropped = true;
+            continue;
+        }
+        let link = Hyperlink { target, tooltip: None, external };
+        for c in range(h.range).iter() {
+            if sheet.hyperlinks.len() >= MAX_LINK_CELLS {
+                dropped = true;
+                break;
+            }
+            sheet.hyperlinks.insert(c, link.clone());
+        }
+    }
+    if dropped {
+        report.warn("Some hyperlinks in .xls files were too long or covered too many cells and were skipped.");
+    }
+}
+
 fn place_objects(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
     for p in &s.pictures {
         if !matches!(p.mime, "image/png" | "image/jpeg") {

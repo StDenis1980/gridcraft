@@ -921,3 +921,44 @@ fn xls_duplicate_sheet_names_are_refused() {
     assert!(err.contains("already taken"), "{err}");
     assert!(crate::xls::read_xls_budgeted(&file("One", "Two"), Default::default(), Default::default()).is_ok());
 }
+
+/// An HLink record for `range` (first row, last row, first column, last column) with flags and
+/// the pieces they name ([MS-XLS] 2.4.140).
+fn hlink(range: [u16; 4], flags: u32, pieces: &[&[u8]]) -> Vec<u8> {
+    let mut d = cat(&[&u16s(&range), &[0xD0, 0xC9, 0xEA, 0x79, 0xF9, 0xBA, 0xCE, 0x11, 0x8C, 0x82, 0x00, 0xAA, 0x00, 0x4B, 0xA9, 0x0B]]);
+    d.extend_from_slice(&2u32.to_le_bytes());
+    d.extend_from_slice(&flags.to_le_bytes());
+    pieces.iter().for_each(|p| d.extend_from_slice(p));
+    rec(0x01B8, &d)
+}
+
+fn wide_counted(s: &str) -> Vec<u8> {
+    let w: Vec<u8> = s.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+    cat(&[&(w.len() as u32 / 2).to_le_bytes(), &w])
+}
+
+#[test]
+fn hyperlinks_cover_their_cells_and_keep_their_place() {
+    let url: Vec<u8> = "https://example.com/".encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+    let moniker = cat(&[
+        &[0xE0, 0xC9, 0xEA, 0x79, 0xF9, 0xBA, 0xCE, 0x11, 0x8C, 0x82, 0x00, 0xAA, 0x00, 0x4B, 0xA9, 0x0B],
+        &(url.len() as u32).to_le_bytes(),
+        &url,
+    ]);
+    let web = hlink([0, 1, 0, 0], 0x01, &[&moniker]);
+    let place = hlink([3, 3, 2, 2], 0x08, &[&wide_counted("Sheet1!A1")]);
+    let web_place = hlink([5, 5, 0, 0], 0x09, &[&moniker, &wide_counted("top")]);
+    let sheet = cat(&[&bof(0x0010), &web, &place, &web_place, &eof()]);
+    let boundsheet = |pos: u32| rec(0x0085, &cat(&[&pos.to_le_bytes(), &[0, 0, 6, 0], b"Sheet1"]));
+    let len = cat(&[&bof(0x0005), &boundsheet(0), &eof()]).len() as u32;
+    let stream = cat(&[&bof(0x0005), &boundsheet(len), &eof(), &sheet]);
+    let (wb, report) = read_xls(&compound("Workbook", &stream)).unwrap();
+    let links = &wb.sheet(0).unwrap().hyperlinks;
+    assert_eq!(links.len(), 4, "{:?}", report.warnings);
+    let at = |a1: &str| links.get(&CellRef::parse(a1).unwrap()).unwrap();
+    assert_eq!((at("A1").target.as_str(), at("A1").external), ("https://example.com/", true));
+    assert_eq!(at("A2").target, at("A1").target, "a link covers every cell of its range");
+    assert_eq!((at("C4").target.as_str(), at("C4").external), ("Sheet1!A1", false));
+    assert_eq!(at("A6").target, "https://example.com/#top");
+    assert!(!report.warnings.iter().any(|w| w.contains("Hyperlinks")), "{:?}", report.warnings);
+}
