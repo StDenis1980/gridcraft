@@ -1146,7 +1146,7 @@ source = "git+https://github.com/storytold/craft-libs?rev=842aedc3b7fdd1500d095b
 [[package]]
 name = "craft-cfb"
 version = "0.1.0"
-source = "git+https://github.com/StDenis1980/craft-libs?rev=859937331ab63aa75401f0663da9fe38c8a521ba#859937331ab63aa75401f0663da9fe38c8a521ba"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=fffc492c01b52370dd75ddf49a2da46f6e0b599b#96426ddd3460a3b47b3f1ad309cfa0b76314ef24"
 
 [[package]]
 name = "craft-cloud-ui"
@@ -1482,7 +1482,7 @@ source = "git+https://github.com/storytold/craft-libs?rev=842aedc3b7fdd1500d095b
 [[package]]
 name = "craft-sheet"
 version = "0.1.0"
-source = "git+https://github.com/StDenis1980/craft-libs?rev=859937331ab63aa75401f0663da9fe38c8a521ba#859937331ab63aa75401f0663da9fe38c8a521ba"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=fffc492c01b52370dd75ddf49a2da46f6e0b599b#96426ddd3460a3b47b3f1ad309cfa0b76314ef24"
 
 [[package]]
 name = "craft-stream-codecs"
@@ -1784,10 +1784,10 @@ dependencies = [
 [[package]]
 name = "craft-xls"
 version = "0.1.0"
-source = "git+https://github.com/StDenis1980/craft-libs?rev=859937331ab63aa75401f0663da9fe38c8a521ba#859937331ab63aa75401f0663da9fe38c8a521ba"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=fffc492c01b52370dd75ddf49a2da46f6e0b599b#96426ddd3460a3b47b3f1ad309cfa0b76314ef24"
 dependencies = [
- "craft-cfb 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=859937331ab63aa75401f0663da9fe38c8a521ba)",
- "craft-sheet 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=859937331ab63aa75401f0663da9fe38c8a521ba)",
+ "craft-cfb 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=fffc492c01b52370dd75ddf49a2da46f6e0b599b)",
+ "craft-sheet 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=fffc492c01b52370dd75ddf49a2da46f6e0b599b)",
  "md-5",
  "miniz_oxide 0.9.1",
  "sha1 0.10.7",
