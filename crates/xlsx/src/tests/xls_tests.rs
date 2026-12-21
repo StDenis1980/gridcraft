@@ -1032,3 +1032,60 @@ fn charts_keep_their_kind_series_title_and_place() {
     assert_eq!(again[0].series.len(), 2);
     assert_eq!(again[0].series[1].values, "Sheet1!$C$2:$C$5");
 }
+
+/// An anchored OfficeArt shape of `shape_type` with a plain fill colour property.
+fn autoshape(shape_type: u16, fill_rgb: u32, anchor: [u16; 8]) -> Vec<u8> {
+    let fsp = escher((shape_type << 4) | 2, 0xF00A, &[0u8; 8]);
+    let props = cat(&[&0x0181u16.to_le_bytes(), &fill_rgb.to_le_bytes()]);
+    let opt = escher((1 << 4) | 3, 0xF00B, &props);
+    let a: Vec<u8> = std::iter::once(0u16).chain(anchor).flat_map(u16::to_le_bytes).collect();
+    escher(0x000F, 0xF004, &cat(&[&fsp, &opt, &escher(0, 0xF010, &a)]))
+}
+
+/// Obj (FtCmo of an object type and id) and the TxO with its text in a Continue record.
+fn object_with_text(ot: u16, id: u16, text: &str) -> Vec<u8> {
+    let n = text.encode_utf16().count() as u16;
+    let wide: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    cat(&[
+        &rec(0x005D, &cat(&[&u16s(&[0x15, 0x12, ot, id, 0x4011]), &[0; 12], &u16s(&[0, 0])])),
+        &rec(0x01B6, &cat(&[&u16s(&[0x0212, 0]), &[0; 6], &u16s(&[n, 16, 0, 0])])),
+        &rec(0x003C, &cat(&[&[1], &wide])),
+        &rec(0x003C, &[0; 16]),
+    ])
+}
+
+#[test]
+fn shapes_and_comment_boxes_survive_a_whole_file_and_a_save_to_xlsx() {
+    use gridcraft_model::{Color, ShapeKind};
+    // A red rectangle with text over B2:D5, and a comment on A1 whose box covers F1:H4.
+    let drawing = rec(
+        0x00EC,
+        &escher(
+            0x000F,
+            0xF002,
+            &escher(0x000F, 0xF003, &cat(&[&autoshape(1, 0x0000_00FF, [1, 0, 1, 0, 4, 0, 5, 0]), &autoshape(202, 0, [5, 0, 0, 0, 8, 0, 4, 0])])),
+        ),
+    );
+    let objects = cat(&[
+        &object_with_text(0x1E, 1, "Hello"),
+        &object_with_text(0x19, 2, "Check"),
+        &rec(0x001C, &cat(&[&u16s(&[0, 0, 0, 2, 2]), &[0], b"me", &[0]])),
+    ]);
+    let sheet = cat(&[&bof(0x0010), &drawing, &objects, &eof()]);
+    let boundsheet = |pos: u32| rec(0x0085, &cat(&[&pos.to_le_bytes(), &[0, 0, 6, 0], b"Sheet1"]));
+    let len = cat(&[&bof(0x0005), &boundsheet(0), &eof()]).len() as u32;
+    let stream = cat(&[&bof(0x0005), &boundsheet(len), &eof(), &sheet]);
+    let (wb, report) = read_xls(&compound("Workbook", &stream)).unwrap();
+    let s = wb.sheet(0).unwrap();
+    assert_eq!(s.shapes.len(), 1, "{:?}", report.warnings);
+    assert_eq!((s.shapes[0].kind, s.shapes[0].text.as_str(), s.shapes[0].fill), (ShapeKind::Rectangle, "Hello", Color::Rgb(0xFF0000)));
+    let comment = &s.comments[&gridcraft_core::CellRef::new(0, 0)];
+    assert_eq!(comment.text, "Check");
+    let b = comment.note_box.expect("box from the comment's drawing shape");
+    assert_eq!((b.from.col, b.to.col, b.to.row), (5, 8, 4));
+    // Saved as .xlsx and read again, both are still there.
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    let again = back.sheet(0).unwrap();
+    assert_eq!((again.shapes.len(), again.shapes[0].text.as_str()), (1, "Hello"));
+    assert!(again.comments[&gridcraft_core::CellRef::new(0, 0)].note_box.is_some());
+}
