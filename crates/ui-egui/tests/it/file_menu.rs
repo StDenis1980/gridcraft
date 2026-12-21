@@ -167,6 +167,38 @@ fn print_preview_draws_checkbox_cells_but_keeps_plain_booleans() {
 }
 
 #[test]
+fn print_preview_uses_error_modes_and_preserves_visible_formulas() {
+    use egui::Shape;
+    use gridcraft_engine::model::ErrorPrintMode;
+    use serde_json::json;
+
+    let mut h = harness(Services::default());
+    for (cell, input) in [("A1", "=1/0"), ("A2", "#REF!"), ("A3", "'#DIV/0!")] {
+        h.state_mut().run("cell.set", json!({"cell": cell, "input": input})).unwrap();
+    }
+    h.state_mut().run("formulas.showFormulas", json!({"on": true})).unwrap();
+    h.state_mut().run("ui.backstage", json!({"page": "print"})).unwrap();
+
+    for (mode, printed_error) in [
+        (ErrorPrintMode::Displayed, Some("#REF!")),
+        (ErrorPrintMode::Blank, None),
+        (ErrorPrintMode::Dash, Some("--")),
+        (ErrorPrintMode::Na, Some("#N/A")),
+    ] {
+        let doc = h.state_mut().session.active_mut().unwrap();
+        Arc::make_mut(&mut doc.wb).sheet_mut(0).unwrap().print.error_print_mode = Some(mode);
+        h.run_steps(3);
+        assert_eq!(page(&h), Some("print"));
+        let count = |text| h.output().shapes.iter().filter(|shape| matches!(&shape.shape, Shape::Text(t) if t.galley.text() == text)).count();
+        assert_eq!(count("=1/0"), 1, "{mode:?}");
+        assert_eq!(count("#DIV/0!"), 1, "{mode:?}");
+        for error in ["#REF!", "--", "#N/A"] {
+            assert_eq!(count(error), usize::from(printed_error == Some(error)), "{mode:?}");
+        }
+    }
+}
+
+#[test]
 fn clear_recent_files_from_backstage_keeps_open_workbooks() {
     use egui::accesskit::Role;
     use gridcraft_engine::model::Workbook;
@@ -760,6 +792,19 @@ fn new_workbook_keeps_the_typed_cell_in_the_first_and_switch_windows_brings_it_b
     assert_eq!(h.state().session.doc().unwrap().uid, book1);
     assert_eq!(h.state().session.documents().len(), 2);
     assert!(h.state().message.is_none());
+}
+
+#[test]
+fn default_zoom_from_command_search_opens_the_options_page_and_a_percent_sets_it() {
+    let mut h = harness(Services::default());
+    h.run_steps(2);
+    h.state_mut().run_or_alert("view.defaultZoom", serde_json::json!({}));
+    h.run_steps(2);
+    assert_eq!(page(&h), Some("options"));
+    assert_eq!(h.state().session.prefs.default_zoom, 100, "choosing it without a value changes nothing");
+
+    h.state_mut().run_or_alert("view.defaultZoom", serde_json::json!({"percent": 150}));
+    assert_eq!(h.state().session.prefs.default_zoom, 150);
 }
 
 #[test]

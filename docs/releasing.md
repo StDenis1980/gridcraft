@@ -85,6 +85,8 @@ and upload their artifacts, the environment refuses macOS and Windows, and no re
 | FreeBSD 15.1+ x86_64 | `gridcraft-<v>-freebsd-x86_64.tar.gz` | FreeBSD 15.1-STABLE VM (`freebsd.yml`, called by `release.yml`) |
 | Web | `gridcraft-web-<v>.zip` (static site; see [`packaging/web/README.md`](../packaging/web/README.md)) | `ubuntu-latest` |
 
+For macOS, `<arch>` is `aarch64` for Apple silicon, `x86_64` for Intel, or `universal` during the transition.
+
 ### macOS
 
 `packaging/macos/package.sh` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` with

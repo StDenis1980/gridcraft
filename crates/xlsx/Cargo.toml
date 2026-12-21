@@ -42,3 +42,5 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 [dev-dependencies]
 # Every registered function name, for the formula file-spelling test.
 gridcraft-functions = { workspace = true }
+craft-gridcraft-format = { workspace = true }
+serde_json = { workspace = true }
