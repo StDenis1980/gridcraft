@@ -146,5 +146,5 @@
       "#1"
     ]
   ],
-  "mode": "dualScope"
+  "mode": "perMachine"
 }
