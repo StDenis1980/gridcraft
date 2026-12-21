@@ -101,3 +101,22 @@ fn a_numeric_table_header_names_its_column_in_en_us() {
     assert_eq!(t.columns[1].name, "2027.5");
     set_region(gridcraft_engine::core::region::lookup("en-US"));
 }
+
+/// A workbook in a region of its own (Options › Region, `app.region`) shows in that region; one
+/// left in en-US shows in the interface's region (Denys's choice for the upstream sync of
+/// 2026-12-21).
+#[test]
+fn a_workbook_region_wins_over_the_interface_region_unless_it_is_en_us() {
+    let mut s = session();
+    s.execute("cell.set", json!({"cell": "A1", "input": "1234.5"})).unwrap();
+    s.execute("home.numberFormat", json!({"range": "A1", "code": "#,##0.00"})).unwrap();
+    set_region(gridcraft_engine::core::region::lookup("uk-UA"));
+    let interface = shown(&s, "A1").0;
+    assert_ne!(interface, "1,234.50", "an en-US workbook follows the interface");
+    s.execute("app.region", json!({"region": "de-DE"})).unwrap();
+    let own = shown(&s, "A1").0;
+    assert_ne!(own, interface, "the workbook's own region wins");
+    assert_ne!(own, "1,234.50");
+    set_region(gridcraft_engine::core::region::lookup("en-US"));
+    assert_eq!(shown(&s, "A1").0, own, "and does not depend on the interface");
+}
