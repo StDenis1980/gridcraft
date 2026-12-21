@@ -1,9 +1,9 @@
-use super::frame::{Bx, CatAxis, ValAxis, frame, on, value_range};
+use super::frame::{Bx, CatAxis, Labels, ValAxis, frame, on, value_range};
 use super::legend::cat_label;
 use super::lines::{decimate_area, draw_markers, draw_runs};
 use super::trend::{draw_trend_labels, draw_trendlines, max_backward, max_forward, max_forward_slots, supports_trendline};
 use super::{
-    Chart, ChartData, ChartKind, Ctx, Fmt, HAlign, LABEL_SIZE, MAX_CATS, MAX_LABELS, MAX_LINE_PTS, MAX_MARKERS, MIN_BAR_PX, Prim, Rgba, Scale,
+    Chart, ChartData, ChartKind, Ctx, Fmt, HAlign, LABEL_SIZE, MAX_LABELS, MAX_LINE_PTS, MAX_MARKERS, MAX_POINTS, MIN_BAR_PX, Prim, Rgba, Scale,
     SeriesData, TEXT, VAlign, WHITE, apply_scaling, axis_fmt, clean, label_fmt, nice_scale,
 };
 
@@ -336,7 +336,8 @@ fn column_slots(fams: &[Fam], sec: &[bool]) -> (Vec<usize>, f32) {
 /// Explicit chart style 9 adds white outlines to column and bar
 /// rectangles, including stacked and 100%-stacked variants.
 pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx, horizontal: bool) {
-    let ncat = data.categories.len().max(data.series.iter().map(|s| s.values.len()).max().unwrap_or(0)).min(MAX_CATS);
+    // `render` has cut every series and the category list to the chart's point budget.
+    let ncat = data.categories.len().max(data.series.iter().map(|s| s.values.len()).max().unwrap_or(0));
     if ncat == 0 {
         return;
     }
@@ -359,16 +360,18 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
         .filter(|(i, _)| kinds.get(*i).is_some_and(|k| supports_trendline(*k)))
         .map(|(_, s)| max_forward(s))
         .fold(0.0, f64::max);
-    let ncat_slots = ncat.saturating_add(fwd.min(max_forward_slots(ncat)).ceil() as usize).min(MAX_CATS.max(ncat));
-    // "Categories in reverse order": slot `j` shows category `ncat_slots - 1 - j`.
+    let ncat_slots = ncat.saturating_add(fwd.min(max_forward_slots(ncat)).ceil() as usize).min(MAX_POINTS.max(ncat));
+    // Tinta Office: "Categories in reverse order": slot `j` shows category `ncat_slots - 1 - j`.
+    // Reversed labels are built in slot order; the usual order stays lazy (only the labels the
+    // axis draws are built).
     let rev_cats = chart.axis_scaling.x.reversed;
     let slot_cat = |j: usize| if rev_cats { ncat_slots - 1 - j } else { j };
-    let labels: Vec<String> = (0..ncat_slots).map(|j| if slot_cat(j) < ncat { cat_label(data, slot_cat(j)) } else { String::new() }).collect();
-    // Outer levels padded to the slots (forecast slots stay in the last group).
-    let outer: Vec<Vec<String>> =
-        data.category_levels.iter().map(|l| (0..ncat_slots).map(|j| l.get(slot_cat(j)).cloned().unwrap_or_default()).collect()).collect();
+    let reversed = reversed_slots(data, ncat, ncat_slots, rev_cats);
+    // Forecast slots have no label; outer levels are cut to the slots (forecast slots stay in the
+    // last group: a missing entry starts no group).
+    let (labels, outer) = slot_labels(data, ncat, ncat_slots, reversed.as_ref());
     let (area, table) = super::table::reserve(ctx, chart, data, area, ncat_slots);
-    let category_axis = super::table::category_axis(&table, &labels, &outer);
+    let category_axis = super::table::category_axis(&table, labels, &outer);
     let plot = frame(ctx, area, category_axis, &y1, y2.as_ref(), horizontal, chart.gridlines);
     if !plot.ok() {
         return;
@@ -520,6 +523,32 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
     }
     draw_trend_labels(ctx, plot, &trend_labels);
     super::table::draw(ctx, chart, data, plot, table.as_ref());
+}
+
+/// Tinta Office: the labels and outer levels of the category slots in reverse order ("Categories
+/// in reverse order"), or `None` in the usual order.
+fn reversed_slots(data: &ChartData, ncat: usize, slots: usize, reversed: bool) -> Option<(Vec<String>, Vec<Vec<String>>)> {
+    if !reversed {
+        return None;
+    }
+    let cat = |j: usize| slots - 1 - j;
+    let labels = (0..slots).map(|j| if cat(j) < ncat { cat_label(data, cat(j)).into_owned() } else { String::new() }).collect();
+    let outer = data.category_levels.iter().map(|l| (0..slots).map(|j| l.get(cat(j)).cloned().unwrap_or_default()).collect()).collect();
+    Some((labels, outer))
+}
+
+/// The category axis labels and outer levels of `slots` slots: the reversed ones built by
+/// [`reversed_slots`], or upstream's lazy labels (only the labels the axis draws are built).
+fn slot_labels<'a>(
+    data: &'a ChartData,
+    ncat: usize,
+    slots: usize,
+    reversed: Option<&'a (Vec<String>, Vec<Vec<String>>)>,
+) -> (Labels<'a>, Vec<&'a [String]>) {
+    match reversed {
+        Some((labels, outer)) => (Labels::List(labels), outer.iter().map(Vec::as_slice).collect()),
+        None => (Labels::Cats { data, cats: ncat, slots, tail: "" }, data.category_levels.iter().map(|l| l.get(..slots).unwrap_or(l)).collect()),
+    }
 }
 
 /// Where the bars and lines of a cartesian chart sit, for placing what hangs on them.
@@ -709,7 +738,7 @@ mod tests {
         let full = SeriesData { values: vec![Some(1.0); 3], ..SeriesData::default() };
         let data = ChartData { series: vec![empty.clone(), full, empty], ..ChartData::default() };
         let fams = [Fam::Col; 3];
-        let spans = series_spans(&data, &fams, &[false; 3], MAX_CATS);
-        assert_eq!(spans.iter().map(Vec::len).collect::<Vec<_>>(), [0, MAX_CATS, 0]);
+        let spans = series_spans(&data, &fams, &[false; 3], 20_000);
+        assert_eq!(spans.iter().map(Vec::len).collect::<Vec<_>>(), [0, 20_000, 0]);
     }
 }

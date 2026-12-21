@@ -22,19 +22,20 @@ fn refused(args: &[&str], needle: &str) {
 /// A flag without its value, or given twice, never starts the server.
 #[test]
 fn a_flag_without_its_value_never_starts_the_server() {
-    refused(&["mcp", "--allow-commands"], "needs a value");
+    // Usage errors are clap's own wording.
+    refused(&["mcp", "--allow-commands"], "a value is required");
     refused(&["mcp", "--allow-commands="], "empty");
     refused(&["mcp", "--allow-commands", ""], "empty");
-    refused(&["mcp", "--allow-commands", "--automation-read-root", "."], "needs a value");
-    refused(&["mcp", "--allow-commands", "home.*", "--allow-commands", "cell.set"], "given twice");
+    refused(&["mcp", "--allow-commands", "--automation-read-root", "."], "a value is required");
+    refused(&["mcp", "--allow-commands", "home.*", "--allow-commands", "cell.set"], "cannot be used multiple times");
 }
 
 /// `--connect` before or after the flag doesn't get past the checks.
 #[test]
 fn connect_is_not_a_way_around_the_checks() {
-    refused(&["mcp", "--connect", "7979", "--allow-commands"], "needs a value");
-    refused(&["mcp", "--allow-commands", "--connect", "7979"], "needs a value");
-    refused(&["mcp", "--connect", "7979", "--allow-commands", "home.*"], "running app is not confined");
+    refused(&["mcp", "--connect", "7979", "--allow-commands"], "a value is required");
+    refused(&["mcp", "--allow-commands", "--connect", "7979"], "a value is required");
+    refused(&["mcp", "--connect", "7979", "--allow-commands", "home.*"], "cannot be used with");
 }
 
 /// Unknown ids and malformed patterns stop the server at startup.
