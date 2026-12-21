@@ -13,9 +13,9 @@ use craft_xls as x;
 use gridcraft_core::{CellError, CellRef, DateSystem, RangeRef, Value};
 use gridcraft_model::style::Protection;
 use gridcraft_model::{
-    Alignment, Anchor, AnchorMode, AutoFilter, BorderLine, BorderStyle, Borders, CalcMode, CalcSettings, Cell, CfOperator, CfRule, Color, Comment,
-    CondFormat, DefinedName, ErrorStyle, Fill, Font, Formula, HAlign, Hyperlink, Image, LineInfo, NumFmt, PatternType, Sheet, Style, StyleId,
-    StyleTable, Underline, VAlign, Validation, ValidationKind, VertAlign, Visibility, Workbook,
+    Alignment, Anchor, AnchorMode, AutoFilter, BorderLine, BorderStyle, Borders, CalcMode, CalcSettings, Cell, CfOperator, CfRule, Chart, ChartKind,
+    Color, Comment, CondFormat, DefinedName, ErrorStyle, Fill, Font, Formula, HAlign, Hyperlink, Image, LegendPos, LineInfo, NumFmt, PatternType,
+    Series, Sheet, Style, StyleId, StyleTable, Underline, VAlign, Validation, ValidationKind, VertAlign, Visibility, Workbook,
 };
 
 use crate::tables::{col_width_to_px, pt_to_px};
@@ -70,7 +70,7 @@ fn warning(w: &x::Warning) -> String {
         W::MissingSharedString => "Some cells refer to missing shared strings and were left empty.".into(),
         W::DataTable => "What-if data tables are not supported; their values were kept.".into(),
         W::DamagedObjects => "Some comments or drawing objects in .xls files could not be read and were skipped.".into(),
-        W::Charts => "Charts in .xls files are not imported yet.".into(),
+        W::Charts => "Some charts in .xls files could not be read and were skipped.".into(),
         W::PicturesSkipped => "Some pictures in .xls files were skipped.".into(),
         W::ConditionalFormattingSkipped | W::ConditionalFormatting12 => "Some conditional formatting in .xls files was not imported.".into(),
         W::DataValidationSkipped => "Some data validation rules in .xls files could not be read and were skipped.".into(),
@@ -133,6 +133,7 @@ pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: Fu
         let mut sheet = sheet_of(s, &styles, &mut unparsed);
         place_hyperlinks(&mut sheet, s, &mut report);
         place_objects(&mut sheet, s, &mut next_object_id);
+        place_charts(&mut sheet, s, &mut next_object_id);
         wb.sheets.push(Arc::new(sheet));
     }
     if unparsed {
@@ -154,7 +155,7 @@ pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: Fu
     // The overview comes first.
     report.warnings.insert(
         0,
-        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read, and so were hyperlinks, comments, PNG and JPEG pictures, \"cell value is\" and formula conditional formats and the AutoFilter range. Charts and other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
+        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read, and so were hyperlinks, comments, PNG and JPEG pictures, \"cell value is\" and formula conditional formats and the AutoFilter range. Charts (kind, data and title; not their formatting) were read too. Other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
     );
     Ok((wb, report))
 }
@@ -343,25 +344,94 @@ fn place_hyperlinks(sheet: &mut Sheet, s: &x::Sheet, report: &mut ReadReport) {
 /// Pictures in PNG or JPEG, placed from the sheet's own column widths and row heights (so after
 /// the columns and rows are set). The anchor's offsets are a fraction of the cell: 1/1024 of the
 /// column's width and 1/256 of the row's height ([MS-XLS] 2.5.193).
+/// A client anchor as the model's: offsets are a fraction of the cell (1/1024 of the column's
+/// width, 1/256 of the row's height) and the size follows from the sheet's own widths and heights.
+fn anchor_of(sheet: &Sheet, a: x::ClientAnchor) -> Anchor {
+    let (c1, r1, c2, r2) = (u32::from(a.col1), u32::from(a.row1), u32::from(a.col2), u32::from(a.row2));
+    let x1 = sheet.col_left(c1) + f64::from(a.dx1) / 1024.0 * f64::from(sheet.col_width(c1));
+    let y1 = sheet.row_top(r1) + f64::from(a.dy1) / 256.0 * f64::from(sheet.row_height(r1));
+    let x2 = sheet.col_left(c2) + f64::from(a.dx2) / 1024.0 * f64::from(sheet.col_width(c2));
+    let y2 = sheet.row_top(r2) + f64::from(a.dy2) / 256.0 * f64::from(sheet.row_height(r2));
+    Anchor {
+        cell: CellRef::new(r1, c1),
+        dx: (x1 - sheet.col_left(c1)) as f32,
+        dy: (y1 - sheet.row_top(r1)) as f32,
+        width: (x2 - x1).max(0.0) as f32,
+        height: (y2 - y1).max(0.0) as f32,
+        mode: AnchorMode::MoveAndSize,
+    }
+}
+
+fn chart_kind(k: x::ChartKind) -> ChartKind {
+    match k {
+        x::ChartKind::Bar { horizontal: false, stacked: false, .. } => ChartKind::ColumnClustered,
+        x::ChartKind::Bar { horizontal: false, percent: false, .. } => ChartKind::ColumnStacked,
+        x::ChartKind::Bar { horizontal: false, .. } => ChartKind::ColumnStacked100,
+        x::ChartKind::Bar { stacked: false, .. } => ChartKind::BarClustered,
+        x::ChartKind::Bar { percent: false, .. } => ChartKind::BarStacked,
+        x::ChartKind::Bar { .. } => ChartKind::BarStacked100,
+        x::ChartKind::Line { stacked: false, .. } => ChartKind::Line,
+        x::ChartKind::Line { percent: false, .. } => ChartKind::LineStacked,
+        x::ChartKind::Line { .. } => ChartKind::LineStacked100,
+        x::ChartKind::Area { stacked: false, .. } => ChartKind::Area,
+        x::ChartKind::Area { percent: false, .. } => ChartKind::AreaStacked,
+        x::ChartKind::Area { .. } => ChartKind::AreaStacked100,
+        x::ChartKind::Pie => ChartKind::Pie,
+        x::ChartKind::Doughnut => ChartKind::Doughnut,
+        // Bubble sizes are not read, so a bubble chart is drawn as its points.
+        x::ChartKind::Scatter | x::ChartKind::Bubble => ChartKind::Scatter,
+        x::ChartKind::Radar => ChartKind::Radar,
+    }
+}
+
+/// The sheet's charts: the series keep the references the file gave them.
+fn place_charts(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
+    for c in &s.charts {
+        let series = c
+            .series
+            .iter()
+            .filter_map(|cs| {
+                Some(Series {
+                    name: cs.name_ref.clone().or_else(|| cs.name.clone()),
+                    categories: cs.categories.clone(),
+                    values: cs.values.clone()?,
+                    ..Series::default()
+                })
+            })
+            .collect();
+        let id = *next_id;
+        *next_id = next_id.saturating_add(1);
+        sheet.charts.push(Chart {
+            id,
+            kind: chart_kind(c.kind),
+            anchor: anchor_of(sheet, c.anchor),
+            title: c.title.clone(),
+            series,
+            legend: if c.legend { LegendPos::Right } else { LegendPos::None },
+            data_labels: false,
+            data_table: None,
+            gridlines: true,
+            style: Chart::DEFAULT_STYLE,
+            hole_size: 50,
+            first_slice_angle: 0,
+            x_title: None,
+            y_title: None,
+            source: None,
+            by_rows: false,
+            pivot: None,
+            axis_number_formats: Default::default(),
+            axis_scaling: Default::default(),
+            pivot_label_formats: Vec::new(),
+        });
+    }
+}
+
 fn place_objects(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
     for p in &s.pictures {
         if !matches!(p.mime, "image/png" | "image/jpeg") {
             continue;
         }
-        let a = p.anchor;
-        let (c1, r1, c2, r2) = (u32::from(a.col1), u32::from(a.row1), u32::from(a.col2), u32::from(a.row2));
-        let x1 = sheet.col_left(c1) + f64::from(a.dx1) / 1024.0 * f64::from(sheet.col_width(c1));
-        let y1 = sheet.row_top(r1) + f64::from(a.dy1) / 256.0 * f64::from(sheet.row_height(r1));
-        let x2 = sheet.col_left(c2) + f64::from(a.dx2) / 1024.0 * f64::from(sheet.col_width(c2));
-        let y2 = sheet.row_top(r2) + f64::from(a.dy2) / 256.0 * f64::from(sheet.row_height(r2));
-        let anchor = Anchor {
-            cell: CellRef::new(r1, c1),
-            dx: (x1 - sheet.col_left(c1)) as f32,
-            dy: (y1 - sheet.row_top(r1)) as f32,
-            width: (x2 - x1).max(0.0) as f32,
-            height: (y2 - y1).max(0.0) as f32,
-            mode: AnchorMode::MoveAndSize,
-        };
+        let anchor = anchor_of(sheet, p.anchor);
         let id = *next_id;
         *next_id = next_id.saturating_add(1);
         sheet.images.push(Image { id, anchor, data: Arc::clone(&p.data), mime: p.mime.to_string(), alt: String::new() });

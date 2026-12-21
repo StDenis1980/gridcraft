@@ -962,3 +962,68 @@ fn hyperlinks_cover_their_cells_and_keep_their_place() {
     assert_eq!(at("A6").target, "https://example.com/#top");
     assert!(!report.warnings.iter().any(|w| w.contains("Hyperlinks")), "{:?}", report.warnings);
 }
+
+/// An Escher record: version and instance, type, length, body.
+fn escher(vi: u16, ty: u16, body: &[u8]) -> Vec<u8> {
+    cat(&[&vi.to_le_bytes(), &ty.to_le_bytes(), &(body.len() as u32).to_le_bytes(), body])
+}
+
+/// An AI record linking one series part (1 name, 2 values, 3 categories) to a 3-D area on the
+/// first sheet.
+fn chart_link(id: u8, rows: [u16; 2], cols: [u16; 2]) -> Vec<u8> {
+    let area = cat(&[&[0x3B], &0u16.to_le_bytes(), &u16s(&[rows[0], rows[1], cols[0], cols[1]])]);
+    rec(0x1051, &cat(&[&[id, 2, 0, 0, 0, 0], &(area.len() as u16).to_le_bytes()[..], &area]))
+}
+
+#[test]
+fn charts_keep_their_kind_series_title_and_place() {
+    let (begin, end) = (rec(0x1033, &[]), rec(0x1034, &[]));
+    let series =
+        |col: u16| cat(&[&rec(0x1003, &u16s(&[1, 1, 4, 4, 0, 0])), &begin, &chart_link(2, [1, 4], [col, col]), &chart_link(3, [1, 4], [0, 0]), &end]);
+    let chart = cat(&[
+        &bof(0x0020),
+        &rec(0x1002, &[0; 16]),
+        &begin,
+        &rec(0x1025, &[0; 32]),
+        &begin,
+        &rec(0x100D, &cat(&[&u16s(&[0xFFFF]), &[5, 0], b"Sales"])),
+        &rec(0x1027, &u16s(&[1, 0, 0])),
+        &end,
+        &series(1),
+        &series(2),
+        &rec(0x1014, &[0; 20]),
+        &begin,
+        &rec(0x1017, &u16s(&[0, 150, 0x0000])),
+        &end,
+        &rec(0x1015, &[0; 20]),
+        &end,
+        &eof(),
+    ]);
+    let anchor: Vec<u8> = std::iter::once(0u16).chain([2, 0, 6, 0, 9, 0, 20, 0]).flat_map(u16::to_le_bytes).collect();
+    let shape = escher(0x000F, 0xF004, &escher(0, 0xF010, &anchor));
+    let drawing = rec(0x00EC, &escher(0x000F, 0xF002, &escher(0x000F, 0xF003, &shape)));
+    let obj = rec(0x005D, &cat(&[&u16s(&[0x15, 0x12, 0x05, 1, 0x6011]), &[0; 12], &u16s(&[0, 0])]));
+    let sheet = cat(&[&bof(0x0010), &drawing, &obj, &chart, &eof()]);
+    let boundsheet = |pos: u32| rec(0x0085, &cat(&[&pos.to_le_bytes(), &[0, 0, 6, 0], b"Sheet1"]));
+    let supbook = rec(0x01AE, &u16s(&[1, 0x0401]));
+    let extern_sheet = rec(0x0017, &cat(&[&u16s(&[1]), &u16s(&[0, 0, 0])]));
+    let len = cat(&[&bof(0x0005), &supbook, &extern_sheet, &boundsheet(0), &eof()]).len() as u32;
+    let stream = cat(&[&bof(0x0005), &supbook, &extern_sheet, &boundsheet(len), &eof(), &sheet]);
+    let (wb, report) = read_xls(&compound("Workbook", &stream)).unwrap();
+    let charts = &wb.sheet(0).unwrap().charts;
+    assert_eq!(charts.len(), 1, "{:?}", report.warnings);
+    let c = &charts[0];
+    assert_eq!(c.kind, gridcraft_model::ChartKind::ColumnClustered);
+    assert_eq!(c.title.as_deref(), Some("Sales"));
+    assert_eq!(c.series.len(), 2);
+    assert_eq!(c.series[1].values, "Sheet1!$C$2:$C$5");
+    assert_eq!(c.series[0].categories.as_deref(), Some("Sheet1!$A$2:$A$5"));
+    assert!(c.anchor.width > 0.0 && c.anchor.height > 0.0, "a chart has a place on the sheet");
+    assert!(!report.warnings.iter().any(|w| w.contains("charts")), "{:?}", report.warnings);
+    // Saved as .xlsx and read again, the chart is still there with its data.
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    let again = &back.sheet(0).unwrap().charts;
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0].series.len(), 2);
+    assert_eq!(again[0].series[1].values, "Sheet1!$C$2:$C$5");
+}
