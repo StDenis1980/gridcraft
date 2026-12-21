@@ -12,9 +12,10 @@ enum ReferenceTextSyntax {
 }
 
 impl<'h> Evaluator<'h> {
-    /// Whole rows/columns trimmed for ROW()/COLUMN() arrays.
+    /// Whole rows/columns trimmed for ROW()/COLUMN() arrays (the rule is `lines_are_cut`, which the
+    /// precedent walk asks too).
     pub(super) fn trim_lines(&mut self, a: &Area) -> RangeRef {
-        if a.range.is_full_cols() || a.range.is_full_rows() { self.trim(a) } else { a.range }
+        if super::lines_are_cut(&a.range) { self.trim(a) } else { a.range }
     }
 
     pub(super) fn offset(&mut self, args: &[Expr]) -> Ev {
@@ -278,28 +279,53 @@ impl<'h> Evaluator<'h> {
             let horizontal = l.range.height() == 1 && l.range.width() > 1;
             let same_len = if vertical { r.range.height() == l.range.height() } else { r.range.width() == l.range.width() };
             if !matches!(key, Value::Array(_)) && (vertical || horizontal) && same_len {
-                let mut xargs = vec![Arg::val(key), Arg::reference(self.area_value(&l))];
-                // An empty match_mode before a given search_mode is the default (0), not the end.
-                let given = |i: usize| args.get(i).is_some_and(|e| !matches!(e, Expr::Missing));
-                let last = if given(5) {
-                    5
-                } else if given(4) {
-                    4
-                } else {
-                    3
+                // The default search (exact, first to last) over a block of constants answers from
+                // the host's hashed index.
+                let plain = |i: usize, mode: f64| match args.get(i) {
+                    None | Some(Expr::Missing) => true,
+                    Some(Expr::Number(n)) => *n == mode,
+                    _ => false,
                 };
-                for i in 4..=last {
-                    match args.get(i) {
-                        Some(Expr::Missing) | None => xargs.push(Arg::val(Value::Number(0.0))),
-                        Some(e) => {
-                            let value = self.value(e);
-                            let blank_value = value == Value::Empty;
-                            xargs.push(Arg { value, from_ref: false, blank_value });
+                let indexed = if plain(4, 0.0) && plain(5, 1.0) {
+                    let block = self.read_range(&l);
+                    self.host.exact_index(l.sheet, block).map(|index| match &key {
+                        Value::Error(e) => Value::Error(*e),
+                        Value::Empty => {
+                            index.first_match(&Value::Number(0.0), false).map_or(Value::Error(CellError::NA), |p| Value::number((p + 1) as f64))
                         }
+                        k => index.first_match(k, false).map_or(Value::Error(CellError::NA), |p| Value::number((p + 1) as f64)),
+                    })
+                } else {
+                    None
+                };
+                let looked = match indexed {
+                    Some(found) => found,
+                    None => {
+                        let mut xargs = vec![Arg::val(key), Arg::reference(self.area_value(&l))];
+                        // An empty match_mode before a given search_mode is the default (0), not the end.
+                        let given = |i: usize| args.get(i).is_some_and(|e| !matches!(e, Expr::Missing));
+                        let last = if given(5) {
+                            5
+                        } else if given(4) {
+                            4
+                        } else {
+                            3
+                        };
+                        for i in 4..=last {
+                            match args.get(i) {
+                                Some(Expr::Missing) | None => xargs.push(Arg::val(Value::Number(0.0))),
+                                Some(e) => {
+                                    let value = self.value(e);
+                                    let blank_value = value == Value::Empty;
+                                    xargs.push(Arg { value, from_ref: false, blank_value });
+                                }
+                            }
+                        }
+                        let mut ctx = FnCtx { ev: self, criteria: None, lambda: None };
+                        gridcraft_functions::call(spec, &xargs, &mut ctx)
                     }
-                }
-                let mut ctx = FnCtx { ev: self, criteria: None, lambda: None };
-                return match gridcraft_functions::call(spec, &xargs, &mut ctx) {
+                };
+                return match looked {
                     Value::Number(p) if p >= 1.0 => {
                         let k = p as u32 - 1;
                         let range = if vertical {
@@ -375,6 +401,20 @@ impl<'h> Evaluator<'h> {
         }
     }
 
+    fn eval_aggregate_k(&mut self, expr: &Expr) -> Ev {
+        let mut result = self.eval(expr);
+        // Intersect a bare row or column before its coordinates are lost during dereference.
+        if let (Expr::Ref(_), Ev::R(areas)) = (expr, &mut result)
+            && let [area] = areas.as_mut_slice()
+            && !area.range.is_single()
+            && (area.range.width() == 1 || area.range.height() == 1)
+        {
+            let Some(cell) = self.implicit_intersect(area) else { return err(CellError::Value) };
+            area.range = RangeRef::cell(cell);
+        }
+        result
+    }
+
     pub(super) fn subtotal(&mut self, name: &str, args: &[Expr]) -> Ev {
         // SUBTOTAL needs function_num and ref1; AGGREGATE needs function_num, options and ref1.
         let min_args = if name == "AGGREGATE" { 3 } else { 2 };
@@ -409,7 +449,10 @@ impl<'h> Evaluator<'h> {
         let mut k = None;
         let refs = if name == "AGGREGATE" && func >= 14 { &rest[..1.min(rest.len())] } else { rest };
         if name == "AGGREGATE" && func >= 14 {
-            k = rest.get(1).map(|e| self.value(e));
+            k = rest.get(1).map(|e| {
+                let selector = self.eval_aggregate_k(e);
+                self.deref(selector)
+            });
         }
         // Every cell visited (even one skipped as hidden, nested or an error) and every value
         // counts against one budget for the whole call. All arguments are evaluated (references

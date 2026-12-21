@@ -18,6 +18,9 @@ use crate::tables::EMU_PER_PX;
 use crate::xml::{El, esc, esc_attr};
 
 mod ink;
+mod outline;
+
+pub(crate) use outline::OutlineTheme;
 
 // ---------------------------------------------------------------- reading
 
@@ -139,6 +142,33 @@ fn mime_for(name: &str) -> &'static str {
     }
 }
 
+/// Whether an anchor holds something GridCraft has no model for, which is kept as it is instead: a
+/// grouped shape, or a graphic frame that is neither a chart nor a slicer or timeline (SmartArt
+/// diagrams, tables…). Slicers and timelines depend on the PivotTable cache ids and item numbers
+/// GridCraft rewrites, so they stay dropped.
+fn is_unmodelled(a: &CraftAnchor) -> bool {
+    match a.kind() {
+        craft_xlsx::ObjectKind::Group => true,
+        craft_xlsx::ObjectKind::GraphicFrame => {
+            let data = a.object.child("a:graphic").and_then(|g| g.child("a:graphicData"));
+            let uri = data.and_then(|d| d.attr("uri")).unwrap_or("");
+            let is_chart = data.is_some_and(|d| d.elements().any(|c| c.name.rsplit(':').next() == Some("chart")));
+            let tied_to_pivots = uri.contains("slicer") || uri.contains("timeline");
+            !is_chart && !tied_to_pivots && !uri.is_empty()
+        }
+        _ => false,
+    }
+}
+
+fn keep_item(cx: &mut Ctx<'_>, part: &str, el: &craft_xml::El) {
+    // The relationship-id attributes are found by their declared prefix, so the item carries it.
+    let mut el = el.clone();
+    el.set_attr("xmlns:r", crate::write::NS_REL);
+    let mut w = craft_xml::Writer::new();
+    w.tree(&el);
+    cx.drawing_items.push((part.to_string(), w.finish()));
+}
+
 pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(), IoError> {
     let Some(bytes) = cx.pkg.read(part)? else {
         cx.warn(format!("missing part {part}"));
@@ -164,9 +194,15 @@ pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(
     let mut alt_anchors: Vec<CraftAnchor> = Vec::new();
     for item in &dr.items {
         match item {
+            CraftItem::Anchor(a) if is_unmodelled(a) => keep_item(cx, part, &a.to_el()),
             CraftItem::Anchor(a) => anchors.push(a),
             CraftItem::Other(e) if e.name == "mc:AlternateContent" => {
-                alt_anchors.extend(CraftDrawing::alternate_anchors(e));
+                let alts = CraftDrawing::alternate_anchors(e);
+                if alts.iter().any(is_unmodelled) {
+                    keep_item(cx, part, e);
+                } else {
+                    alt_anchors.extend(alts);
+                }
             }
             CraftItem::Other(_) => {}
         }
@@ -243,12 +279,16 @@ pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(
                         }
                     } else if uri.contains("chartex") || uri.contains("chartEx") {
                         cx.warn(format!("a histogram, waterfall, treemap… chart without its chart part was skipped ({part}, object {n})"));
+                    } else if uri.contains("slicer") || uri.contains("timeline") {
+                        cx.warn(format!(
+                            "a slicer or timeline was dropped: it depends on a PivotTable cache GridCraft rewrites ({part}, object {n})"
+                        ));
                     } else {
-                        cx.warn(format!("an embedded object (SmartArt, OLE…) was skipped ({part}, object {n})"));
+                        cx.warn(format!("an embedded object (OLE…) was skipped ({part}, object {n})"));
                     }
                 }
                 "sp" | "cxnSp" => {
-                    if let Some(s) = read_shape(obj, anchor) {
+                    if let Some(s) = read_shape(obj, anchor, cx.shape_outline_theme.as_ref()) {
                         let id = cx.next_object_id();
                         sheet.shapes.push(Shape { id, ..s });
                     }
@@ -261,7 +301,7 @@ pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(
     Ok(())
 }
 
-fn read_shape(obj: &El, anchor: Anchor) -> Option<Shape> {
+fn read_shape(obj: &El, anchor: Anchor, theme: Option<&OutlineTheme>) -> Option<Shape> {
     let sp = obj.child("spPr")?;
     if let Some(shape) = ink::read(obj, anchor) {
         return Some(shape);
@@ -324,17 +364,19 @@ fn read_shape(obj: &El, anchor: Anchor) -> Option<Shape> {
         });
     }
     let fill = sp.child("solidFill").and_then(dml_color).unwrap_or_default();
-    let line = ln.and_then(|l| l.child("solidFill")).and_then(dml_color).unwrap_or_default();
+    let outline = outline::read(ln, obj.path(&["style", "lnRef"]), theme);
     let text = tb.map(|tb| if has_math { math_body_text(tb) } else { body_text(tb) }).unwrap_or_default();
     let mut format = read_text_format(obj.child("txBody"));
-    format.no_line = ln.is_some_and(|l| l.child("noFill").is_some());
+    format.no_fill = sp.child("noFill").is_some();
+    format.no_line = outline.no_line;
+    format.line_width_pt = outline.width_pt;
     let rotation = sp
         .child("xfrm")
         .and_then(|x| x.attr("rot"))
         .and_then(|r| r.parse::<f64>().ok())
         .filter(|r| r.is_finite())
         .map_or(0.0, |r| ((r / 60000.0).rem_euclid(360.0)) as f32);
-    Some(Shape { id: 0, kind, anchor, fill, line, text, format, rotation, math: Default::default() })
+    Some(Shape { id: 0, kind, anchor, fill, line: outline.color, text, format, rotation, math: Default::default() })
 }
 
 /// A shape's text formatting: vertical anchor (`a:bodyPr anchor`), the first paragraph's
@@ -645,7 +687,8 @@ pub enum Obj<'a> {
 }
 
 /// The drawing part for a sheet's objects (relationship ids already assigned).
-pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>]) -> String {
+/// `kept` are drawing objects GridCraft does not model, whole anchor elements, written after the others.
+pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>], kept: &[String]) -> String {
     let mut items = Vec::with_capacity(objs.len());
     for (i, o) in objs.iter().enumerate() {
         let id = i + 2;
@@ -706,6 +749,11 @@ pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>]) -> String {
             }
         }
     }
+    for xml in kept {
+        if let Some(el) = parse_craft_fragment(xml) {
+            items.push(CraftItem::Other(el));
+        }
+    }
     let dr = CraftDrawing { items, attrs: Vec::new() };
     String::from_utf8_lossy(&dr.to_xml()).into_owned()
 }
@@ -730,17 +778,25 @@ fn write_plain_shape(s: &mut String, sh: &Shape, id: usize, theme: &Theme) {
     );
     if let Some(c) = srgb(&sh.fill, theme) {
         let _ = write!(s, "<a:solidFill>{c}</a:solidFill>");
+    } else if sh.format.no_fill {
+        s.push_str("<a:noFill/>");
     }
     let line_c = srgb(&sh.line, theme);
+    let line_width = sh.format.stroke_width_pt();
     if sh.format.no_line {
         s.push_str("<a:ln><a:noFill/></a:ln>");
-    } else if line_c.is_some() || sh.kind == ShapeKind::Arrow {
-        s.push_str("<a:ln w=\"9525\">");
+    } else if line_c.is_some() || line_width.is_some() || sh.kind == ShapeKind::Arrow {
+        // The grid paints a line or arrow with no stored width 2 px thick (1.5 pt), so that is the
+        // width saved for it; it then looks the same after reopening.
+        let default_width = if matches!(sh.kind, ShapeKind::Line | ShapeKind::Arrow) { 1.5 } else { 0.75 };
+        let width = craft_drawingml::pt_to_emu(line_width.unwrap_or(default_width));
+        let _ = write!(s, "<a:ln w=\"{width}\">");
         match line_c {
             Some(c) => {
                 let _ = write!(s, "<a:solidFill>{c}</a:solidFill>");
             }
-            None => s.push_str("<a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill>"),
+            None if sh.kind == ShapeKind::Arrow => s.push_str("<a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill>"),
+            None => {}
         }
         if sh.kind == ShapeKind::Arrow {
             s.push_str("<a:tailEnd type=\"triangle\"/>");

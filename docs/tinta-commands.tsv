@@ -2,6 +2,7 @@
 analysis.addSparklines	changes_document,reads_document
 analysis.addTotal	changes_document,reads_document
 app.commands	reads_document
+app.region	reads_document
 arrange.align	changes_document,reads_document
 arrange.bringForward	changes_document,reads_document
 arrange.group	changes_document,reads_document
@@ -259,6 +260,7 @@ macro.save	changes_document,reads_document
 object.delete	changes_document,reads_document
 object.move	changes_document,reads_document
 object.setAnchorMode	changes_document,reads_document
+options.defaultAccounting	reads_document
 pageLayout.background	changes_document,reads_disk,reads_document
 pageLayout.breaks	changes_document,reads_document
 pageLayout.headerFooter	changes_document,reads_document
@@ -362,6 +364,7 @@ table.totalFunction	changes_document,reads_document
 table.totalRow	changes_document,reads_document
 view.arrangeAll	ui_only
 view.customViews	reads_document
+view.defaultZoom	reads_document
 view.formulaBar	ui_only
 view.freezeFirstColumn	changes_document,reads_document
 view.freezePanes	changes_document,reads_document

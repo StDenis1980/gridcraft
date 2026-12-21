@@ -1,5 +1,6 @@
 use super::graph::{HashMap, HashSet, Key};
-use super::{Evaluator, Host, Workbook, stack_position};
+use super::{Evaluator, Host, SavedFormula, SavedFormulaReason, Workbook, stack_position};
+use crate::eval::NameLookup;
 use crate::spill_index::{Cover, SpillIndex};
 use gridcraft_core::{Array, CellError, CellRef, RangeRef, Value};
 use gridcraft_formula::Expr;
@@ -17,10 +18,13 @@ const MIN_KEPT_RANGE: usize = 4096;
 /// Most cells kept that way in one pass, so the copies stay a bounded share of memory.
 const MAX_KEPT_RANGE_CELLS: usize = 2_000_000;
 
+/// Fewest entries in a column or row for exact-match lookups to hash it: a shorter one is as
+/// quick to scan as to build.
+const MIN_INDEXED_LINE: usize = 64;
+
 /// Formula evaluations iterative calculation may spend on one recalculation (passes × formulas
 /// evaluated again), however high Maximum Iterations is.
 const MAX_ITERATION_WORK: usize = 10_000_000;
-
 /// A block's results by last row: its sum and count, or `None` when it can't be summed from constants.
 type BlockSums = std::collections::BTreeMap<u32, Option<(f64, u64)>>;
 
@@ -28,6 +32,8 @@ pub(super) struct PassHost<'a> {
     wb: &'a Workbook,
     exprs: &'a HashMap<Key, std::sync::Arc<Expr>>,
     pub(super) results: HashMap<Key, Value>,
+    pub(super) saved_formulas: Option<&'a HashMap<Key, SavedFormula>>,
+    pub(super) retained: Option<&'a mut HashMap<Key, SavedFormulaReason>>,
     pending: HashSet<Key>,
     in_progress: HashSet<Key>,
     /// New spills found during the pass: anchor → array.
@@ -42,6 +48,8 @@ pub(super) struct PassHost<'a> {
     pub(super) standing: Option<&'a super::Standing>,
     now: f64,
     cycle: bool,
+    /// Circular references met so far in the pass (`cycle` is set once per formula, and reset).
+    cycle_events: usize,
     pub(super) cycles: Vec<Key>,
     depth: usize,
     /// A formula needed at [`MAX_NESTED`] levels deep: the evaluations in progress are abandoned
@@ -96,12 +104,26 @@ pub(super) struct PassHost<'a> {
     /// Ranges that hold only constants, as `range_values` returned them (no formula, Python or
     /// spilled cell in them, and no spill in the pass), for reads of the same range later in the pass.
     dense: HashMap<(usize, RangeRef), std::sync::Arc<Vec<Value>>>,
+    /// Hashed indexes of columns and rows of constants that exact-match lookups search, kept for
+    /// the pass (`None`: the line holds a formula, so it is read as before).
+    exact: HashMap<(usize, RangeRef), Option<std::sync::Arc<gridcraft_functions::ExactIndex>>>,
+    /// Entries in the indexes of `exact`.
+    exact_cells: usize,
     /// Cells in the ranges of `dense`.
     dense_cells: usize,
     /// The kept results of the Python cells in the pass: a Python cell isn't evaluated, its
     /// result is laid out (an array spills from the cell, as a formula's does). Each one is in
     /// `pending` until it is laid out, so a formula that reads it first gets its new value.
     python: HashMap<Key, Value>,
+    /// Finds the workbook's names for the round (see [`NameLookup`]); built again in each round.
+    name_lookup: NameLookup,
+    /// Set for a one-shot evaluation by `evaluate_expr_at` (behind `evaluate_expr` and
+    /// `evaluate_inner_expr`: a conditional format per painted cell, a validation, a filter
+    /// criterion per row) and by `evaluate_bounded` (a validation list's search source), which get a
+    /// fresh host at every call: `name_expr` then scans the workbook's names at every lookup instead
+    /// of going through `name_lookup`, whose index would cost a String and a hash insert per defined
+    /// name at each call.
+    pub(super) one_shot: bool,
 }
 
 impl<'a> PassHost<'a> {
@@ -110,6 +132,8 @@ impl<'a> PassHost<'a> {
             wb,
             exprs,
             results: HashMap::with_capacity_and_hasher(exprs.len(), Default::default()),
+            saved_formulas: None,
+            retained: None,
             pending: exprs.keys().copied().collect(),
             in_progress: HashSet::default(),
             spills: HashMap::default(),
@@ -119,6 +143,7 @@ impl<'a> PassHost<'a> {
             standing: None,
             now,
             cycle: false,
+            cycle_events: 0,
             cycles: vec![],
             depth: 0,
             suspend: None,
@@ -144,7 +169,11 @@ impl<'a> PassHost<'a> {
             sums: HashMap::default(),
             dense: HashMap::default(),
             dense_cells: 0,
+            exact: HashMap::default(),
+            exact_cells: 0,
             python: HashMap::default(),
+            name_lookup: NameLookup::default(),
+            one_shot: false,
         }
     }
 
@@ -344,6 +373,7 @@ impl PassHost<'_> {
         }
         if self.in_progress.contains(&k) || self.waiting.contains(&k) {
             self.cycle = true;
+            self.cycle_events += 1;
             if self.iterate {
                 return self.circular_read(k);
             }
@@ -368,8 +398,12 @@ impl PassHost<'_> {
         }
         let expr = std::sync::Arc::clone(expr);
         let outer_out_of_stack = std::mem::replace(&mut self.out_of_stack, false);
+        let saved = self.saved_formulas.and_then(|formulas| formulas.get(&k));
         let v = {
             let mut ev = Evaluator::new(self, k.0, k.1);
+            if saved.is_some() {
+                ev.track_unavailable();
+            }
             ev.value_root(&expr)
         };
         let out_of_stack = std::mem::replace(&mut self.out_of_stack, outer_out_of_stack);
@@ -396,6 +430,20 @@ impl PassHost<'_> {
             self.taint = outer_taint;
             return Value::Error(CellError::Calc);
         }
+        // Resolve the fallback before storing the value or letting dependents read it.
+        let v = if let Some(saved) = saved {
+            let (value, reason) = saved.resolve(v);
+            if let Some(retained) = &mut self.retained {
+                if let Some(reason) = reason {
+                    retained.insert(k, reason);
+                } else {
+                    retained.remove(&k);
+                }
+            }
+            value
+        } else {
+            v
+        };
         // A legacy array formula fills the range it was entered in.
         let legacy = self.wb.sheet(k.0).and_then(|s| s.cell(k.1)).and_then(|c| c.formula.as_ref()).and_then(|f| f.array);
         let v = match legacy {
@@ -595,6 +643,42 @@ fn fit_to_range(v: Value, range: RangeRef) -> Value {
 }
 
 impl Host for PassHost<'_> {
+    fn exact_index(&mut self, sheet: usize, line: RangeRef) -> Option<std::sync::Arc<gridcraft_functions::ExactIndex>> {
+        // Like `dense`: not once a formula has spilled, as its values may land in empty cells.
+        if self.iterate || !self.spills.is_empty() {
+            return None;
+        }
+        if let Some(kept) = self.exact.get(&(sheet, line)) {
+            return kept.clone();
+        }
+        let cells = line.height() as usize * line.width() as usize;
+        if cells < MIN_INDEXED_LINE || self.exact_cells.saturating_add(cells) > MAX_KEPT_RANGE_CELLS {
+            return None;
+        }
+        let sh = self.wb.sheet(sheet)?;
+        // A Python cell's result is laid out, not calculated, and spilled values may change.
+        if sh.cells.iter_range(line).any(|(_, cell)| cell.py.is_some()) || stored_spill_in(sh, line, &mut |_, _| true) != 0 {
+            self.exact.insert((sheet, line), None);
+            return None;
+        }
+        let formulas = sh.cells.iter_range(line).any(|(_, cell)| cell.formula.is_some());
+        // Formulas in the line are calculated by reading it. That is final unless an evaluation in
+        // progress is being abandoned or met a circular reference or the end of the stack, whose
+        // errors aren't the formulas' values.
+        let unsettled = |s: &Self| s.suspend.is_some() || !s.waiting.is_empty() || s.out_of_stack;
+        if formulas && unsettled(self) {
+            return None;
+        }
+        let events = self.cycle_events;
+        let values = self.range_values(sheet, line);
+        if formulas && (unsettled(self) || self.cycle_events != events || !self.spills.is_empty()) {
+            return None;
+        }
+        let index = Some(std::sync::Arc::new(gridcraft_functions::ExactIndex::new(values)));
+        self.exact_cells += cells;
+        self.exact.insert((sheet, line), index.clone());
+        index
+    }
     fn workbook(&self) -> &Workbook {
         self.wb
     }
@@ -603,6 +687,23 @@ impl Host for PassHost<'_> {
     }
     fn stack_exhausted(&mut self) {
         self.out_of_stack = true;
+    }
+    /// Found through `name_lookup`, which scans the workbook's names for the round's first lookups
+    /// and then indexes them once, as they don't change while it runs (the index is built again in
+    /// each round); in a one-shot evaluation always by a scan (see `one_shot`).
+    fn name_position(&mut self, name: &str, scope_sheet: usize) -> Option<usize> {
+        let wb = self.wb;
+        if self.one_shot {
+            // See `one_shot`.
+            wb.name_position(name, scope_sheet)
+        } else {
+            self.name_lookup.find(wb, name, scope_sheet)
+        }
+    }
+    /// As `name_position`, for a workbook-qualified `[0]!Name`.
+    fn workbook_name_position(&mut self, name: &str) -> Option<usize> {
+        let wb = self.wb;
+        if self.one_shot { wb.workbook_name_position(name) } else { self.name_lookup.find_workbook(wb, name) }
     }
     fn spill_range(&mut self, sheet: usize, anchor: CellRef) -> Option<RangeRef> {
         let k = (sheet, anchor);

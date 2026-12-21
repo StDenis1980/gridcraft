@@ -37,9 +37,20 @@ pub struct Rels {
 }
 
 impl Rels {
+    /// The first `rIdN` after the ones in use (an id can be taken by [`Rels::add_raw_as`]).
+    fn next_id(&self) -> String {
+        (self.items.len() + 1..).map(|n| format!("rId{n}")).find(|id| !self.items.iter().any(|i| &i.0 == id)).unwrap_or_default()
+    }
+    /// [`Rels::add_raw`] under the id `wanted` when no relationship has it yet (an id other kept
+    /// content refers to by name), else under the next free one.
+    pub fn add_raw_as(&mut self, wanted: &str, ty: &str, target: &str, external: bool) -> String {
+        let id = if self.items.iter().any(|i| i.0 == wanted) { self.next_id() } else { wanted.to_string() };
+        self.items.push((id.clone(), crate::xml::esc_attr(ty), target.to_string(), external));
+        id
+    }
     /// Adds a relationship of type `kind` (last segment, e.g. `worksheet`); returns its id.
     pub fn add(&mut self, kind: &str, target: &str) -> String {
-        let id = format!("rId{}", self.items.len() + 1);
+        let id = self.next_id();
         let ty = match kind {
             "core-properties" => "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties".to_string(),
             // The VBA project relationship lives in the Microsoft-documented namespace, not the
@@ -51,19 +62,19 @@ impl Rels {
         id
     }
     pub fn add_external(&mut self, kind: &str, target: &str) -> String {
-        let id = format!("rId{}", self.items.len() + 1);
+        let id = self.next_id();
         self.items.push((id.clone(), format!("{NS_REL}/{kind}"), target.to_string(), true));
         id
     }
     /// Adds a Microsoft extension relationship with its complete namespace URI.
     pub fn add_uri(&mut self, ty: &str, target: &str) -> String {
-        let id = format!("rId{}", self.items.len() + 1);
+        let id = self.next_id();
         self.items.push((id.clone(), ty.to_string(), target.to_string(), false));
         id
     }
     /// Adds a relationship with its complete type URI, internal or external (kept content).
     pub fn add_raw(&mut self, ty: &str, target: &str, external: bool) -> String {
-        let id = format!("rId{}", self.items.len() + 1);
+        let id = self.next_id();
         self.items.push((id.clone(), crate::xml::esc_attr(ty), target.to_string(), external));
         id
     }
@@ -181,8 +192,11 @@ impl Out {
             p.1 = data;
         }
     }
-    pub fn default_type(&mut self, ext: &str, ct: &str) {
-        self.defaults.entry(ext.to_string()).or_insert_with(|| ct.to_string());
+    /// Declares `ct` as the content type a `.ext` part gets by default. Returns whether the
+    /// default for `ext` is that type: the first registration wins, so a part whose own type
+    /// differs must still carry an `Override`.
+    pub fn default_type(&mut self, ext: &str, ct: &str) -> bool {
+        self.defaults.entry(ext.to_string()).or_insert_with(|| ct.to_string()).eq_ignore_ascii_case(ct)
     }
 }
 
@@ -292,6 +306,11 @@ fn workbook_view_attrs(wb: &Workbook) -> String {
 /// Writes the workbook for the file `book_name` (a bare file name). A PivotChart is bound to its
 /// PivotTable in Excel only when its link starts with the workbook in brackets.
 fn validate_xlsx_workbook(wb: &Workbook) -> Result<(), IoError> {
+    // Fail closed: the reader could not keep the data model, so this package can't be written
+    // back without losing the model. Refuse before writing anything.
+    if let Some(model) = wb.dropped_model.as_ref() {
+        return Err(IoError::DroppedPart { part: model.name.clone(), reason: model.reason.clone() });
+    }
     if wb.sheets.is_empty() {
         return Err(IoError::Format("a workbook needs at least one sheet".into()));
     }
@@ -332,6 +351,7 @@ pub fn write_xlsx_named_with(wb: &Workbook, kind: XlsxKind, book_name: Option<&s
         names: Default::default(),
         python_scripts: vec![],
     };
+    crate::document_properties::prepare_write(wb, &mut out)?;
     out.kept.reserve_vml_blocks(wb);
     out.default_type("rels", "application/vnd.openxmlformats-package.relationships+xml");
     out.default_type("xml", "application/xml");
@@ -459,7 +479,7 @@ pub fn write_xlsx_named_with(wb: &Workbook, kind: XlsxKind, book_name: Option<&s
     root.add("officeDocument", "xl/workbook.xml");
     root.add("core-properties", "docProps/core.xml");
     root.add("extended-properties", "docProps/app.xml");
-    crate::passthrough::write_package_rels(&mut root, &mut out);
+    crate::passthrough::write_package_rels(wb, &mut root, &mut out);
     out.part("_rels/.rels", None, root.xml().into_bytes());
 
     // Content types first, then the parts in creation order.
