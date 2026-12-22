@@ -55,9 +55,9 @@ fn bitmap_and_metafile_pictures_are_kept_as_the_xlsx_reader_keeps_them() {
     assert_eq!(mimes, ["image/bmp", "image/x-emf", "image/x-wmf"]);
     assert!(!warnings.iter().any(|w| w.contains("pictures were skipped")), "{warnings:?}");
     // Metafiles are kept, and the person is told that their text is not drawn yet.
-    assert!(warnings.iter().any(|w| w.contains("without their text")), "{warnings:?}");
+    assert!(warnings.iter().any(|w| w.contains("pattern fills")), "{warnings:?}");
     let (_, plain) = open(x::Sheet { pictures: vec![picture("image/bmp", anchor)], ..x::Sheet::default() });
-    assert!(!plain.iter().any(|w| w.contains("without their text")), "{plain:?}");
+    assert!(!plain.iter().any(|w| w.contains("pattern fills")), "{plain:?}");
 }
 
 fn shape(kind: x::ShapeKind, anchor: x::ClientAnchor) -> x::Shape {

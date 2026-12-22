@@ -52,6 +52,7 @@ pub mod keytips;
 pub mod macro_editor;
 pub mod macro_ui;
 mod metafile_raster;
+mod metafile_text;
 mod namevolatile;
 pub mod objects;
 pub mod outline;

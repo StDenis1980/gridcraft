@@ -27,8 +27,7 @@ pub(crate) fn invalid(msg: impl Into<String>) -> IoError {
 }
 
 /// EMF and WMF pictures are kept and drawn, but their text is not drawn yet.
-const METAFILE_NOTICE: &str =
-    "Some EMF or WMF pictures in .xls files were kept and are drawn without their text: GridCraft does not draw text inside them yet.";
+const METAFILE_NOTICE: &str = "Some EMF or WMF pictures in .xls files were kept; their text is drawn in the nearest installed font without complex-script shaping, and pattern fills as a flat colour.";
 
 /// The message for an encrypted workbook (a FilePass record).
 const ENCRYPTED: &str =
