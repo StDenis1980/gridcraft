@@ -1207,12 +1207,12 @@ dependencies = [
 [[package]]
 name = "craft-cfb"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=043da5f627af9d9d73417a09ded70e12e2da39fd#043da5f627af9d9d73417a09ded70e12e2da39fd"
 
 [[package]]
 name = "craft-cfb"
 version = "0.1.0"
-source = "git+https://github.com/StDenis1980/craft-libs?rev=eaa1a585088dd46d3e0858f1a0d517ebea5f890e#eaa1a585088dd46d3e0858f1a0d517ebea5f890e"
+source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
 
 [[package]]
 name = "craft-cloud-ui"
@@ -1626,12 +1626,12 @@ dependencies = [
 [[package]]
 name = "craft-sheet"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=043da5f627af9d9d73417a09ded70e12e2da39fd#043da5f627af9d9d73417a09ded70e12e2da39fd"
 
 [[package]]
 name = "craft-sheet"
 version = "0.1.0"
-source = "git+https://github.com/StDenis1980/craft-libs?rev=eaa1a585088dd46d3e0858f1a0d517ebea5f890e#eaa1a585088dd46d3e0858f1a0d517ebea5f890e"
+source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
 
 [[package]]
 name = "craft-stream-codecs"
@@ -1953,10 +1953,10 @@ dependencies = [
 [[package]]
 name = "craft-xls"
 version = "0.1.0"
-source = "git+https://github.com/StDenis1980/craft-libs?rev=eaa1a585088dd46d3e0858f1a0d517ebea5f890e#eaa1a585088dd46d3e0858f1a0d517ebea5f890e"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=043da5f627af9d9d73417a09ded70e12e2da39fd#043da5f627af9d9d73417a09ded70e12e2da39fd"
 dependencies = [
- "craft-cfb 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=eaa1a585088dd46d3e0858f1a0d517ebea5f890e)",
- "craft-sheet 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=eaa1a585088dd46d3e0858f1a0d517ebea5f890e)",
+ "craft-cfb 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=043da5f627af9d9d73417a09ded70e12e2da39fd)",
+ "craft-sheet 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=043da5f627af9d9d73417a09ded70e12e2da39fd)",
  "md-5 0.10.6",
  "miniz_oxide 0.9.1",
  "sha1 0.10.7",

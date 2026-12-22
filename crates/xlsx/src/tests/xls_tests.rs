@@ -973,7 +973,7 @@ fn escher(vi: u16, ty: u16, body: &[u8]) -> Vec<u8> {
     cat(&[&vi.to_le_bytes(), &ty.to_le_bytes(), &(body.len() as u32).to_le_bytes(), body])
 }
 
-/// An AI record linking one series part (1 name, 2 values, 3 categories) to a 3-D area on the
+/// An AI record linking one series part (0 name, 1 values, 2 categories) to a 3-D area on the
 /// first sheet.
 fn chart_link(id: u8, rows: [u16; 2], cols: [u16; 2]) -> Vec<u8> {
     let area = cat(&[&[0x3B], &0u16.to_le_bytes(), &u16s(&[rows[0], rows[1], cols[0], cols[1]])]);
@@ -984,7 +984,7 @@ fn chart_link(id: u8, rows: [u16; 2], cols: [u16; 2]) -> Vec<u8> {
 fn charts_keep_their_kind_series_title_and_place() {
     let (begin, end) = (rec(0x1033, &[]), rec(0x1034, &[]));
     let series =
-        |col: u16| cat(&[&rec(0x1003, &u16s(&[1, 1, 4, 4, 0, 0])), &begin, &chart_link(2, [1, 4], [col, col]), &chart_link(3, [1, 4], [0, 0]), &end]);
+        |col: u16| cat(&[&rec(0x1003, &u16s(&[1, 1, 4, 4, 0, 0])), &begin, &chart_link(1, [1, 4], [col, col]), &chart_link(2, [1, 4], [0, 0]), &end]);
     let chart = cat(&[
         &bof(0x0020),
         &rec(0x1002, &[0; 16]),
