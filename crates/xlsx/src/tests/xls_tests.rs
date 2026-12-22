@@ -1089,3 +1089,39 @@ fn shapes_and_comment_boxes_survive_a_whole_file_and_a_save_to_xlsx() {
     assert_eq!((again.shapes.len(), again.shapes[0].text.as_str()), (1, "Hello"));
     assert!(again.comments[&gridcraft_core::CellRef::new(0, 0)].note_box.is_some());
 }
+
+#[test]
+fn page_setup_from_an_xls_is_used_and_survives_a_save() {
+    use gridcraft_model::{Orientation, PageOrder};
+    let f64s = |v: f64| v.to_le_bytes();
+    let text = |s: &str| cat(&[&(s.len() as u16).to_le_bytes(), &[0], s.as_bytes()]);
+    let breaks = |id: u16, at: u16| rec(id, &cat(&[&1u16.to_le_bytes(), &at.to_le_bytes(), &[0; 4]]));
+    // A4, 70 %, landscape (portrait bit clear), over then down, header and footer, a row break.
+    let setup = rec(0x00A1, &cat(&[&u16s(&[9, 70, 1, 1, 1, 0b0000_0001]), &[0; 4], &f64s(0.3), &f64s(0.3), &1u16.to_le_bytes()]));
+    let records = cat(&[
+        &setup,
+        &rec(0x0026, &f64s(0.5)),
+        &rec(0x0014, &text("&C&A")),
+        &rec(0x0015, &text("&RPage &P")),
+        &rec(0x0083, &1u16.to_le_bytes()),
+        &breaks(0x001B, 40),
+    ]);
+    let (wb, _) = read_xls(&one_sheet_with(&records)).unwrap();
+    let p = &wb.sheet(0).unwrap().print;
+    assert_eq!(p.paper, "A4");
+    assert_eq!(p.orientation, Orientation::Landscape);
+    assert_eq!(p.scale, 70);
+    assert_eq!(p.page_order, PageOrder::OverThenDown);
+    assert!(p.center_h && p.margins[0] < 0.6);
+    assert_eq!((p.header.as_str(), p.footer.as_str()), ("&C&A", "&RPage &P"));
+    assert_eq!(p.row_breaks, vec![40]);
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    let again = &back.sheet(0).unwrap().print;
+    assert_eq!((again.paper.as_str(), again.orientation, again.scale), ("A4", Orientation::Landscape, 70));
+    assert_eq!(again.row_breaks, vec![40]);
+    assert_eq!(again.header, "&C&A");
+    // A sheet with no page records keeps the defaults of a new sheet.
+    let (plain, _) = read_xls(&one_sheet_with(&[])).unwrap();
+    assert_eq!(plain.sheet(0).unwrap().print.orientation, Orientation::Portrait);
+    assert!(plain.sheet(0).unwrap().print.header.is_empty());
+}

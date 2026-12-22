@@ -160,7 +160,7 @@ pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: Fu
     // The overview comes first.
     report.warnings.insert(
         0,
-        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read, and so were hyperlinks, comments with their boxes, pictures (PNG, JPEG, BMP, EMF, WMF), simple shapes (rectangles, ellipses, triangles, lines, text boxes), \"cell value is\" and formula conditional formats and the AutoFilter range. Charts (kind, data and title; not their formatting) were read too. Shape text formatting, curves, groups and other AutoShapes are not imported. Other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
+        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read, and so were hyperlinks, comments with their boxes, pictures (PNG, JPEG, BMP, EMF, WMF), simple shapes (rectangles, ellipses, triangles, lines, text boxes), \"cell value is\" and formula conditional formats and the AutoFilter range. Charts (kind, data and title; not their formatting) and the page setup (paper, orientation, scale, margins, header and footer, breaks) were read too. Shape text formatting, curves, groups and other AutoShapes are not imported. Other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
     );
     Ok((wb, report))
 }
@@ -311,7 +311,46 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
         sheet.print.title_rows = rows;
         sheet.print.title_cols = cols;
     }
+    place_page_setup(&mut sheet, &s.page);
     sheet
+}
+
+/// The sheet's page setup. Only what the file states replaces the default, so a sheet with no
+/// page records prints as a new one does.
+fn place_page_setup(sheet: &mut Sheet, p: &x::PageSetup) {
+    let print = &mut sheet.print;
+    if let Some(name) = p.paper.and_then(|id| crate::tables::paper_name(u32::from(id))) {
+        print.paper = name.to_string();
+    }
+    if p.landscape {
+        print.orientation = gridcraft_model::Orientation::Landscape;
+    }
+    for (i, m) in [p.left, p.right, p.top, p.bottom, p.header_margin, p.footer_margin].into_iter().enumerate() {
+        if let Some(m) = m.filter(|m| (0.0..=10.0).contains(m)) {
+            print.margins[i] = m as f32;
+        }
+    }
+    if p.fit_to_page {
+        print.fit_to = Some((p.fit.0, p.fit.1));
+    } else if let Some(scale) = p.scale.filter(|s| (10..=400).contains(s)) {
+        print.scale = scale;
+    }
+    print.gridlines = p.gridlines;
+    print.headings = p.headings;
+    print.center_h = p.center_h;
+    print.center_v = p.center_v;
+    print.draft = p.draft;
+    if p.black_and_white {
+        print.black_and_white = Some(true);
+    }
+    if p.over_then_down {
+        print.page_order = gridcraft_model::PageOrder::OverThenDown;
+    }
+    print.first_page_number = p.first_page_number.and_then(|n| u32::try_from(n).ok());
+    print.header = p.header.clone();
+    print.footer = p.footer.clone();
+    print.row_breaks = p.row_breaks.iter().copied().filter(|r| *r < gridcraft_core::MAX_ROWS).collect();
+    print.col_breaks = p.col_breaks.iter().copied().filter(|c| *c < gridcraft_core::MAX_COLS).collect();
 }
 
 /// Cells with a hyperlink on one sheet at most, as the .xlsx reader allows.
