@@ -1292,7 +1292,7 @@ fn picture_copies_across_pages_stay_within_the_image_budget() {
 
     // 64×64 RGB is 12,288 bytes: a 64 KiB budget holds a handful of page copies, not one per page.
     let budget = 64 * 1024;
-    let RenderedPdf { bytes: capped, pages: capped_pages, .. } = render_pdf_with_image_budget(&d.wb, &lays, "t", "", budget).unwrap();
+    let RenderedPdf { bytes: capped, pages: capped_pages, .. } = render_pdf_with_image_budget(&d.wb, &lays, "t", "", budget, &[]).unwrap();
     assert_eq!(capped_pages, pages, "pages past the budget still print, without the pictures");
     let capped_draws = draws(&capped);
     assert!((1..full_draws / 2).contains(&capped_draws), "{capped_draws} of {full_draws} picture draws kept with a {budget}-byte budget");
@@ -2206,4 +2206,26 @@ fn printed_cells_are_formatted_once_with_the_same_text() {
         let shown = crate::display::value_text_as(wb, &v, code);
         assert!(contains(&pdf, &format!("({shown}) Tj")), "{code} prints as {shown}");
     }
+}
+
+#[test]
+fn pages_box_prints_only_the_chosen_pages() {
+    let mut s = s();
+    let rows: Vec<Vec<Json>> = (1..=300).map(|i| vec![json!(i)]).collect();
+    s.execute("range.setValues", json!({"range": "A1", "values": rows})).unwrap();
+    let (all, pages) = pdf_of(&mut s, json!({}));
+    assert_eq!(pages, 7);
+    for (text, count) in [("2-3,7", 3), ("5", 1), ("-2", 2), ("6-", 2), ("3-99", 5), (" 1 , 1 ", 1), ("", 7)] {
+        let (pdf, n) = pdf_of(&mut s, json!({"pages": text}));
+        assert_eq!(n, count, "pages `{text}`");
+        if count < 7 {
+            assert!(pdf.len() < all.len(), "pages `{text}` is smaller than the whole print");
+        }
+    }
+    for bad in ["0", "3-1", "x", "1-2-3", "1,,a"] {
+        assert!(s.execute("file.exportPdf", json!({"pages": bad})).is_err(), "pages `{bad}` is refused");
+    }
+    // Pages past the end are an error rather than an empty PDF.
+    assert!(s.execute("file.exportPdf", json!({"pages": "8-9"})).is_err());
+    assert_eq!(s.execute("file.print", json!({"pages": "1-2"})).unwrap()["pages"], 2);
 }
