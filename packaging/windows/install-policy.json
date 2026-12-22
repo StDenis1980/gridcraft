@@ -1,7 +1,7 @@
 {
   "id": "gridcraft",
   "name": "GridCraft",
-  "upgradeCode": "5511327B-F305-41BE-92D0-EB84944E7C4D",
+  "upgradeCode": "A4DB7C0E-D798-49C7-B32D-B7550BF1AF26",
   "sources": [
     "gridcraft.wxs"
   ],
@@ -146,5 +146,5 @@
       "#1"
     ]
   ],
-  "mode": "dualScope"
+  "mode": "perMachine"
 }
