@@ -41,6 +41,7 @@ impl SheetApp {
             toast: None,
             notice: None,
             services,
+            keys_ui: Default::default(),
             printing: Default::default(),
             print_feedback_seen: None,
             tinta_feedback: Default::default(),

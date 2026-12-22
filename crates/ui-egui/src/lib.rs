@@ -61,6 +61,7 @@ pub mod printing;
 pub mod quick_analysis;
 pub mod ribbon;
 pub mod selection_glide;
+pub mod settings_bundle;
 mod sparkcache;
 pub mod tabs;
 pub mod text_box;
@@ -73,6 +74,8 @@ pub mod tinta_theme;
 pub mod tinta_whats_new;
 #[cfg(not(target_arch = "wasm32"))]
 mod updates_ui;
+pub mod user_keys;
+mod user_keys_ui;
 #[cfg(not(target_arch = "wasm32"))]
 pub use updates_ui::update_app;
 #[cfg(not(target_arch = "wasm32"))]
@@ -146,6 +149,9 @@ pub struct UiState {
     /// change. A preference like the rest of this struct — it stays on across restarts (#1901).
     pub autosave: bool,
     pub recent: Vec<String>,
+    /// Tinta Office: the keyboard shortcuts the user changed, action id → chord (`""` = no key);
+    /// see [`user_keys`]. Empty when every shortcut is at its default.
+    pub shortcuts: std::collections::BTreeMap<String, String>,
     /// One-shot keytip request for a ribbon control: set when a keytip action resolves to
     /// [`keytips::Action::Control`], consumed (and cleared) by the control's render site.
     #[serde(skip)]
@@ -202,6 +208,7 @@ impl Default for UiState {
             highlight_active_row: false,
             autosave: false,
             recent: vec![],
+            shortcuts: Default::default(),
             keytip_invoke: None,
             keytip_invoke_next: None,
             language: i18n::Language::En,
@@ -299,6 +306,8 @@ pub struct SheetApp {
     /// Dismissible info bar under the ribbon (open-time notices).
     pub notice: Option<Notice>,
     pub services: Services,
+    /// Tinta Office: the keyboard-shortcuts page's state (recording, clash prompt).
+    pub(crate) keys_ui: user_keys_ui::State,
     pub printing: printing::State,
     print_feedback_seen: Option<printing::Feedback>,
     /// Synthetic input from agents, one batch per step (drags need several steps).

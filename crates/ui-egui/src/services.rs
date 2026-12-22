@@ -7,6 +7,9 @@ type Download = Box<dyn Fn(&str, &[u8])>;
 type PrintPdf = Box<dyn Fn(&[u8])>;
 type OpenFolder = Box<dyn Fn(&std::path::Path)>;
 
+/// Tinta Office: asks where to save the settings file (the argument is the suggested name).
+pub type PickSettingsSave = Box<dyn Fn(&str) -> Option<String>>;
+
 /// Host services the platform shell provides (file pickers, opening URLs).
 #[derive(Default)]
 pub struct Services {
@@ -16,6 +19,10 @@ pub struct Services {
     pub print_native: Option<printing::Submit>,
     pub pick_open: Option<Box<dyn Fn() -> Option<String>>>,
     pub pick_save: Option<PickSave>,
+    /// Tinta Office: pick the file to import settings from, and the file to export them to
+    /// (the argument is the suggested name). Desktop only.
+    pub pick_settings_open: Option<Box<dyn Fn() -> Option<String>>>,
+    pub pick_settings_save: Option<PickSettingsSave>,
     /// Native picture picker (PNG/JPEG), separate from workbook opening.
     pub pick_picture: Option<Box<dyn Fn() -> Option<String>>>,
     /// Browser picture picker. Each dialog owns its inbox, so canceled picks cannot
