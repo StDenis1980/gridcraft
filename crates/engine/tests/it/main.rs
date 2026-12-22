@@ -57,3 +57,4 @@ mod trace_error;
 mod trace_error_order;
 mod workbook_author;
 mod wrap_row_height;
+mod xlsx_invariants;
