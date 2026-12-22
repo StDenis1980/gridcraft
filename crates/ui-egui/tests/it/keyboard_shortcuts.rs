@@ -685,3 +685,20 @@ fn mac_control_q_toggles_quick_analysis_and_command_q_does_not() {
     assert!(h.state().grid.quick_analysis.open.is_none());
     assert!(h.state().message.is_none() && h.state().toast.is_none(), "no alert for a single cell");
 }
+
+#[test]
+fn ctrl_tab_walks_the_sheets_like_browser_tabs() {
+    let mut s = book("A1");
+    s.execute("home.insertSheet", json!({"name": "Second"})).unwrap();
+    s.execute("sheet.activate", json!({"sheet": "Sheet1"})).unwrap();
+    let mut h = harness(s);
+    let active = |h: &Harness| h.state().session.active().unwrap().wb.active_sheet();
+    assert_eq!(active(&h), 0);
+    key(&mut h, Key::Tab, Modifiers::CTRL);
+    assert_eq!(active(&h), 1, "Ctrl+Tab goes to the next sheet");
+    key(&mut h, Key::Tab, Modifiers::CTRL | Modifiers::SHIFT);
+    assert_eq!(active(&h), 0, "Ctrl+Shift+Tab goes back");
+    // A plain Tab still moves the cell, not the sheet.
+    key(&mut h, Key::Tab, Modifiers::NONE);
+    assert_eq!(active(&h), 0);
+}
