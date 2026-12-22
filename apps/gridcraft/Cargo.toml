@@ -36,6 +36,7 @@ craft-nightly = { workspace = true }
 # Cargo.toml).
 craft-print = { workspace = true }
 craft-update = { workspace = true }
+craft-window = { workspace = true }
 rfd = { workspace = true }
 arboard = { workspace = true, features = ["image-data"] }
 gridcraft-mcp = { workspace = true }
