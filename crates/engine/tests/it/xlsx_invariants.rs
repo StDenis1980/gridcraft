@@ -387,3 +387,37 @@ fn the_checker_reports_broken_sheet_xml() {
         assert!(text.contains(expected), "`{expected}` was not reported:\n{text}");
     }
 }
+
+/// Workbooks opened from other files and saved again keep the same rules. Point
+/// `GRIDCRAFT_INVARIANTS_DIR` at a folder of .xls/.xlsx files; without it the test has nothing to do.
+#[test]
+fn files_opened_from_a_folder_and_saved_again_keep_the_structure() {
+    let Some(dir) = std::env::var_os("GRIDCRAFT_INVARIANTS_DIR") else { return };
+    let mut all = Vec::new();
+    let mut seen = 0;
+    let mut entries: Vec<_> = std::fs::read_dir(dir).expect("folder").flatten().map(|e| e.path()).collect();
+    entries.sort();
+    for path in entries {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        if !(name.ends_with(".xls") || name.ends_with(".xlsx")) {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        let Ok((wb, _)) = gridcraft_engine::io::open_bytes(&name, &bytes) else { continue };
+        let Ok(saved) = save_bytes(&wb, "again.xlsx") else { continue };
+        seen += 1;
+        let pkg = Package::read(&saved);
+        let mut problems = Vec::new();
+        let (formats, dxfs) = check_styles(&pkg, &mut problems);
+        check_workbook(&pkg, &mut problems);
+        let strings = pkg.get("xl/sharedStrings.xml").map(|s| tags(s).iter().filter(|(n, _)| n == "si").count()).unwrap_or(0);
+        for part in pkg.names("xl/worksheets/") {
+            check_sheet(part, pkg.get(part).unwrap_or(""), formats, dxfs, strings, &mut problems);
+        }
+        check_tables(&pkg, &mut problems);
+        check_relationships(&pkg, &mut problems);
+        all.extend(problems.into_iter().map(|p| format!("{name}: {p}")));
+    }
+    eprintln!("re-saved {seen} files");
+    assert!(all.is_empty(), "{} structural problem(s):\n{}", all.len(), all.join("\n"));
+}
