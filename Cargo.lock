@@ -1207,7 +1207,7 @@ dependencies = [
 [[package]]
 name = "craft-cfb"
 version = "0.1.0"
-source = "git+https://github.com/StDenis1980/craft-libs?rev=64918e5ec1b26289a558ba77975459aedd3a3618#64918e5ec1b26289a558ba77975459aedd3a3618"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=5119f6420c9b310850524ccf312335b4a1aeeb29#5119f6420c9b310850524ccf312335b4a1aeeb29"
 
 [[package]]
 name = "craft-cfb"
@@ -1626,7 +1626,7 @@ dependencies = [
 [[package]]
 name = "craft-sheet"
 version = "0.1.0"
-source = "git+https://github.com/StDenis1980/craft-libs?rev=64918e5ec1b26289a558ba77975459aedd3a3618#64918e5ec1b26289a558ba77975459aedd3a3618"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=5119f6420c9b310850524ccf312335b4a1aeeb29#5119f6420c9b310850524ccf312335b4a1aeeb29"
 
 [[package]]
 name = "craft-sheet"
@@ -1953,10 +1953,10 @@ dependencies = [
 [[package]]
 name = "craft-xls"
 version = "0.1.0"
-source = "git+https://github.com/StDenis1980/craft-libs?rev=64918e5ec1b26289a558ba77975459aedd3a3618#64918e5ec1b26289a558ba77975459aedd3a3618"
+source = "git+https://github.com/StDenis1980/craft-libs?rev=5119f6420c9b310850524ccf312335b4a1aeeb29#5119f6420c9b310850524ccf312335b4a1aeeb29"
 dependencies = [
- "craft-cfb 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=64918e5ec1b26289a558ba77975459aedd3a3618)",
- "craft-sheet 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=64918e5ec1b26289a558ba77975459aedd3a3618)",
+ "craft-cfb 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=5119f6420c9b310850524ccf312335b4a1aeeb29)",
+ "craft-sheet 0.1.0 (git+https://github.com/StDenis1980/craft-libs?rev=5119f6420c9b310850524ccf312335b4a1aeeb29)",
  "md-5 0.10.6",
  "miniz_oxide 0.9.1",
  "sha1 0.10.7",
