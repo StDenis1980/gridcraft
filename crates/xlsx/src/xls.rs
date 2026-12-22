@@ -26,6 +26,10 @@ pub(crate) fn invalid(msg: impl Into<String>) -> IoError {
     IoError::Format(format!("XLS: {}", msg.into()))
 }
 
+/// EMF and WMF pictures are kept (and saved to .xlsx) but the sheet cannot draw them yet.
+const METAFILE_NOTICE: &str =
+    "Some EMF or WMF pictures in .xls files were kept and are saved with the workbook, but GridCraft cannot draw them yet: they show as grey boxes.";
+
 /// The message for an encrypted workbook (a FilePass record).
 const ENCRYPTED: &str =
     "this .xls workbook is password-protected (encrypted). GridCraft can't open encrypted .xls files; remove the password in Excel and try again.";
@@ -129,6 +133,9 @@ pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: Fu
             if dropped {
                 report.warn(warning(&skipped));
             }
+        }
+        if s.pictures.iter().any(|p| matches!(p.mime, "image/x-emf" | "image/x-wmf")) {
+            report.warn(METAFILE_NOTICE);
         }
         let mut sheet = sheet_of(s, &styles, &mut unparsed);
         place_hyperlinks(&mut sheet, s, &mut report);

@@ -53,7 +53,11 @@ fn bitmap_and_metafile_pictures_are_kept_as_the_xlsx_reader_keeps_them() {
     let (wb, warnings) = open(x::Sheet { pictures, ..x::Sheet::default() });
     let mimes: Vec<_> = wb.sheets[0].images.iter().map(|i| i.mime.as_str()).collect();
     assert_eq!(mimes, ["image/bmp", "image/x-emf", "image/x-wmf"]);
-    assert!(!warnings.iter().any(|w| w.contains("pictures")), "{warnings:?}");
+    assert!(!warnings.iter().any(|w| w.contains("pictures were skipped")), "{warnings:?}");
+    // Metafiles are kept, and the person is told that they cannot be drawn yet.
+    assert!(warnings.iter().any(|w| w.contains("cannot draw")), "{warnings:?}");
+    let (_, plain) = open(x::Sheet { pictures: vec![picture("image/bmp", anchor)], ..x::Sheet::default() });
+    assert!(!plain.iter().any(|w| w.contains("cannot draw")), "{plain:?}");
 }
 
 fn shape(kind: x::ShapeKind, anchor: x::ClientAnchor) -> x::Shape {
