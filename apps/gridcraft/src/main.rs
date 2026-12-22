@@ -314,6 +314,16 @@ fn services() -> Services {
             }
             dialog.save_file().and_then(|p| p.to_str().map(str::to_string))
         })),
+        pick_settings_open: Some(Box::new(|| {
+            rfd::FileDialog::new().add_filter("Settings (.json)", &["json"]).pick_file().and_then(|p| p.to_str().map(str::to_string))
+        })),
+        pick_settings_save: Some(Box::new(|suggested: &str| {
+            rfd::FileDialog::new()
+                .set_file_name(suggested)
+                .add_filter("Settings (.json)", &["json"])
+                .save_file()
+                .and_then(|p| p.to_str().map(str::to_string))
+        })),
         open_url: Some(Box::new(|url: &str| open_with_system(url))),
         open_folder: Some(Box::new(open_folder)),
         error_reports_dir: tinta_report::dir(config_dir(), prefs_enabled()),
