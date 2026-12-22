@@ -132,6 +132,9 @@ pub(super) fn keyboard(app: &mut SheetApp, ctx: &egui::Context, resp: &egui::Res
                             app.move_after_enter(if shift { -1 } else { 1 }, 0);
                         }
                     }
+                    // Ctrl+Tab and Ctrl+Shift+Tab walk the sheets like browser tabs (Ctrl+PageDown and PageUp still do).
+                    Key::Tab if m.ctrl && shift => app.run_or_alert("sheet.previous", json!({})),
+                    Key::Tab if m.ctrl => app.run_or_alert("sheet.next", json!({})),
                     Key::Tab => app.move_after_enter(0, if shift { -1 } else { 1 }),
                     Key::F2 => app.begin_edit(None, false),
                     // With an object selected, Delete and Backspace delete it, not the cells.
