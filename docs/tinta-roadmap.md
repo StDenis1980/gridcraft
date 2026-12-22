@@ -136,3 +136,27 @@ Source: merged pull requests. None of this is in a published build yet; the next
 - **A9 Portuguese:** pt-PT and pt-BR function names and the pt-BR region (#80).
 - Partial upstream sync of 2026-12-21 (#96). GitHub Actions are enabled again (CI and Packaging lint only); gridcraft's main ruleset requires CI, so locally checked PRs merge with `--admin` and the owner's typed OK.
 - Still open: signed builds, PivotTables (B2), keyboard navigation (B3), print layout (B4).
+
+## Large workbooks: first measurement (2026-12-22)
+
+Synthetic .xlsx files (one data sheet of 7 columns: numbers, dates, text, a currency format and two
+formulas per row, plus a summary sheet with SUM, SUMIFS, COUNTIF and VLOOKUP over the whole column),
+release `gridcraft-cli`, a 4-core cloud container with 15 GB, one run each (so rough numbers, not medians):
+
+| Rows | Cells | File | Open | Peak memory | Open + save | Edit one cell and recalculate |
+|---|---|---|---|---|---|---|
+| 100 000 | 700 000 | 4.7 MB | 2.8 s | 345 MB | 3.8 s | within the open time (not separable) |
+| 500 000 | 3 500 000 | 22.6 MB | 15.4 s | 1.75 GB | 19.9 s | within the open time (not separable) |
+| 500 000, no formulas | 3 500 000 | – | 5.6 s | 525 MB | – | – |
+
+What this says: opening and memory grow in a straight line with rows, with no cliff up to 500 000.
+Formulas dominate: 1 million formulas cost about 10 s and 1.2 GB, roughly 1.2 KB each (parsed
+formula plus dependency graph); the same cells as plain values cost 5.6 s and 0.5 GB. Saving is
+about 20–25% of the open time. No bottleneck found that a small change fixes; the cost sits in
+the formula representation. A real fix (a compact shared-formula form for fill-down columns,
+streaming read) is a large change, estimated 15–25 h, and belongs with upstream's gap 2 in
+[gaps.md](gaps.md).
+
+Not measured: scrolling and typing in the window (needs a display and GPU; to be done on a real
+machine), workbooks of 100 MB, and real-world files. Rerun with the generator described here
+(xlsxwriter, `constant_memory`) and `gridcraft-cli info` / `run`.
