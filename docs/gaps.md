@@ -115,8 +115,9 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
   formats, merges, sizes, names, and cell formatting: fonts, fills, borders, alignment); comments (with their box), pictures (PNG, JPEG, BMP, EMF, WMF), simple shapes (rectangle, ellipse, triangle, line, text box), "cell value is"/formula conditional formats and the AutoFilter range are read too; exact theme colours (XFExt), charts, hyperlinks, freeze panes, newer conditional formats and BIFF5 files are not read, and `.xls` is never written. Password-encrypted
   `.xlsx` workbooks (Agile and Standard encryption) open with their password since #11 and save
   back with it (Agile, AES-256, as Excel writes by default); File › Info › Encrypt with Password
-  sets, changes or removes it. Encrypted `.xls` (FILEPASS) and RC4-encrypted files are still
-  refused with a message. Our encrypted output opens in Excel (checked 2026-11-01).
+  sets, changes or removes it. A password-protected `.xls` (RC4, RC4 CryptoAPI; checked on a file
+  LibreOffice wrote) opens with its password, which is used for that open only and not kept; XOR-obfuscated
+  `.xls` and other schemes are refused with a message. Our encrypted output opens in Excel (checked 2026-11-01).
 - **Impact:** common in finance, government and anything older than 2007; encrypted files are
   routine in business.
 - **Estimate:** 6–10 h (`.xls` hyperlinks, freeze panes, charts, XFExt colours). [file-format-parity.md](file-format-parity.md)

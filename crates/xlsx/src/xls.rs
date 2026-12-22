@@ -51,6 +51,40 @@ pub fn read_xls_with(bytes: &[u8], functions: FunctionInfo) -> Result<(Workbook,
     read_xls_budgeted(bytes, x::Limits::default(), functions)
 }
 
+/// Why an .xls workbook could not be opened with the password given (or none).
+#[derive(Debug)]
+pub enum XlsOpenError {
+    /// The workbook is password-protected and no password was given.
+    PasswordRequired,
+    /// The password is wrong, or the workbook uses a scheme that is not read.
+    Decrypt(crate::DecryptError),
+    /// Anything else.
+    Io(IoError),
+}
+
+/// [`read_xls_with`] for a workbook that may be password-protected. A workbook without a password
+/// reads whatever `password` is. The flag says whether the password was needed. The password is
+/// used for this read only; nothing keeps it.
+pub fn read_xls_with_password(bytes: &[u8], functions: FunctionInfo, password: Option<&str>) -> Result<(Workbook, ReadReport, bool), XlsOpenError> {
+    let limits = x::Limits::default();
+    let (read, encrypted) = match x::read_with(bytes, limits) {
+        Ok(r) => (r, false),
+        Err(x::Error::Encrypted) => {
+            let Some(password) = password else { return Err(XlsOpenError::PasswordRequired) };
+            match x::read_with_password(bytes, x::Limits::default(), password) {
+                Ok(r) => (r, true),
+                Err(x::Error::WrongPassword) => return Err(XlsOpenError::Decrypt(crate::DecryptError::WrongPassword)),
+                Err(x::Error::UnsupportedEncryption(scheme)) => return Err(XlsOpenError::Decrypt(crate::DecryptError::Unsupported(scheme))),
+                Err(e) => return Err(XlsOpenError::Io(error(e))),
+            }
+        }
+        Err(x::Error::UnsupportedEncryption(scheme)) => return Err(XlsOpenError::Decrypt(crate::DecryptError::Unsupported(scheme))),
+        Err(e) => return Err(XlsOpenError::Io(error(e))),
+    };
+    let (wb, report) = map_book(read.workbook, &read.warnings, functions).map_err(XlsOpenError::Io)?;
+    Ok((wb, report, encrypted))
+}
+
 fn error(e: x::Error) -> IoError {
     match e {
         x::Error::Encrypted => invalid(ENCRYPTED),

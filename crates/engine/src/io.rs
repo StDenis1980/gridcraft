@@ -63,6 +63,10 @@ pub const WRONG_PASSWORD: &str = "The password is incorrect.";
 pub const DECRYPTED_NOTICE: &str =
     "This workbook is password-protected. Saving it keeps the password; File › Info › Encrypt with Password changes or removes it.";
 
+/// The first open warning of an .xls workbook opened with its password. A save writes .xlsx, which
+/// is not encrypted, and the password is not kept.
+pub const XLS_DECRYPTED_NOTICE: &str = "This .xls workbook was password-protected. GridCraft did not keep the password, so saving it does not protect the file; File › Info › Encrypt with Password adds one.";
+
 /// How the open warning about Google Sheets formulas that kept their saved values begins.
 pub use gridcraft_xlsx::GOOGLE_SHEETS_ADVISORY_PREFIX;
 
@@ -83,7 +87,7 @@ pub fn open_bytes_with_password(name: &str, bytes: &[u8], password: Option<&str>
 /// and ZIP codes survive). It does not apply to other formats.
 pub fn open_bytes_with(name: &str, bytes: &[u8], password: Option<&str>, csv_as_text: bool) -> Result<(Workbook, Vec<String>)> {
     if gridcraft_xlsx::sniff(bytes) != gridcraft_xlsx::Format::Encrypted {
-        let (mut wb, warnings) = open_plain(name, bytes, csv_as_text)?;
+        let (mut wb, warnings) = open_plain(name, bytes, csv_as_text, password)?;
         fit_imported_rows(&mut wb);
         return Ok((wb, warnings));
     }
@@ -97,7 +101,7 @@ pub fn open_bytes_with(name: &str, bytes: &[u8], password: Option<&str>, csv_as_
     if gridcraft_xlsx::sniff(&plain) == gridcraft_xlsx::Format::Encrypted {
         return Err(EngineError::Other(format!("We can't open '{name}': the encrypted file is damaged (it holds another encrypted file).")));
     }
-    let (mut wb, mut warnings) = open_plain(name, &plain, csv_as_text)?;
+    let (mut wb, mut warnings) = open_plain(name, &plain, csv_as_text, None)?;
     fit_imported_rows(&mut wb);
     warnings.insert(0, DECRYPTED_NOTICE.into());
     Ok((wb, warnings))
@@ -152,8 +156,8 @@ fn decrypt_message(name: &str, e: gridcraft_xlsx::DecryptError) -> String {
 /// Parses bytes that aren't encrypted, then takes the workbook's macros, and the button actions
 /// xlsx has no place for, out of their hidden names, and adopts the Python cells they hold (see
 /// [`adopt_python`]) within the limits of [`enforce_python_limits`].
-fn open_plain(name: &str, bytes: &[u8], csv_as_text: bool) -> Result<(Workbook, Vec<String>)> {
-    let (mut wb, mut warnings) = read_plain(name, bytes, csv_as_text)?;
+fn open_plain(name: &str, bytes: &[u8], csv_as_text: bool, xls_password: Option<&str>) -> Result<(Workbook, Vec<String>)> {
+    let (mut wb, mut warnings) = read_plain(name, bytes, csv_as_text, xls_password)?;
     warnings.extend(crate::macros::load(&mut wb));
     crate::cmd::controls::load_action_names(&mut wb);
     warnings.extend(adopt_python(&mut wb));
@@ -321,13 +325,22 @@ fn drop_damaged_values(wb: &mut Workbook) -> Vec<String> {
 }
 
 /// Parses bytes that aren't encrypted, as they are.
-fn read_plain(name: &str, bytes: &[u8], csv_as_text: bool) -> Result<(Workbook, Vec<String>)> {
+fn read_plain(name: &str, bytes: &[u8], csv_as_text: bool, xls_password: Option<&str>) -> Result<(Workbook, Vec<String>)> {
     let kind = FileKind::from_path(name);
     let sniffed = gridcraft_xlsx::sniff(bytes);
     if sniffed == gridcraft_xlsx::Format::Xls {
-        let (wb, report) =
-            gridcraft_xlsx::read_xls_with(bytes, XLSX_FUNCTIONS).map_err(|e| EngineError::Other(format!("We can't open '{name}': {e}")))?;
-        return Ok((wb, report.warnings));
+        let (wb, report, encrypted) = gridcraft_xlsx::read_xls_with_password(bytes, XLSX_FUNCTIONS, xls_password).map_err(|e| {
+            EngineError::Other(match e {
+                gridcraft_xlsx::XlsOpenError::PasswordRequired => format!("'{name}' {PASSWORD_REQUIRED}"),
+                gridcraft_xlsx::XlsOpenError::Decrypt(e) => decrypt_message(name, e),
+                gridcraft_xlsx::XlsOpenError::Io(e) => format!("We can't open '{name}': {e}"),
+            })
+        })?;
+        let mut warnings = report.warnings;
+        if encrypted {
+            warnings.insert(0, XLS_DECRYPTED_NOTICE.into());
+        }
+        return Ok((wb, warnings));
     }
     if sniffed == gridcraft_xlsx::Format::LegacyBinary {
         return Err(EngineError::Other(format!(
