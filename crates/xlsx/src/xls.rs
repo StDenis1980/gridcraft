@@ -14,8 +14,9 @@ use gridcraft_core::{CellError, CellRef, DateSystem, RangeRef, Value};
 use gridcraft_model::style::Protection;
 use gridcraft_model::{
     Alignment, Anchor, AnchorMode, AutoFilter, BorderLine, BorderStyle, Borders, CalcMode, CalcSettings, Cell, CfOperator, CfRule, Chart, ChartKind,
-    Color, Comment, CondFormat, DefinedName, ErrorStyle, Fill, Font, Formula, HAlign, Hyperlink, Image, LegendPos, LineInfo, NumFmt, PatternType,
-    Series, Sheet, Style, StyleId, StyleTable, Underline, VAlign, Validation, ValidationKind, VertAlign, Visibility, Workbook,
+    Color, Comment, CondFormat, DefinedName, ErrorStyle, Fill, Font, Formula, HAlign, Hyperlink, Image, LegendPos, LineInfo, NoteBox, NoteCorner,
+    NumFmt, PatternType, Series, Shape, ShapeFormat, ShapeKind, Sheet, Style, StyleId, StyleTable, Underline, VAlign, Validation, ValidationKind,
+    VertAlign, Visibility, Workbook,
 };
 
 use crate::tables::{col_width_to_px, pt_to_px};
@@ -124,7 +125,6 @@ pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: Fu
         for (dropped, skipped) in [
             (s.conditional_formats.iter().any(|c| conditional_of(c).is_none()), x::Warning::ConditionalFormattingSkipped),
             (s.validations.iter().any(|v| validation_of(v).is_none()), x::Warning::DataValidationSkipped),
-            (s.pictures.iter().any(|p| !matches!(p.mime, "image/png" | "image/jpeg")), x::Warning::PicturesSkipped),
         ] {
             if dropped {
                 report.warn(warning(&skipped));
@@ -133,6 +133,7 @@ pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: Fu
         let mut sheet = sheet_of(s, &styles, &mut unparsed);
         place_hyperlinks(&mut sheet, s, &mut report);
         place_objects(&mut sheet, s, &mut next_object_id);
+        place_shapes(&mut sheet, s, &mut next_object_id);
         place_charts(&mut sheet, s, &mut next_object_id);
         wb.sheets.push(Arc::new(sheet));
     }
@@ -159,7 +160,7 @@ pub(crate) fn map_book(book: x::Workbook, warnings: &[x::Warning], functions: Fu
     // The overview comes first.
     report.warnings.insert(
         0,
-        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read, and so were hyperlinks, comments, PNG and JPEG pictures, \"cell value is\" and formula conditional formats and the AutoFilter range. Charts (kind, data and title; not their formatting) were read too. Other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
+        "Imported from an Excel 97-2003 (.xls) workbook: values, formulas, cell formatting, merged cells, column widths, row heights, defined names and data validation were read, and so were hyperlinks, comments with their boxes, pictures (PNG, JPEG, BMP, EMF, WMF), simple shapes (rectangles, ellipses, triangles, lines, text boxes), \"cell value is\" and formula conditional formats and the AutoFilter range. Charts (kind, data and title; not their formatting) were read too. Shape text formatting, curves, groups and other AutoShapes are not imported. Other features are not imported yet. Save as .xlsx; saving .xls is not supported.".into(),
     );
     Ok((wb, report))
 }
@@ -283,6 +284,7 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
         })
         .collect();
     for n in &s.notes {
+        let note_box = n.anchor.map(|a| note_box_of(&sheet, n.cell, a));
         sheet.comments.insert(
             cell_ref(n.cell),
             Comment {
@@ -293,7 +295,7 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
                 resolved: false,
                 visible: n.visible,
                 dates: Vec::new(),
-                note_box: None,
+                note_box,
                 preserved_note_text: None,
                 uid: Default::default(),
                 other_threads: Vec::new(),
@@ -347,9 +349,55 @@ fn place_hyperlinks(sheet: &mut Sheet, s: &x::Sheet, report: &mut ReadReport) {
     }
 }
 
-/// Pictures in PNG or JPEG, placed from the sheet's own column widths and row heights (so after
-/// the columns and rows are set). The anchor's offsets are a fraction of the cell: 1/1024 of the
-/// column's width and 1/256 of the row's height ([MS-XLS] 2.5.193).
+/// A comment's box: its corners as columns and rows from the comment's cell and the pixel offset
+/// into that column and row ([MS-XLS] 2.5.193 gives 1/1024 of a column and 1/256 of a row).
+fn note_box_of(sheet: &Sheet, cell: x::CellRef, a: x::ClientAnchor) -> NoteBox {
+    let (cell_col, cell_row) = (i64::from(cell.col), i64::from(cell.row));
+    let px = |points: f32, fraction: f64| (f64::from(points) * 96.0 / 72.0 * fraction).round().max(0.0) as u32;
+    let corner = |col: u16, dx: u16, row: u16, dy: u16| NoteCorner {
+        col: i64::from(col) - cell_col,
+        col_px: px(sheet.col_width(u32::from(col)), f64::from(dx) / 1024.0),
+        row: i64::from(row) - cell_row,
+        row_px: px(sheet.row_height(u32::from(row)), f64::from(dy) / 256.0),
+    };
+    NoteBox { from: corner(a.col1, a.dx1, a.row1, a.dy1), to: corner(a.col2, a.dx2, a.row2, a.dy2), size_pt: None }
+}
+
+/// Simple shapes: rectangles, ellipses, triangles, lines and text boxes. The outline is on unless
+/// the file says otherwise (Excel writes it explicitly); flips are not kept.
+fn place_shapes(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
+    for sh in &s.shapes {
+        let kind = match sh.kind {
+            x::ShapeKind::Rectangle => ShapeKind::Rectangle,
+            x::ShapeKind::RoundedRectangle => ShapeKind::RoundedRectangle,
+            x::ShapeKind::Ellipse => ShapeKind::Ellipse,
+            x::ShapeKind::Triangle => ShapeKind::Triangle,
+            x::ShapeKind::Line => ShapeKind::Line,
+            x::ShapeKind::Arrow => ShapeKind::Arrow,
+            x::ShapeKind::TextBox => ShapeKind::TextBox,
+        };
+        let format = ShapeFormat {
+            no_fill: sh.filled == Some(false),
+            no_line: sh.lined == Some(false),
+            line_width_pt: sh.line_width_pt.map(f64::from),
+            ..ShapeFormat::default()
+        };
+        let id = *next_id;
+        *next_id = next_id.saturating_add(1);
+        sheet.shapes.push(Shape {
+            id,
+            kind,
+            anchor: anchor_of(sheet, sh.anchor),
+            fill: color(sh.fill),
+            line: color(sh.line),
+            text: sh.text.clone(),
+            format,
+            rotation: sh.rotation.rem_euclid(360.0),
+            math: Default::default(),
+        });
+    }
+}
+
 /// A client anchor as the model's: offsets are a fraction of the cell (1/1024 of the column's
 /// width, 1/256 of the row's height) and the size follows from the sheet's own widths and heights.
 fn anchor_of(sheet: &Sheet, a: x::ClientAnchor) -> Anchor {
@@ -432,11 +480,10 @@ fn place_charts(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
     }
 }
 
+/// Pictures in PNG, JPEG, BMP, EMF or WMF, as the .xlsx reader accepts them, placed from the sheet's
+/// own column widths and row heights (so after the columns and rows are set).
 fn place_objects(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
     for p in &s.pictures {
-        if !matches!(p.mime, "image/png" | "image/jpeg") {
-            continue;
-        }
         let anchor = anchor_of(sheet, p.anchor);
         let id = *next_id;
         *next_id = next_id.saturating_add(1);
