@@ -30,6 +30,11 @@ pub(super) fn print(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &m
         let preview = app.session.run("file.printPreview", params.clone()).unwrap_or(Json::Null);
         bs.preview = Some((key, preview));
     }
+    // The preview shows every page; the Pages box only narrows what is printed.
+    let chosen = bs.print_pages.trim();
+    if !chosen.is_empty() {
+        params["pages"] = json!(chosen);
+    }
     let pages: Vec<Json> = bs.preview.as_ref().and_then(|(_, p)| p.get("pageList")).and_then(Json::as_array).cloned().unwrap_or_default();
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
@@ -62,6 +67,13 @@ pub(super) fn print(app: &mut SheetApp, ui: &mut Ui, bs: &mut Backstage, out: &m
             if ui.checkbox(&mut bs.fit_to_page, lang.tr("Fit Sheet on One Page")).changed() {
                 bs.preview_page = 0;
             }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let label = ui.label(lang.tr("Pages"));
+                ui.add(egui::TextEdit::singleline(&mut bs.print_pages).desired_width(120.0).hint_text("2-4, 7"))
+                    .labelled_by(label.id)
+                    .on_hover_text(lang.tr("Page numbers and ranges to print, such as 2-4, 7. Leave empty to print every page."));
+            });
             ui.add_space(8.0);
             if ui.link(lang.tr("Page Setup…")).clicked() {
                 app.open_dialog("pageSetup", json!({}));

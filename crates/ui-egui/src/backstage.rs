@@ -145,6 +145,8 @@ pub struct Backstage {
     pub print_scope: PrintScope,
     /// Print: fit each sheet on one page.
     pub fit_to_page: bool,
+    /// Print › Settings › Pages: page numbers and ranges such as `2-4,7`; empty prints every page.
+    pub print_pages: String,
     /// Print: the previewed page (0-based).
     preview_page: usize,
     /// Print: the preview for (document, revision, scope, the selection when it is the scope, fit to page).
@@ -174,6 +176,7 @@ impl Backstage {
             text_edit_focused: false,
             print_scope: PrintScope::ActiveSheets,
             fit_to_page: false,
+            print_pages: String::new(),
             preview_page: 0,
             preview: None,
             save_format: "xlsx",

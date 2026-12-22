@@ -1,6 +1,6 @@
 # Tinta Calculo — Tinta Office roadmap
 
-> **Status:** 2026-11-12 · approved by the owner (Denys) · **Revision history:** 2026-10-27 created; 2026-10-27 Spanish names for every function; 2026-10-27 embedded fonts for Cyrillic in PDF export; 2026-10-27 es-ES and uk-UA regional formats; 2026-10-27 Ukrainian formula entry; 2026-10-27 self-employed and family budget test workbooks; 2026-10-28 templates in New, regional chart labels; 2026-10-30 lesson and video for the Autónomo template; save with password; 2026-11-03 Flatpak bundle manifest under the Tinta id; 2026-11-03 plan revision 2 (owner-approved): Preview 3 and a closed beta first, stage gates, next steps per stage; 2026-11-03 owner decisions recorded: Preview 3 on 12 November, Certum signing from January, beta sign-up form on tintaoffice.com/beta; 2026-11-12 agent permissions for Vilna OS: risk per command, `--allow-commands`, repeated roots, name snapshots; 2026-11-25 autónomo templates: factura, libro registro, IVA trimestral.
+> **Status:** 2026-12-21 · approved by the owner (Denys) · **Revision history:** 2026-10-27 created; 2026-10-27 Spanish names for every function; 2026-10-27 embedded fonts for Cyrillic in PDF export; 2026-10-27 es-ES and uk-UA regional formats; 2026-10-27 Ukrainian formula entry; 2026-10-27 self-employed and family budget test workbooks; 2026-10-28 templates in New, regional chart labels; 2026-10-30 lesson and video for the Autónomo template; save with password; 2026-11-03 Flatpak bundle manifest under the Tinta id; 2026-11-03 plan revision 2 (owner-approved): Preview 3 and a closed beta first, stage gates, next steps per stage; 2026-11-03 owner decisions recorded: Preview 3 on 12 November, Certum signing from January, beta sign-up form on tintaoffice.com/beta; 2026-11-12 agent permissions for Vilna OS: risk per command, `--allow-commands`, repeated roots, name snapshots; 2026-11-25 autónomo templates: factura, libro registro, IVA trimestral.
 
 Tinta Calculo is the Tinta Office build of GridCraft and replaces Microsoft Excel. Upstream keeps the
 feature-parity roadmap ([ROADMAP.md](../ROADMAP.md), [roadmap.md](roadmap.md),
@@ -97,7 +97,7 @@ the most ready apps), **3** = 2027 (1.0). Dates are indicative.
 | GitHub Actions | 1 | GitHub disabled Actions in pdfcraft, wordcraft and deckcraft; ask GitHub Support. Until then, run the gates locally. |
 | Releases | 1 | A preview every month for all five apps, release notes in es/uk/en, one build script. |
 | Linux | 1 | AppImage + .deb with Tinta names for all five (built in the cloud); Flatpak in stage 2. |
-| Flatpak | 2 | Bundle manifest under the Tinta id (`packaging/linux/flatpak/io.github.stdenis1980.tintacalculo.bundle.yml`, generated from upstream's by `packaging/linux/tinta-flatpak.sh generate`; `tinta-flatpak.sh bundle` turns the Linux tarball into a `.flatpak`). Requested by Vilna OS (tintaoffice-web#14): bundles in releases by April 2027; Flathub only with Denys's approval. |
+| Flatpak | 2 | Bundle manifest under the Tinta id (`packaging/linux/flatpak/io.github.stdenis1980.tintacalculo.bundle.yaml`, generated from upstream's by `packaging/linux/tinta-flatpak.sh generate`; `tinta-flatpak.sh bundle` turns the Linux tarball into a `.flatpak`). Requested by Vilna OS (tintaoffice-web#14): bundles in releases by April 2027; Flathub only with Denys's approval. |
 | Windows installers | 1 | Desktop shortcuts for Texto and Calculo; Presenta registered for .pptx. |
 | Code signing | 2 | Windows: Certum Open Source (decided 2026-11-03), registration early January 2027, signed installers before the February public beta; scripts exist. macOS (Apple Developer + notarization) later. |
 | Automated tests | 1–2 | Coverage audit per app; tests for every fork change (brand, languages, installers); a smoke test of each release installer on Windows; investigate the flaky tests upstream. |
@@ -123,3 +123,40 @@ Upstream full parity estimate: 700–1100 h.
 - **A:** signed builds; real-file corpus via `gridcraft-cli check` (GRD-A2); keep unmodelled xlsx content on save (A3); chart axes, error bars, per-point formatting (A4); non-Latin text and PDF export (A5); calculation correctness (A6); `.xls` import (A7, 24–36 h); crash and freeze fixes (A8); pt-PT/pt-BR regions and function names (A9).
 - **B:** large workbooks (B1); PivotTables (B2, 20–30 h); keyboard navigation and key tips (B3, 18–28 h); page layout and print (B4, 8–12 h); remaining functions with an oracle suite (B5); accessibility (B6).
 - **C:** data import and data model; Solver and analysis tools; co-authoring; insert objects; XLSB/ODS; multi-window; add-ins and automation; AI functions; mobile; fonts and look.
+
+### Status 2026-12-21 (merged 16–21 December, after Preview 5)
+
+Source: merged pull requests. None of this is in a published build yet; the next preview picks it up.
+
+- **GRD-A4 charts (done):** axis bounds, major unit, log scale, reverse order (#79); error bars (#81); fills of single points (#82).
+- **GRD-A3 content kept on save:** negative colour and axis of data bars (#84); x14-only colour scales, data bars, icon sets and text rules are read (#93); SmartArt diagrams and grouped shapes survive a save (#94); a formula that refers to another workbook keeps its saved value (#83).
+- **GRD-A7 `.xls`:** comments, pictures, conditional formats and AutoFilter (#78), filter mode so SUBTOTAL skips hidden rows (#85, #86) and hyperlinks (#91), with craft-libs#4 and #5.
+- **GRD-A5/A6/A8:** PDF fallback fonts for Thai, Devanagari and CJK, identity tests (#88); mutation sweep over every xlsx package part (#87); fuzzing of damaged xlsx, ods, csv and tsv (#73).
+- **GRD-B1 large workbooks:** xlsx rows stream into the sheet (1M rows: 2.6 GB to 0.9 GB, #90); constant ranges kept for the recalc pass (#89); exact-match VLOOKUP, HLOOKUP, MATCH and XLOOKUP answered from a hashed index (#92), which targets workbooks that took over a minute to open.
+- **A9 Portuguese:** pt-PT and pt-BR function names and the pt-BR region (#80).
+- Partial upstream sync of 2026-12-21 (#96). GitHub Actions are enabled again (CI and Packaging lint only); gridcraft's main ruleset requires CI, so locally checked PRs merge with `--admin` and the owner's typed OK.
+- Still open: signed builds, PivotTables (B2), keyboard navigation (B3), print layout (B4).
+
+## Large workbooks: first measurement (2026-12-22)
+
+Synthetic .xlsx files (one data sheet of 7 columns: numbers, dates, text, a currency format and two
+formulas per row, plus a summary sheet with SUM, SUMIFS, COUNTIF and VLOOKUP over the whole column),
+release `gridcraft-cli`, a 4-core cloud container with 15 GB, one run each (so rough numbers, not medians):
+
+| Rows | Cells | File | Open | Peak memory | Open + save | Edit one cell and recalculate |
+|---|---|---|---|---|---|---|
+| 100 000 | 700 000 | 4.7 MB | 2.8 s | 345 MB | 3.8 s | within the open time (not separable) |
+| 500 000 | 3 500 000 | 22.6 MB | 15.4 s | 1.75 GB | 19.9 s | within the open time (not separable) |
+| 500 000, no formulas | 3 500 000 | – | 5.6 s | 525 MB | – | – |
+
+What this says: opening and memory grow in a straight line with rows, with no cliff up to 500 000.
+Formulas dominate: 1 million formulas cost about 10 s and 1.2 GB, roughly 1.2 KB each (parsed
+formula plus dependency graph); the same cells as plain values cost 5.6 s and 0.5 GB. Saving is
+about 20–25% of the open time. No bottleneck found that a small change fixes; the cost sits in
+the formula representation. A real fix (a compact shared-formula form for fill-down columns,
+streaming read) is a large change, estimated 15–25 h, and belongs with upstream's gap 2 in
+[gaps.md](gaps.md).
+
+Not measured: scrolling and typing in the window (needs a display and GPU; to be done on a real
+machine), workbooks of 100 MB, and real-world files. Rerun with the generator described here
+(xlsxwriter, `constant_memory`) and `gridcraft-cli info` / `run`.

@@ -85,7 +85,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export as PDF",
             ["File", "Export"],
             None,
-            "{path?, sheets?: active|all, range?: \"A1:F40\" or several areas \"A1:B5,D1:E5\", one run of pages each (active sheet), fitToPage?: bool} → {pages, bytes, path} or {pages, bytes, base64} when no path. Honours each sheet's Page Setup.",
+            "{path?, sheets?: active|all, range?: \"A1:F40\" or several areas \"A1:B5,D1:E5\", one run of pages each (active sheet), pages?: \"2-4,7\" (only those pages; numbers stay those of the whole print), fitToPage?: bool} → {pages, bytes, path} or {pages, bytes, base64} when no path. Honours each sheet's Page Setup.",
             has_doc,
             export_pdf
         ),
@@ -94,7 +94,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Print…",
             ["File"],
             Some("Cmd+P"),
-            "{path?, sheets?: active|all, range?, fitToPage?: bool} → {pages, bytes, base64} — the PDF the UI hands to the system print dialog",
+            "{path?, sheets?: active|all, range?, pages?: \"2-4,7\", fitToPage?: bool} → {pages, bytes, base64} — the PDF the UI hands to the system print dialog",
             has_doc,
             print
         ),
@@ -130,12 +130,26 @@ const MISSING_ARABIC_FONT: &str = "Some Arabic text could not be drawn in this P
 
 /// Renders laid-out sheets to a PDF.
 pub fn render_pdf(wb: &Workbook, layouts: &[SheetLayout], file: &str, path: &str) -> Result<RenderedPdf> {
-    render_pdf_with_image_budget(wb, layouts, file, path, gridcraft_pdf::MAX_DOC_IMAGE_BYTES)
+    render_pdf_pages(wb, layouts, file, path, &[])
+}
+
+/// [`render_pdf`] drawing only the pages inside `pages` (1-based inclusive ranges over all the
+/// pages the layouts hold; empty draws every page). Page numbers and the page count in headers
+/// and footers stay those of the whole print, as in Excel.
+pub fn render_pdf_pages(wb: &Workbook, layouts: &[SheetLayout], file: &str, path: &str, pages: &[(usize, usize)]) -> Result<RenderedPdf> {
+    render_pdf_with_image_budget(wb, layouts, file, path, gridcraft_pdf::MAX_DOC_IMAGE_BYTES, pages)
 }
 
 /// [`render_pdf`] keeping at most `image_bytes` of picture data in the document (tests lower it
 /// to exercise the cap without building gigabytes of pictures).
-fn render_pdf_with_image_budget(wb: &Workbook, layouts: &[SheetLayout], file: &str, path: &str, image_bytes: u64) -> Result<RenderedPdf> {
+fn render_pdf_with_image_budget(
+    wb: &Workbook,
+    layouts: &[SheetLayout],
+    file: &str,
+    path: &str,
+    image_bytes: u64,
+    selected: &[(usize, usize)],
+) -> Result<RenderedPdf> {
     let mut doc = PdfDoc::new();
     doc.set_image_budget(image_bytes);
     doc.info.title = if wb.props.title.is_empty() { file.to_string() } else { wb.props.title.clone() };
@@ -158,6 +172,9 @@ fn render_pdf_with_image_budget(wb: &Workbook, layouts: &[SheetLayout], file: &s
         let (aw, ah) = lay.avail();
         for (pi, (ri, ci)) in lay.pages.iter().enumerate() {
             page_no += 1;
+            if !selected.is_empty() && !selected.iter().any(|(from, to)| (*from..=*to).contains(&page_no)) {
+                continue;
+            }
             let (Some(rband), Some(cband)) = (lay.row_bands.get(*ri).copied(), lay.col_bands.get(*ci).copied()) else { continue };
             let rsegs = segments(lay.title_rows, rband);
             let csegs = segments(lay.title_cols, cband);
@@ -218,6 +235,9 @@ fn render_pdf_with_image_budget(wb: &Workbook, layouts: &[SheetLayout], file: &s
             draw_header_footer(pg, lay, lay.settings.hf_page(pi == 0, page_no), &cx);
         }
     }
+    if !selected.is_empty() && doc.page_count() == 0 {
+        return Err(EngineError::Other(format!("None of the chosen pages exist: the print has {total} pages.")));
+    }
     for link in pending_links {
         if let Some((target_page, x, y)) = printed_target(wb, &printed_blocks, link.sheet, &link.target)
             && let Some(page) = doc.page_mut(link.page)
@@ -241,7 +261,7 @@ fn build_pdf(s: &mut Session, p: &Json, cmd: &str) -> Result<(Vec<u8>, usize)> {
     let d = s.doc()?;
     let lays = layouts(&d.wb, &opts);
     let path = d.path.clone().unwrap_or_default();
-    let pdf = render_pdf(&d.wb, &lays, &d.display_title(), &path)?;
+    let pdf = render_pdf_pages(&d.wb, &lays, &d.display_title(), &path, &opts.pages)?;
     if pdf.missing_arabic_font {
         s.ui_requests.push(crate::UiRequest::Message(MISSING_ARABIC_FONT.into()));
     }

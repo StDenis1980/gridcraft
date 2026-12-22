@@ -75,6 +75,9 @@ pub struct PrintOptions {
     /// Areas of the active sheet to print instead of its print area, in order (Print Selection).
     pub ranges: Vec<RangeRef>,
     pub fit_to_page: Option<bool>,
+    /// Page ranges to print (Settings › Pages), 1-based and inclusive, numbered over everything
+    /// the print would produce. Empty prints every page.
+    pub pages: Vec<(usize, usize)>,
 }
 
 impl PrintOptions {
@@ -90,8 +93,35 @@ impl PrintOptions {
                 ranges.push(RangeRef::parse(split_sheet(part.trim()).1.trim()).ok_or_else(|| bad(cmd, format!("not a range: `{r}`")))?);
             }
         }
-        Ok(PrintOptions { all_sheets, ranges, fit_to_page: bool_param(p, "fitToPage") })
+        let pages = match p.get("pages") {
+            None | Some(Json::Null) => Vec::new(),
+            Some(v) => parse_pages(v.as_str().ok_or_else(|| bad(cmd, "`pages` must be text such as \"1-3,5\""))?, cmd)?,
+        };
+        Ok(PrintOptions { all_sheets, ranges, fit_to_page: bool_param(p, "fitToPage"), pages })
     }
+}
+
+/// Parses Excel's Pages box: numbers and ranges (`2-4`, `-3`, `5-`) separated by commas. An open
+/// start means page 1, an open end means the last page. Blank means every page.
+pub(super) fn parse_pages(text: &str, cmd: &str) -> Result<Vec<(usize, usize)>> {
+    let mut out = Vec::new();
+    for part in text.split(',').map(str::trim).filter(|x| !x.is_empty()) {
+        let number = |t: &str| t.trim().parse::<usize>().ok().filter(|n| *n >= 1);
+        let range = match part.split_once('-') {
+            None => number(part).map(|n| (n, n)),
+            Some((a, b)) => {
+                let (a, b) = (a.trim(), b.trim());
+                let from = if a.is_empty() { Some(1) } else { number(a) };
+                let to = if b.is_empty() { Some(usize::MAX) } else { number(b) };
+                from.zip(to).filter(|(f, t)| f <= t)
+            }
+        };
+        out.push(range.ok_or_else(|| bad(cmd, format!("not a page range: `{part}` (use numbers from 1 such as 2-4,7)")))?);
+        if out.len() > 100 {
+            return Err(bad(cmd, "too many page ranges"));
+        }
+    }
+    Ok(out)
 }
 
 /// Splits a multi-area reference at the commas outside quoted sheet names, so each area keeps

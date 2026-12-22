@@ -181,6 +181,8 @@ fn lookup_control_shortcuts(ctx: LookupContext) -> Option<Shortcut> {
         // Windows Ctrl+; is in `ribbon::shortcut`; Excel for Mac uses Control+; and Command+;.
         Semicolon if mac && ctrl => Shortcut::Date,
         Semicolon if mac && cmd && !s => Shortcut::Time,
+        // Ctrl+Tab and Ctrl+Shift+Tab walk the sheets like browser tabs (Control on the Mac too).
+        Tab if ctrl => run(if s { "sheet.previous" } else { "sheet.next" }),
         // Control+Q only: Command+Q is the native Quit item.
         Q if mac && ctrl && !m.command && !s => Shortcut::QuickAnalysis,
         _ => return None,
