@@ -46,11 +46,13 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
     if ui.checkbox(&mut autosave, lang.tr("Save .xlsx workbooks automatically after every change")).changed() {
         app.toggle_autosave();
     }
-    ui.add_space(18.0);
-    crate::user_keys_ui::page(app, ui);
     #[cfg(not(target_arch = "wasm32"))]
     agents_options(app, ui, lang);
-    let Some((calc, view)) = app.session.active().map(|d| (d.wb.calc.clone(), d.wb.view)) else { return };
+    let Some((calc, view)) = app.session.active().map(|d| (d.wb.calc.clone(), d.wb.view)) else {
+        ui.add_space(18.0);
+        crate::user_keys_ui::page(app, ui);
+        return;
+    };
     ui.add_space(18.0);
     // Excel's Advanced › Display options for this workbook: saved with the workbook (#3101).
     section(ui, lang, "Display options for this workbook");
@@ -76,6 +78,9 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
     calc_options(app, ui, lang, &calc);
     ui.add_space(6.0);
     dim(ui, lang.tr("Calculation settings are saved with the workbook."));
+    // Last, so the rows above keep their places.
+    ui.add_space(18.0);
+    crate::user_keys_ui::page(app, ui);
 }
 
 /// The Agents section: the shared Agents page over the saved agent settings, with the suite's
