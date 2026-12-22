@@ -218,4 +218,15 @@ mod tests {
         let newer = r#"{"format":"craft-settings","version":99,"app":"gridcraft","settings":{}}"#;
         assert_eq!(import(&ui, &prefs, newer).unwrap_err(), Error::Newer(99));
     }
+
+    /// A file written by version 1 of the format keeps loading: this text is frozen. If a change makes it fail, keep reading
+    /// the old shape (or raise the version) instead of editing the text.
+    #[test]
+    fn a_file_written_by_version_one_still_loads() {
+        let frozen =
+            r#"{"format":"craft-settings","version":1,"app":"gridcraft","settings":{"ui":{"shortcuts":{"home.bold":"Mod+Shift+B"}},"prefs":{}}}"#;
+        let (got, _, report) = import(&UiState::default(), &Prefs::default(), frozen).unwrap();
+        assert_eq!(got.shortcuts.get("home.bold").map(String::as_str), Some("Mod+Shift+B"));
+        assert_eq!(report.skipped, 0);
+    }
 }
