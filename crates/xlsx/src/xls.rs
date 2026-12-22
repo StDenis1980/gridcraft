@@ -312,6 +312,7 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
         sheet.show_zeros = v.show_zeros;
         sheet.right_to_left = v.right_to_left;
     }
+    sheet.freeze = s.freeze.map(|f| (f.rows, f.columns));
     sheet.validations = s.validations.iter().filter_map(validation_of).collect();
     sheet.cond_formats = s
         .conditional_formats
