@@ -8,6 +8,7 @@ impl SheetApp {
             && self.message.is_none()
             && self.name_box.is_none()
             && !ctx.text_edit_focused()
+            && ctx.memory(|m| m.is_above_modal_layer(egui::LayerId::background()))
             && self.grid.context_menu.is_none()
             && self.grid.object_menu.is_none()
             && self.grid.header_menu.is_none()
