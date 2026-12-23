@@ -2,13 +2,15 @@
 //! bitmap, so they go through the same texture path as PNG and JPEG pictures.
 //!
 //! `craft-metafile` parses the file into placed paths, bitmaps and patterns; this draws them with
-//! `vello_cpu`. Text strings in a metafile are not drawn yet (they need a font choice), and
-//! pattern fills are drawn as the pattern's average colour. A file that does not parse, has no
+//! `vello_cpu`. Text strings are drawn as glyph outlines of an installed font (see
+//! [`crate::metafile_text`]), and pattern fills are drawn as the pattern's average colour. A file that does not parse, has no
 //! size or is too large gives `None`, and the picture stays a placeholder box.
 
 use std::sync::Arc;
 
 use craft_metafile::{Cap, Item, Join, LineStyle, PlacedClip, PlacedItem};
+
+use crate::metafile_text::{FontCache, draw_text};
 use kurbo::{Affine, BezPath, Rect, Shape as _};
 use vello_cpu::{Pixmap, RenderContext, Resources, peniko};
 
@@ -21,8 +23,8 @@ pub(crate) fn is_metafile(bytes: &[u8]) -> bool {
 }
 
 /// Draws the metafile `bytes` with its longer side `side` pixels (transparent where it draws
-/// nothing), as straight RGBA. `None` when it does not parse or has no size. Returns the picture's
-/// own size too, so a caller can tell how far it was scaled.
+/// nothing), as straight RGBA. `None` when it does not parse or has no size. Only the image is
+/// returned; the picture's own size is not.
 pub(crate) fn rasterize(bytes: &[u8], side: u32) -> Option<image::RgbaImage> {
     let mut pic = craft_metafile::parse(bytes).ok()?;
     if !pic.has_size() {
@@ -35,6 +37,7 @@ pub(crate) fn rasterize(bytes: &[u8], side: u32) -> Option<image::RgbaImage> {
     let h = (ph * k).round().clamp(1.0, f64::from(MAX_SIDE)) as u16;
     let pixmaps: Vec<Option<Arc<Pixmap>>> = pic.items.iter_mut().map(|it| it.take_pixels().and_then(|(w, h, px)| premul(w, h, &px))).collect();
     let mut ctx = RenderContext::new_with(w, h, vello_cpu::RenderSettings { num_threads: 0, ..Default::default() });
+    let mut fonts = FontCache::default();
     let frame = Rect::new(0.0, 0.0, f64::from(w), f64::from(h));
     ctx.push_clip_layer(&frame.to_path(0.1));
     for it in pic.place(frame, [0.0; 4]) {
@@ -76,8 +79,16 @@ pub(crate) fn rasterize(bytes: &[u8], side: u32) -> Option<image::RgbaImage> {
                 ctx.set_paint(average(&tile.rgba));
                 ctx.fill_path(&path);
             }),
-            // Text is not drawn yet.
-            PlacedItem::Text { .. } => {}
+            PlacedItem::Text { index, transform, clip, region, clips } => clipped(&mut ctx, region.as_deref(), &clips, |ctx| {
+                let Some(Item::Text(t)) = pic.items.get(index) else { return };
+                if let Some(c) = clip {
+                    ctx.push_clip_layer(&c.to_path(0.1));
+                }
+                draw_text(ctx, &mut fonts, t, transform, rgba);
+                if clip.is_some() {
+                    ctx.pop_layer();
+                }
+            }),
         }
     }
     ctx.set_fill_rule(peniko::Fill::NonZero);
