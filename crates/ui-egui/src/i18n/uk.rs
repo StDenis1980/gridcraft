@@ -336,7 +336,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Ready" => "Готово",
         "Enter" => "Ввід",
         "Edit" => "Редагування",
-        "Point" => "Вказання",
+        "Point" => "Вказати",
         "Calculate" => "Обчислення",
         "Select destination and press Enter or choose Paste" => "Виберіть місце вставлення та натисніть Enter або виберіть «Вставити»",
         "General" => "Загальний",
