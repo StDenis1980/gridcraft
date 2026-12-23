@@ -1256,7 +1256,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Change keyboard shortcuts" => "Змінити комбінації клавіш",
         "Search" => "Пошук",
         "Reset all" => "Скинути все",
-        "Use it here" => "Використати тут",
+        "Use it here" => "Призначити сюди",
         "Press the new keys…" => "Натисніть нову комбінацію…",
         "No key" => "Без клавіші",
         "Reset" => "Скинути",
