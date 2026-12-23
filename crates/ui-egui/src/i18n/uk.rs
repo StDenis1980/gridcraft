@@ -509,7 +509,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Unprotect Sheet" => "Зняти захист аркуша",
         "Password" => "Пароль",
         "Unhide" => "Показати",
-        "Paste Special" => "Спеціальне вставлення",
+        "Paste Special" => "Спеціальна вставка",
         "Series" => "Прогресія",
         "New Comment" => "Новий коментар",
         "Insert Hyperlink" => "Вставити гіперпосилання",
