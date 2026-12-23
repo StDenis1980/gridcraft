@@ -18,7 +18,11 @@ fn keyboard_elsewhere(app: &SheetApp, ctx: &egui::Context, resp: &egui::Response
     // An open filter menu owns the keyboard even when a click inside it left focus on nothing (#1516).
     // So do the fill menu (its Esc closes it, not the copy) and the right-drag that opens it (an
     // arrow key would move the selection the menu fills from), and a macro's question.
+    // A modal (the first-start question, What's New, Feedback) blocks the mouse; the keyboard has
+    // to stop with it, or typing edits the cells under it.
+    let under_modal = !ctx.memory(|m| m.is_above_modal_layer(resp.layer_id));
     editing
+        || under_modal
         || app.dialog.is_some()
         || other_focus
         || app.message.is_some()

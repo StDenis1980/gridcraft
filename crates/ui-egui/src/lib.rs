@@ -51,6 +51,7 @@ pub mod keymap;
 pub mod keytips;
 pub mod macro_editor;
 pub mod macro_ui;
+mod metafile_raster;
 mod namevolatile;
 pub mod objects;
 pub mod outline;
@@ -423,6 +424,9 @@ pub struct SheetApp {
     /// Linux/BSD: the window has no system frame; the title bar draws minimize, maximize and
     /// close, and the window resizes from its edges (`ribbon::window_frame`).
     pub window_controls: bool,
+    /// Which window buttons the title bar draws on which end, as the desktop lays them out (GNOME's
+    /// `button-layout`, KDE's order): `None` draws all three on the right.
+    pub window_captions: Option<craft_window::policy::Captions>,
     viewport_commands: Vec<egui::ViewportCommand>,
     /// A quit question is waiting in the active window: [`doc_windows`] brings its native window
     /// to the front, also when the app is hidden or the window minimized (a Dock quit).

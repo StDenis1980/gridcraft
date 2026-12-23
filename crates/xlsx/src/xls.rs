@@ -26,9 +26,9 @@ pub(crate) fn invalid(msg: impl Into<String>) -> IoError {
     IoError::Format(format!("XLS: {}", msg.into()))
 }
 
-/// EMF and WMF pictures are kept (and saved to .xlsx) but the sheet cannot draw them yet.
+/// EMF and WMF pictures are kept and drawn, but their text is not drawn yet.
 const METAFILE_NOTICE: &str =
-    "Some EMF or WMF pictures in .xls files were kept and are saved with the workbook, but GridCraft cannot draw them yet: they show as grey boxes.";
+    "Some EMF or WMF pictures in .xls files were kept and are drawn without their text: GridCraft does not draw text inside them yet.";
 
 /// The message for an encrypted workbook (a FilePass record).
 const ENCRYPTED: &str =
