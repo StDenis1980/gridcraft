@@ -215,6 +215,18 @@ mod tests {
     }
 
     #[test]
+    fn a_bmp_picture_is_decoded_like_a_png() {
+        // .xls pictures are often bitmaps; the decoder must accept them and keep their colours.
+        let image = image::RgbaImage::from_pixel(6, 3, image::Rgba([200, 30, 40, 255]));
+        let mut bmp = Cursor::new(Vec::new());
+        image.write_to(&mut bmp, image::ImageFormat::Bmp).unwrap();
+        let (decoded, complete) = decode(&bmp.into_inner(), 64).expect("a BMP is decoded");
+        assert!(complete);
+        assert_eq!(decoded.size, [6, 3]);
+        assert!(decoded.pixels[0].r() > decoded.pixels[0].g(), "colours survive: still reddish");
+    }
+
+    #[test]
     fn the_cache_stays_within_its_budget_but_keeps_what_is_on_screen() {
         let ctx = egui::Context::default();
         let mut cache = Cache::default();
