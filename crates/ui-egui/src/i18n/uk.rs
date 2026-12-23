@@ -1310,6 +1310,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Page numbers and ranges to print, such as 2-4, 7. Leave empty to print every page." => {
             "Номери сторінок і діапазони для друку, наприклад 2-4, 7. Залиште порожнім, щоб надрукувати всі сторінки."
         }
+        "{key} already belongs to {action}." => "{key} уже призначено для дії «{action}».",
         _ => return None,
     })
 }
