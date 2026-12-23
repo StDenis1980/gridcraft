@@ -235,7 +235,7 @@ impl NativeMenu {
     pub fn install(ctx: &egui::Context, language: Language) -> NativeMenu {
         let menu = Menu::new();
         let app_menu = Submenu::new(gridcraft_engine::brand::NAME, true);
-        let about = MenuItem::with_id("dialog:about", format!("{} {}", language.tr("About"), gridcraft_engine::brand::NAME), true, None);
+        let about = MenuItem::with_id("dialog:about", language.tr_fill("About {name}", &[("name", gridcraft_engine::brand::NAME)]), true, None);
         let _ = app_menu.append_items(&[
             &about,
             &PredefinedMenuItem::separator(),
@@ -245,7 +245,12 @@ impl NativeMenu {
             &PredefinedMenuItem::hide_others(None),
             &PredefinedMenuItem::show_all(None),
             &PredefinedMenuItem::separator(),
-            &MenuItem::with_id(QUIT, format!("{} {}", language.tr("Quit"), gridcraft_engine::brand::NAME), true, Accelerator::from_str("CMD+Q").ok()),
+            &MenuItem::with_id(
+                QUIT,
+                language.tr_fill("Quit {name}", &[("name", gridcraft_engine::brand::NAME)]),
+                true,
+                Accelerator::from_str("CMD+Q").ok(),
+            ),
         ]);
         let _ = menu.append(&app_menu);
         let mut theme_items = Vec::new();

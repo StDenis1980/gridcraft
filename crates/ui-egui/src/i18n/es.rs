@@ -5,6 +5,8 @@
 /// Returns the Spanish translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Quit {name}" => "Salir de {name}",
+        "About {name}" => "Acerca de {name}",
         "Agent Control (MCP)…" => "Control por agentes (MCP)…",
         "Cells…" => "Celdas…",
         "Check for Updates…" => "Buscar actualizaciones…",
@@ -32,7 +34,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Previous Sheet" => "Hoja anterior",
         "Print…" => "Imprimir…",
         "Properties…" => "Propiedades…",
-        "Quit" => "Salir de",
         "Record Actions" => "Grabar acciones",
         "Remove Duplicates…" => "Quitar duplicados…",
         "Rename Sheet…" => "Cambiar nombre de hoja…",

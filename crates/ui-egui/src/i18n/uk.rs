@@ -3,6 +3,8 @@
 /// Returns the Ukrainian translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Quit {name}" => "Вийти з {name}",
+        "About {name}" => "Про застосунок {name}",
         "Agent Control (MCP)…" => "Керування агентами (MCP)…",
         "Cells…" => "Комірки…",
         "Check for Updates…" => "Перевірити оновлення…",
@@ -30,7 +32,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Previous Sheet" => "Попередній аркуш",
         "Print…" => "Друк…",
         "Properties…" => "Властивості…",
-        "Quit" => "Вийти з",
         "Record Actions" => "Записати дії",
         "Remove Duplicates…" => "Видалити дублікати…",
         "Rename Sheet…" => "Перейменувати аркуш…",

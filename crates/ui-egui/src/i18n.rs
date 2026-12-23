@@ -826,6 +826,65 @@ mod tests {
         }
     }
 
+    /// The native macOS menu bar (`apps/gridcraft/src/native_menu.rs`) is built from these labels in
+    /// the interface language: every catalog has a row for each, and the two templates keep `{name}`.
+    #[test]
+    fn native_menu_labels_are_translated_in_every_catalog() {
+        let keys = [
+            "Agent Control (MCP)…",
+            "Cells…",
+            "Check for Updates…",
+            "Collapse Ribbon",
+            "Command Palette…",
+            "Conditional Formatting…",
+            "Contributors…",
+            "Display Theme",
+            "Error Checking…",
+            "Evaluate Formula…",
+            "Export as CSV…",
+            "Export as PDF…",
+            "Fill Down",
+            "Fill Right",
+            "Function…",
+            "Get help and support…",
+            "Help",
+            "Name…",
+            "New Window",
+            "New Workbook",
+            "New from Sample…",
+            "Next Sheet",
+            "Page Break Preview",
+            "Picture…",
+            "Previous Sheet",
+            "Print…",
+            "Properties…",
+            "Quit {name}",
+            "About {name}",
+            "Record Actions",
+            "Remove Duplicates…",
+            "Rename Sheet…",
+            "Save As…",
+            "Save as Web Page…",
+            "Sheet",
+            "Sort…",
+            "Sparklines…",
+            "Spelling…",
+            "Subtotal…",
+            "Text to Columns…",
+            "Tools",
+            "Website",
+            "Window",
+        ];
+        for key in keys {
+            for language in Language::ALL.into_iter().filter(|l| *l != Language::En) {
+                let code = language.code();
+                let shown = language.translated(key).unwrap_or_else(|| panic!("{code}: no row for {key:?}"));
+                assert!(!shown.trim().is_empty() && !shown.contains('\n'), "{code}: bad translation of {key:?}: {shown:?}");
+                assert_eq!(shown.contains("{name}"), key.contains("{name}"), "{code}: placeholder of {key:?}: {shown:?}");
+            }
+        }
+    }
+
     #[test]
     fn fill_puts_each_value_in_once() {
         // A value holding a placeholder (a macro named `{steps}`) is shown as it is.
