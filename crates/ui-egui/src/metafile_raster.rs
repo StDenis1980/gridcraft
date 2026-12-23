@@ -23,8 +23,8 @@ pub(crate) fn is_metafile(bytes: &[u8]) -> bool {
 }
 
 /// Draws the metafile `bytes` with its longer side `side` pixels (transparent where it draws
-/// nothing), as straight RGBA. `None` when it does not parse or has no size. Returns the picture's
-/// own size too, so a caller can tell how far it was scaled.
+/// nothing), as straight RGBA. `None` when it does not parse or has no size. Only the image is
+/// returned; the picture's own size is not.
 pub(crate) fn rasterize(bytes: &[u8], side: u32) -> Option<image::RgbaImage> {
     let mut pic = craft_metafile::parse(bytes).ok()?;
     if !pic.has_size() {
