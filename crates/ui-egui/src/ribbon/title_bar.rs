@@ -18,12 +18,16 @@ const MAC_LIGHT_PITCH: f32 = 20.0;
 
 const MAC_LIGHTS_LEFT: f32 = 10.0;
 
+/// Newer macOS draws the lights a little wider than the older metrics above; the extra keeps the
+/// AutoSave label clear of the green one.
+const MAC_LIGHTS_SLACK: f32 = 8.0;
+
 /// Where title-bar content starts on macOS: the end of the three lights plus the gap the lights
 /// keep from the top of the window.
 pub const MAC_CONTENT_LEFT: f32 = MAC_LIGHTS_LEFT + 2.0 * MAC_LIGHT_PITCH + MAC_LIGHT + (MAC_TITLE_BAR - MAC_LIGHT) / 2.0;
 
 /// Leave room for the macOS traffic lights when the content extends into the title bar.
-pub const TITLE_LEFT_PAD: f32 = if MAC { MAC_CONTENT_LEFT } else { 8.0 };
+pub const TITLE_LEFT_PAD: f32 = if MAC { MAC_CONTENT_LEFT + MAC_LIGHTS_SLACK } else { 8.0 };
 
 pub(super) const TITLE_BAR_H: f32 = if MAC { MAC_TITLE_BAR } else { 38.0 };
 

@@ -65,8 +65,12 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         #[cfg(target_os = "macos")]
         {
+            // The menu is translated when built, so a change of interface language rebuilds it.
+            if self.menu.as_ref().is_some_and(|m| m.language != self.app.ui.language) {
+                self.menu = None;
+            }
             if self.menu.is_none() && std::env::var_os("GRIDCRAFT_NO_NATIVE_MENU").is_none() {
-                self.menu = Some(native_menu::NativeMenu::install(ctx));
+                self.menu = Some(native_menu::NativeMenu::install(ctx, self.app.ui.language));
             }
             if let Some(m) = &mut self.menu {
                 m.poll(&mut self.app, ctx, self.windows.focused_viewport());
