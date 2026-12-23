@@ -515,6 +515,27 @@ mod tests {
         assert!(h.query_by_label(TITLE).is_none());
     }
 
+    /// While the question is up, typing must not reach the cells under it: the mouse is blocked
+    /// by the modal, and the keyboard has to be as well.
+    #[test]
+    fn typing_under_the_question_does_not_start_an_edit() {
+        let mut h = harness(Some(std::env::temp_dir().join("tinta-reports-test")));
+        let _ = h.get_by_label(TITLE);
+        for _ in 0..2 {
+            h.input_mut().events.push(egui::Event::Key {
+                key: egui::Key::Num7,
+                physical_key: Some(egui::Key::Num7),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            });
+            h.input_mut().events.push(egui::Event::Text("7".into()));
+            h.run_steps(2);
+        }
+        assert!(h.state().editor.is_none(), "typing started a cell edit under the question");
+        assert!(h.query_by_label(TITLE).is_some());
+    }
+
     /// Without a report address (upstream builds, tests, the web) nothing asks.
     #[test]
     fn builds_that_cannot_send_never_ask() {
