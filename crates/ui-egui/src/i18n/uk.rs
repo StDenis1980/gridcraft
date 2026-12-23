@@ -792,7 +792,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Engineering" => "Інженерні",
         "Database" => "Бази даних",
         "Compatibility" => "Сумісність",
-        "Web" => "Інтернет",
+        "Web" => "Веб",
         "Cube" => "Куб",
         "Add-in and Automation" => "Надбудови й автоматизація",
         "Find" => "Знайти",
