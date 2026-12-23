@@ -3144,6 +3144,7 @@ dependencies = [
  "craft-print",
  "craft-ui",
  "craft-update",
+ "craft-window",
  "eframe",
  "egui",
  "fmv-macos-events",

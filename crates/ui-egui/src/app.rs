@@ -102,6 +102,7 @@ impl SheetApp {
             started: now_ms(),
             allow_close: false,
             window_controls: false,
+            window_captions: None,
             viewport_commands: Vec::new(),
             bring_forward: false,
             open_switch_windows: false,

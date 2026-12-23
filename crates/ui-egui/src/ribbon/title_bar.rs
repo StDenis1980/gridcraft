@@ -47,6 +47,10 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
         }
         ui.horizontal_centered(|ui| {
             ui.add_space(TITLE_LEFT_PAD);
+            // Window buttons the desktop puts at the left end (a GNOME layout like `close:`).
+            if app.window_controls {
+                ui.add_space(caption_layout(app).left.len() as f32 * CONTROL_W);
+            }
             // AutoSave toggle (saves after each change when the workbook has a file).
             ui.label(egui::RichText::new(app.ui.language.tr("AutoSave")).font(theme::ui_font(12.5)).color(t.text_dim));
             let on = app.ui.autosave;
@@ -121,7 +125,7 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
             let left_end = ui.min_rect().right();
             let right = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if app.window_controls {
-                    ui.add_space(3.0 * CONTROL_W);
+                    ui.add_space(caption_layout(app).right.len() as f32 * CONTROL_W);
                 }
                 ui.add_space(8.0);
                 let __k = icon_button(ui, Icon::Search, t.text_dim, "Search commands", vec2(28.0, ch));
@@ -216,6 +220,11 @@ pub const CONTROL_W: f32 = 46.0;
 const CONTROL_TITLE_H: f32 = 38.0;
 const RESIZE_BAND: f32 = 5.0;
 
+/// The window buttons the title bar draws and where: the desktop's layout, else all three on the right.
+fn caption_layout(app: &SheetApp) -> craft_window::Layout {
+    app.window_captions.as_ref().map_or_else(craft_window::Layout::default, |captions| captions.layout.clone())
+}
+
 /// Draw application controls and edge resizing for frameless windows.
 pub fn window_frame(app: &mut SheetApp, ctx: &egui::Context) {
     if !app.window_controls {
@@ -227,64 +236,83 @@ pub fn window_frame(app: &mut SheetApp, ctx: &egui::Context) {
     }
     let t = Tokens::get(ctx);
     let screen = ctx.content_rect();
-    let controls = egui::Rect::from_min_size(egui::pos2(screen.max.x - 3.0 * CONTROL_W, screen.min.y), egui::vec2(3.0 * CONTROL_W, CONTROL_TITLE_H));
-    egui::Area::new(egui::Id::unique("gc_window_controls")).order(egui::Order::Foreground).fixed_pos(controls.min).show(ctx, |ui| {
-        ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
-        ui.horizontal(|ui| {
-            for kind in ["minimize", "maximize", "close"] {
-                let (r, resp) = ui.allocate_exact_size(egui::vec2(CONTROL_W, CONTROL_TITLE_H), egui::Sense::click());
-                let label = app.ui.language.tr(match kind {
-                    "minimize" => "Minimize",
-                    "maximize" if maximized => "Restore Down",
-                    "maximize" => "Maximize",
-                    _ => "Close",
+    let layout = caption_layout(app);
+    // Each end of the bar draws its own buttons, in the order the desktop lays them out.
+    let ends = [(layout.left, screen.min.x), (layout.right.clone(), screen.max.x - layout.right.len() as f32 * CONTROL_W)];
+    let mut controls_rects = Vec::new();
+    for (end, (buttons, x)) in ends.into_iter().enumerate() {
+        if buttons.is_empty() {
+            continue;
+        }
+        let width = buttons.len() as f32 * CONTROL_W;
+        let controls = egui::Rect::from_min_size(egui::pos2(x, screen.min.y), egui::vec2(width, CONTROL_TITLE_H));
+        controls_rects.push(controls);
+        egui::Area::new(egui::Id::unique(if end == 0 { "gc_window_controls_left" } else { "gc_window_controls" }))
+            .order(egui::Order::Foreground)
+            .fixed_pos(controls.min)
+            .show(ctx, |ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
+                ui.horizontal(|ui| {
+                    for button in buttons {
+                        let kind = match button {
+                            craft_window::Button::Minimize => "minimize",
+                            craft_window::Button::Maximize => "maximize",
+                            _ => "close",
+                        };
+                        let (r, resp) = ui.allocate_exact_size(egui::vec2(CONTROL_W, CONTROL_TITLE_H), egui::Sense::click());
+                        let label = app.ui.language.tr(match kind {
+                            "minimize" => "Minimize",
+                            "maximize" if maximized => "Restore Down",
+                            "maximize" => "Maximize",
+                            _ => "Close",
+                        });
+                        let hot = resp.hovered() || resp.is_pointer_button_down_on();
+                        if hot {
+                            ui.painter().rect_filled(
+                                r,
+                                0.0,
+                                if kind == "close" {
+                                    egui::Color32::from_rgb(0xC4, 0x2B, 0x1C)
+                                } else if resp.is_pointer_button_down_on() {
+                                    t.pressed
+                                } else {
+                                    t.hover
+                                },
+                            );
+                        }
+                        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+                        let m = r.center();
+                        let stroke = egui::Stroke::new(1.0, if kind == "close" && hot { egui::Color32::WHITE } else { t.text });
+                        match kind {
+                            "minimize" => {
+                                ui.painter().line_segment([egui::pos2(m.x - 5.0, m.y), egui::pos2(m.x + 5.0, m.y)], stroke);
+                            }
+                            "maximize" if maximized => {
+                                let front = egui::Rect::from_min_size(egui::pos2(m.x - 5.0, m.y - 3.0), egui::vec2(8.0, 8.0));
+                                ui.painter().rect_stroke(front, 0.0, stroke, egui::StrokeKind::Inside);
+                                ui.painter().line_segment([egui::pos2(m.x - 3.0, m.y - 5.0), egui::pos2(m.x + 5.0, m.y - 5.0)], stroke);
+                                ui.painter().line_segment([egui::pos2(m.x + 5.0, m.y - 5.0), egui::pos2(m.x + 5.0, m.y + 3.0)], stroke);
+                            }
+                            "maximize" => {
+                                ui.painter().rect_stroke(r.shrink(15.0), 0.0, stroke, egui::StrokeKind::Inside);
+                            }
+                            _ => {
+                                ui.painter().line_segment([m - egui::vec2(5.0, 5.0), m + egui::vec2(5.0, 5.0)], stroke);
+                                ui.painter().line_segment([m + egui::vec2(5.0, -5.0), m - egui::vec2(5.0, -5.0)], stroke);
+                            }
+                        }
+                        if resp.on_hover_text(label).clicked() {
+                            match kind {
+                                "minimize" => app.run_or_alert("ui.window.minimize", json!({})),
+                                "maximize" => app.run_or_alert("ui.window.maximize", json!({"on": !maximized})),
+                                "close" => app.run_or_alert("ui.window.close", json!({})),
+                                _ => {}
+                            }
+                        }
+                    }
                 });
-                let hot = resp.hovered() || resp.is_pointer_button_down_on();
-                if hot {
-                    ui.painter().rect_filled(
-                        r,
-                        0.0,
-                        if kind == "close" {
-                            egui::Color32::from_rgb(0xC4, 0x2B, 0x1C)
-                        } else if resp.is_pointer_button_down_on() {
-                            t.pressed
-                        } else {
-                            t.hover
-                        },
-                    );
-                }
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
-                let m = r.center();
-                let stroke = egui::Stroke::new(1.0, if kind == "close" && hot { egui::Color32::WHITE } else { t.text });
-                match kind {
-                    "minimize" => {
-                        ui.painter().line_segment([egui::pos2(m.x - 5.0, m.y), egui::pos2(m.x + 5.0, m.y)], stroke);
-                    }
-                    "maximize" if maximized => {
-                        let front = egui::Rect::from_min_size(egui::pos2(m.x - 5.0, m.y - 3.0), egui::vec2(8.0, 8.0));
-                        ui.painter().rect_stroke(front, 0.0, stroke, egui::StrokeKind::Inside);
-                        ui.painter().line_segment([egui::pos2(m.x - 3.0, m.y - 5.0), egui::pos2(m.x + 5.0, m.y - 5.0)], stroke);
-                        ui.painter().line_segment([egui::pos2(m.x + 5.0, m.y - 5.0), egui::pos2(m.x + 5.0, m.y + 3.0)], stroke);
-                    }
-                    "maximize" => {
-                        ui.painter().rect_stroke(r.shrink(15.0), 0.0, stroke, egui::StrokeKind::Inside);
-                    }
-                    _ => {
-                        ui.painter().line_segment([m - egui::vec2(5.0, 5.0), m + egui::vec2(5.0, 5.0)], stroke);
-                        ui.painter().line_segment([m + egui::vec2(5.0, -5.0), m - egui::vec2(5.0, -5.0)], stroke);
-                    }
-                }
-                if resp.on_hover_text(label).clicked() {
-                    match kind {
-                        "minimize" => app.run_or_alert("ui.window.minimize", json!({})),
-                        "maximize" => app.run_or_alert("ui.window.maximize", json!({"on": !maximized})),
-                        "close" => app.run_or_alert("ui.window.close", json!({})),
-                        _ => {}
-                    }
-                }
-            }
-        });
-    });
+            });
+    }
     if maximized {
         return;
     }
@@ -308,7 +336,7 @@ pub fn window_frame(app: &mut SheetApp, ctx: &egui::Context) {
     };
     if let Some(dir) = dir
         && ctx.input(|i| i.pointer.primary_pressed())
-        && !controls.contains(pos)
+        && !controls_rects.iter().any(|r| r.contains(pos))
     {
         let direction = match dir {
             egui::ResizeDirection::North => "north",

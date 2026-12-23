@@ -725,7 +725,19 @@ fn main() -> eframe::Result<()> {
     }
     // Linux/BSD: Excel's layout — no window-manager title bar above ours; our title bar carries the
     // window controls. `GRIDCRAFT_SYSTEM_TITLEBAR=1` keeps the system frame.
-    app.window_controls = cfg!(not(any(target_os = "macos", target_os = "windows"))) && std::env::var_os("GRIDCRAFT_SYSTEM_TITLEBAR").is_none();
+    // The desktop decides like in Tinta PDF (`craft_window::policy`): its own caption style and button order; a tiling
+    // window manager keeps the system frame. `GRIDCRAFT_TITLEBAR=system` (or the older `GRIDCRAFT_SYSTEM_TITLEBAR=1`)
+    // keeps the system frame everywhere.
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        use craft_window::policy::{Frame, TitleBarPref, decide_for};
+        let pref = if std::env::var_os("GRIDCRAFT_SYSTEM_TITLEBAR").is_some() { TitleBarPref::System } else { TitleBarPref::Integrated };
+        let decision = decide_for(craft_window::Prefix::new("GRIDCRAFT"), craft_window::desktop::Backend::from_env(), pref);
+        if let Frame::Integrated(captions) = decision.frame {
+            app.window_controls = true;
+            app.window_captions = Some(captions);
+        }
+    }
     // The window carries its channel's name and OS app id: a nightly window is never mistaken for
     // the stable one by a dock, a window manager rule or the taskbar (Windows AUMID above). A
     // Flatpak package carries its own id instead, which is what its .desktop file and portal name.
