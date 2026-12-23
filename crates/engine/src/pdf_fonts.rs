@@ -156,6 +156,10 @@ fn font_dirs() -> Vec<PathBuf> {
             dirs.push(home.join(".local").join("share").join("fonts"));
             dirs.push(home.join(".fonts"));
         }
+        // In a Flatpak sandbox the system fonts are under /run/host; /usr/share/fonts is the runtime's.
+        for host in ["/run/host/fonts", "/run/host/local-fonts", "/run/host/user-fonts"] {
+            dirs.push(PathBuf::from(host));
+        }
         dirs.push(PathBuf::from("/usr/local/share/fonts"));
         dirs.push(PathBuf::from("/usr/share/fonts"));
     }

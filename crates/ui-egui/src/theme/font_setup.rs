@@ -296,7 +296,17 @@ pub(super) fn candidates(role: &str) -> Vec<(String, u32)> {
     let mac_sup = "/System/Library/Fonts/Supplemental";
     let win = std::env::var("WINDIR").map(|w| format!("{w}\\Fonts")).unwrap_or_else(|_| "C:\\Windows\\Fonts".into());
     // ChromeOS's Linux container (Crostini) mounts the host's fonts under `chromeos/` (#1762).
-    let lin = ["/usr/share/fonts/truetype", "/usr/share/fonts", "/usr/local/share/fonts", "/usr/share/fonts/TTF", "/usr/share/fonts/chromeos"];
+    // In a Flatpak sandbox the system fonts are under /run/host; /usr/share/fonts is the runtime's.
+    let lin = [
+        "/run/host/fonts",
+        "/run/host/local-fonts",
+        "/run/host/user-fonts",
+        "/usr/share/fonts/truetype",
+        "/usr/share/fonts",
+        "/usr/local/share/fonts",
+        "/usr/share/fonts/TTF",
+        "/usr/share/fonts/chromeos",
+    ];
     let mut v: Vec<(String, u32)> = Vec::new();
     let mut add = |s: String, i: u32| v.push((s, i));
     match role {
