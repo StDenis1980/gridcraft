@@ -498,6 +498,13 @@ fn paint_panes(input: PanesInput<'_>, cf: &mut CfCache, label_hit: &mut LabelHit
     quads
 }
 
+/// The scroll after the thumb moved by `delta_y` pixels of a track with `travel` pixels of room, for a
+/// scrollable `extent`. The pointer may keep going past the end of the track while the thumb is held, so
+/// the result stops at the ends: otherwise a few pixels of overshoot are worth thousands of rows.
+fn dragged_scroll(scroll: f32, delta_y: f32, travel: f32, extent: f32) -> f32 {
+    (scroll + delta_y / travel * extent).clamp(0.0, extent)
+}
+
 /// The worksheet is painted virtually, so it needs its own scrollbar rather than a
 /// ScrollArea containing all million rows. Keep the scroll extent stable during a drag.
 fn vertical_scrollbar(app: &mut SheetApp, ui: &mut egui::Ui, sh: &Sheet, geo: &Geo, track_x: (f32, f32), limit: f32, t: &Tokens) {
@@ -529,7 +536,7 @@ fn vertical_scrollbar(app: &mut SheetApp, ui: &mut egui::Ui, sh: &Sheet, geo: &G
     ui.painter().rect_filled(thumb, 4.0, if resp.hovered() || resp.dragged() { t.text_dim } else { t.text_disabled });
     let mut next = scroll;
     if resp.dragged() && travel > 0.0 {
-        next += resp.drag_delta().y / travel * extent;
+        next = dragged_scroll(scroll, resp.drag_delta().y, travel, extent);
     } else if resp.clicked()
         && let Some(p) = resp.interact_pointer_pos()
     {
@@ -1332,5 +1339,24 @@ mod page_break_tests {
         assert!((vertical[0].y - (geo.cells.top() + 4.0)).abs() < 0.15, "{:?} vs {}", vertical[0], geo.cells.top());
         let phase = (vertical[0].y - full_top) % (BREAK_DASH + BREAK_GAP);
         assert!(phase.abs() < 0.15 || (BREAK_DASH + BREAK_GAP - phase).abs() < 0.15, "phase {phase}");
+    }
+}
+
+#[cfg(test)]
+mod scrollbar_drag_tests {
+    use super::dragged_scroll;
+
+    /// Holding the thumb and moving the pointer on past the end of the track stops at the end of the
+    /// data, not thousands of rows after it; and moving back before the start stops at the top.
+    #[test]
+    fn dragging_past_the_ends_of_the_track_stops_at_the_ends() {
+        let (travel, extent) = (600.0, 3_000_000.0);
+        assert!(dragged_scroll(0.0, 20.0, travel, extent) > 0.0, "a drag inside the track moves it");
+        let mut scroll = 0.0;
+        for _ in 0..40 {
+            scroll = dragged_scroll(scroll, 20.0, travel, extent);
+        }
+        assert!(scroll <= extent, "{scroll} is past the end");
+        assert!(dragged_scroll(scroll, -10_000.0, travel, extent) >= 0.0);
     }
 }
