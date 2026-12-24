@@ -2091,6 +2091,25 @@ fn saving_reports_an_excluded_mark_the_format_drops() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A file that had slicers or timelines, which GridCraft cannot keep: saving it, as .xlsx or in
+/// GridCraft's own format, says it removes them rather than dropping them without a word.
+#[test]
+fn saving_says_that_slicers_and_timelines_are_removed() {
+    let dir = std::env::temp_dir().join(format!("gridcraft-unkept-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let at = |name: &str| dir.join(name).to_string_lossy().into_owned();
+    let mut s = s();
+    s.execute("cell.set", json!({"cell": "A1", "input": "one"})).unwrap();
+    assert!(s.execute("file.saveAs", json!({"path": at("plain.xlsx")})).unwrap().get("warnings").is_none());
+    std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).unkept_content = vec!["slicers".into(), "timelines".into()];
+    for path in ["a.xlsx", "a.json"] {
+        let saved = s.execute("file.saveAs", json!({"path": at(path)})).unwrap();
+        let said = saved["warnings"][0].as_str().unwrap_or_default();
+        assert!(said.contains("slicers") && said.contains("timelines"), "{path}: {saved}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn preview_ranges(s: &mut Session, p: Json) -> Vec<String> {
     let r = s.execute("file.printPreview", p).unwrap();
     r["pageList"].as_array().unwrap().iter().map(|pg| pg["range"].as_str().unwrap().to_string()).collect()

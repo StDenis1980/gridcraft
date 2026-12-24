@@ -537,6 +537,10 @@ pub struct Workbook {
     /// workbook never had one. Not in JSON.
     #[serde(skip)]
     pub dropped_model: Option<crate::preserved::DroppedPart>,
+    /// Kinds of content the file had that GridCraft cannot keep (`"slicers"`, `"timelines"`), so a save
+    /// can say that it removes them. Empty when nothing was lost. Not in JSON.
+    #[serde(skip)]
+    pub unkept_content: Vec<String>,
     /// The folder the workbook was read from, which relative paths to linked workbooks in
     /// `preserved` are relative to. Saving into another folder rewrites them from there. Not in JSON.
     #[serde(skip)]
@@ -883,6 +887,7 @@ impl Workbook {
             preserved_table_styles: None,
             phonetics: vec![],
             vba_project: None,
+            unkept_content: Vec::new(),
             csv_delimiter: None,
             macros: crate::macros::Macros::default(),
             macros_read: vec![],
