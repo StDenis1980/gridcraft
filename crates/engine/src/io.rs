@@ -65,7 +65,12 @@ pub const DECRYPTED_NOTICE: &str =
 
 /// The first open warning of an .xls workbook opened with its password. A save writes .xlsx, which
 /// is not encrypted, and the password is not kept.
-pub const XLS_DECRYPTED_NOTICE: &str = "This .xls workbook was password-protected. GridCraft did not keep the password, so saving it does not protect the file; File › Info › Encrypt with Password adds one.";
+pub fn xls_decrypted_notice() -> String {
+    format!(
+        "This .xls workbook was password-protected. {} did not keep the password, so saving it does not protect the file; File › Info › Encrypt with Password adds one.",
+        crate::brand::NAME
+    )
+}
 
 /// How the open warning about Google Sheets formulas that kept their saved values begins.
 pub use gridcraft_xlsx::GOOGLE_SHEETS_ADVISORY_PREFIX;
@@ -338,7 +343,7 @@ fn read_plain(name: &str, bytes: &[u8], csv_as_text: bool, xls_password: Option<
         })?;
         let mut warnings = report.warnings;
         if encrypted {
-            warnings.insert(0, XLS_DECRYPTED_NOTICE.into());
+            warnings.insert(0, xls_decrypted_notice());
         }
         return Ok((wb, warnings));
     }
