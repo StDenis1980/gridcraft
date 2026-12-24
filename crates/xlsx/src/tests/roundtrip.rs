@@ -3000,3 +3000,19 @@ fn filter_mode_roundtrips_without_criteria() {
     let sh = back.sheet(0).unwrap();
     assert!(sh.filter_mode && sh.is_row_filtered(2));
 }
+
+/// A sheet AutoFilter is written with the hidden `_FilterDatabase` name that Excel writes beside
+/// it and that LibreOffice needs to show the filter buttons; reading it back adds no user name.
+#[test]
+fn sheet_autofilter_gets_the_hidden_filter_database_name() {
+    let mut wb = Workbook::new();
+    wb.sheet_mut(0).unwrap().autofilter = Some(AutoFilter { range: rr("A1:C5"), criteria: vec![] });
+    let bytes = write_xlsx(&wb).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    let mut xml = String::new();
+    z.by_name("xl/workbook.xml").unwrap().read_to_string(&mut xml).unwrap();
+    assert!(xml.contains("name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\""), "{xml}");
+    let (back, _) = read_xlsx(&bytes).unwrap();
+    assert!(back.names.iter().all(|n| !n.name.contains("FilterDatabase")), "{:?}", back.names);
+    assert_eq!(back.sheet(0).unwrap().autofilter.as_ref().map(|a| a.range), Some(rr("A1:C5")));
+}

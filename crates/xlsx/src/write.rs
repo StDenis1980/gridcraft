@@ -681,6 +681,17 @@ fn write_defined_names(wb: &Workbook, kept: &crate::passthrough::WorkbookKept, c
                 abs_range(pa)
             );
         }
+        // Excel writes a hidden `_FilterDatabase` name for every sheet AutoFilter and other
+        // readers (LibreOffice among them) need it to show the filter buttons.
+        if let Some(af) = sheet.autofilter.as_ref().filter(|af| !sheet.tables.iter().any(|t| t.range.intersects(&af.range))) {
+            let _ = write!(
+                names,
+                "<definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"{}\" hidden=\"1\">{}!{}</definedName>",
+                kept.file_index(i),
+                esc(&q),
+                abs_range(&af.range)
+            );
+        }
         let mut titles = vec![];
         if let Some((c0, c1)) = sheet.print.title_cols {
             titles.push(format!("{q}!{}", abs_range(&RangeRef::cols(c0.min(c1), c0.max(c1)))));
