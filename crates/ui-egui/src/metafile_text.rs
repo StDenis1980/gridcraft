@@ -25,11 +25,15 @@ const DEFAULT_EM: f64 = 12.0;
 const FALLBACKS: [&str; 6] = ["Arial", "Liberation Sans", "Segoe UI", "DejaVu Sans", "FreeSans", "Noto Sans"];
 /// A glyph outline with more elements than this is not drawn.
 const MAX_ELEMENTS: usize = 10_000;
+/// Characters drawn in one picture; a picture that asks for more stops drawing text at that point.
+const MAX_CHARS_PER_PICTURE: usize = 20_000;
 
 /// Font files read so far, so a picture with many strings reads each file once.
 #[derive(Default)]
 pub(crate) struct FontCache {
     files: HashMap<PathBuf, Option<Arc<Vec<u8>>>>,
+    /// Characters already drawn in this picture.
+    drawn: usize,
 }
 
 impl FontCache {
@@ -75,9 +79,21 @@ impl OutlinePen for Pen {
     }
 }
 
+/// Counts `count` more characters against the picture's budget; `false` when it would go over.
+fn take_budget(drawn: &mut usize, count: usize) -> bool {
+    if drawn.saturating_add(count) > MAX_CHARS_PER_PICTURE {
+        // Spent for good: later strings are refused even when they are short.
+        *drawn = MAX_CHARS_PER_PICTURE;
+        return false;
+    }
+    *drawn += count;
+    true
+}
+
 /// Draws `t`; `m` maps its text space to the output. Nothing is drawn when no font can be found.
 pub(crate) fn draw_text(ctx: &mut RenderContext, cache: &mut FontCache, t: &Text, m: Affine, rgba: impl Fn([u8; 4]) -> peniko::Color) {
-    if t.font.charset == SYMBOL_CHARSET || t.text.is_empty() || t.text.chars().count() > 4096 {
+    let count = t.text.chars().count();
+    if t.font.charset == SYMBOL_CHARSET || count == 0 || count > 4096 || !take_budget(&mut cache.drawn, count) {
         return;
     }
     let (bold, italic) = (t.font.weight >= 600, t.font.italic);
@@ -178,6 +194,7 @@ pub(crate) fn draw_text(ctx: &mut RenderContext, cache: &mut FontCache, t: &Text
 
 #[cfg(test)]
 mod tests {
+    use super::take_budget;
     use crate::metafile_raster::rasterize;
 
     fn h16(v: i32) -> Vec<u8> {
@@ -242,6 +259,20 @@ mod tests {
         assert!(inked(&many) > inked(&one) * 3);
         let big = rasterize(&wmf_with_text(b"I", -80), 400).expect("drawn");
         assert!(inked(&big) > inked(&one), "a larger font covers more");
+    }
+
+    #[test]
+    fn a_picture_stops_drawing_text_after_its_character_budget() {
+        let mut drawn = 0;
+        let mut allowed = 0;
+        for _ in 0..100 {
+            if take_budget(&mut drawn, 1_000) {
+                allowed += 1;
+            }
+        }
+        assert!(allowed > 0, "the first strings are drawn");
+        assert!(allowed < 100, "later strings are refused once the budget is spent");
+        assert!(!take_budget(&mut drawn, 1), "and it stays spent");
     }
 
     #[test]
