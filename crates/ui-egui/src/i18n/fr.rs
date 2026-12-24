@@ -3,6 +3,33 @@
 /// Returns the French translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Modifier les raccourcis clavier",
+        "Click Change, then press the keys you want. Esc cancels." => "Cliquez sur « Modifier », puis appuyez sur les touches voulues. Échap annule.",
+        "Export and import settings" => "Exporter et importer les paramètres",
+        "Export settings…" => "Exporter les paramètres…",
+        "Import settings…" => "Importer les paramètres…",
+        "Keyboard shortcuts" => "Raccourcis clavier",
+        "No key" => "Aucune touche",
+        "Press the new keys…" => "Appuyez sur les nouvelles touches…",
+        "Reset" => "Réinitialiser",
+        "Reset all" => "Tout réinitialiser",
+        "Search" => "Rechercher",
+        "Settings loaded." => "Paramètres chargés.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Paramètres chargés ; {n} valeurs ne convenaient pas et sont restées telles quelles."
+        }
+        "Settings saved to {file}." => "Paramètres enregistrés dans {file}.",
+        "The settings could not be saved: {error}" => "Impossible d'enregistrer les paramètres : {error}",
+        "The settings were not loaded: {error}" => "Les paramètres n'ont pas été chargés : {error}",
+        "Use it here" => "L'utiliser ici",
+        "{key} already belongs to {action}." => "{key} est déjà attribué à « {action} ».",
+        "is password-protected. Enter its password to open it." => "est protégé par un mot de passe. Saisissez-le pour l'ouvrir.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Le mot de passe est incorrect. Vérifiez que le verrouillage des majuscules est désactivé, puis réessayez."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "est réservé par son auteur. Saisissez le mot de passe pour le modifier, ou ouvrez-le en lecture seule."
+        }
         "Agent Control (MCP)…" => "Contrôle par agents (MCP)…",
         "Cells…" => "Cellules…",
         "Check for Updates…" => "Rechercher des mises à jour…",

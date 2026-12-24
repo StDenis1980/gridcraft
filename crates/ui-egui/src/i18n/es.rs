@@ -5,6 +5,33 @@
 /// Returns the Spanish translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Cambiar métodos abreviados de teclado",
+        "Click Change, then press the keys you want. Esc cancels." => "Haga clic en «Cambiar» y pulse las teclas que quiera. Esc cancela.",
+        "Export and import settings" => "Exportar e importar configuración",
+        "Export settings…" => "Exportar configuración…",
+        "Import settings…" => "Importar configuración…",
+        "Keyboard shortcuts" => "Métodos abreviados de teclado",
+        "No key" => "Sin tecla",
+        "Press the new keys…" => "Pulse las nuevas teclas…",
+        "Reset" => "Restablecer",
+        "Reset all" => "Restablecer todo",
+        "Search" => "Buscar",
+        "Settings loaded." => "Configuración cargada.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Configuración cargada; {n} valores no encajaban y se dejaron como estaban."
+        }
+        "Settings saved to {file}." => "Configuración guardada en {file}.",
+        "The settings could not be saved: {error}" => "No se pudo guardar la configuración: {error}",
+        "The settings were not loaded: {error}" => "No se cargó la configuración: {error}",
+        "Use it here" => "Usarla aquí",
+        "{key} already belongs to {action}." => "{key} ya está asignada a «{action}».",
+        "is password-protected. Enter its password to open it." => "está protegido con contraseña. Escriba la contraseña para abrirlo.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "La contraseña no es correcta. Compruebe que la tecla Bloq Mayús esté desactivada e inténtelo de nuevo."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "está reservado por su autor. Escriba la contraseña para modificarlo o ábralo como solo lectura."
+        }
         "Quit {name}" => "Salir de {name}",
         "About {name}" => "Acerca de {name}",
         "Agent Control (MCP)…" => "Control por agentes (MCP)…",

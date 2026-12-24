@@ -1,6 +1,33 @@
 /// Returns the Polish translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Zmień skróty klawiszowe",
+        "Click Change, then press the keys you want. Esc cancels." => "Kliknij „Zmień”, a następnie naciśnij wybrane klawisze. Esc anuluje.",
+        "Export and import settings" => "Eksport i import ustawień",
+        "Export settings…" => "Eksportuj ustawienia…",
+        "Import settings…" => "Importuj ustawienia…",
+        "Keyboard shortcuts" => "Skróty klawiszowe",
+        "No key" => "Brak klawisza",
+        "Press the new keys…" => "Naciśnij nowe klawisze…",
+        "Reset" => "Resetuj",
+        "Reset all" => "Resetuj wszystko",
+        "Search" => "Szukaj",
+        "Settings loaded." => "Wczytano ustawienia.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Wczytano ustawienia; {n} wartości nie pasowało i pozostawiono je bez zmian."
+        }
+        "Settings saved to {file}." => "Zapisano ustawienia w {file}.",
+        "The settings could not be saved: {error}" => "Nie można zapisać ustawień: {error}",
+        "The settings were not loaded: {error}" => "Nie wczytano ustawień: {error}",
+        "Use it here" => "Użyj tutaj",
+        "{key} already belongs to {action}." => "{key} jest już przypisany do „{action}”.",
+        "is password-protected. Enter its password to open it." => "jest chroniony hasłem. Wpisz hasło, aby go otworzyć.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Hasło jest nieprawidłowe. Sprawdź, czy klawisz Caps Lock jest wyłączony, i spróbuj ponownie."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "jest zarezerwowany przez autora. Wpisz hasło, aby go zmodyfikować, lub otwórz go tylko do odczytu."
+        }
         "Agent Control (MCP)…" => "Sterowanie agentami (MCP)…",
         "Cells…" => "Komórki…",
         "Check for Updates…" => "Sprawdź aktualizacje…",

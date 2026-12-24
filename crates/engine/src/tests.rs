@@ -7226,7 +7226,8 @@ fn a_password_protected_xls_opens_with_its_password_and_does_not_keep_it() {
     assert!(s.documents().is_empty());
 
     let r = open(&mut s, Some(PW)).unwrap();
-    assert_eq!(r["warnings"][0], crate::io::XLS_DECRYPTED_NOTICE);
+    assert_eq!(r["warnings"][0], crate::io::xls_decrypted_notice());
+    assert!(r["warnings"][0].as_str().unwrap_or_default().contains(crate::brand::NAME), "the notice names the product by its brand name");
     assert_eq!(v(&s, "B1"), Value::Number(42.0));
     // A save writes .xlsx and has no password to protect it with: none is kept.
     assert!(s.doc().unwrap().password.is_none());

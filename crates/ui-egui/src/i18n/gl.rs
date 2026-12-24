@@ -3,6 +3,33 @@
 
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Cambiar os atallos de teclado",
+        "Click Change, then press the keys you want. Esc cancels." => "Prema en «Cambiar» e despois as teclas que queira. Esc cancela.",
+        "Export and import settings" => "Exportar e importar a configuración",
+        "Export settings…" => "Exportar a configuración…",
+        "Import settings…" => "Importar a configuración…",
+        "Keyboard shortcuts" => "Atallos de teclado",
+        "No key" => "Sen tecla",
+        "Press the new keys…" => "Prema as teclas novas…",
+        "Reset" => "Restablecer",
+        "Reset all" => "Restablecer todo",
+        "Search" => "Buscar",
+        "Settings loaded." => "Configuración cargada.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Configuración cargada; {n} valores non encaixaban e quedaron como estaban."
+        }
+        "Settings saved to {file}." => "Configuración gardada en {file}.",
+        "The settings could not be saved: {error}" => "Non se puido gardar a configuración: {error}",
+        "The settings were not loaded: {error}" => "Non se cargou a configuración: {error}",
+        "Use it here" => "Usala aquí",
+        "{key} already belongs to {action}." => "{key} xa está asignada a «{action}».",
+        "is password-protected. Enter its password to open it." => "está protexido con contrasinal. Escriba o contrasinal para abrilo.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "O contrasinal non é correcto. Comprobe que o bloqueo de maiúsculas estea desactivado e inténteo de novo."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "está reservado polo seu autor. Escriba o contrasinal para modificalo ou ábrao só para lectura."
+        }
         "Agent Control (MCP)…" => "Control por axentes (MCP)…",
         "Cells…" => "Celas…",
         "Check for Updates…" => "Buscar actualizacións…",
