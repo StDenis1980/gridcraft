@@ -7206,6 +7206,34 @@ fn encrypted_workbooks_open_with_their_password() {
     assert!(!journal.contains(PW), "the password never reaches the journal");
 }
 
+#[test]
+fn a_password_protected_xls_opens_with_its_password_and_does_not_keep_it() {
+    const PW: &str = "synthetic-xls-pw-3317";
+    let b64 = crate::io::base64_encode(&gridcraft_xlsx::testing::password_protected_xls(&[&["Fact", "42"]], PW));
+    let open = |s: &mut Session, password: Option<&str>| {
+        let mut p = json!({"name": "Old.xls", "base64": b64});
+        if let Some(pw) = password {
+            p["password"] = json!(pw);
+        }
+        s.execute("file.open", p)
+    };
+    let mut s = Session::new();
+    let err = open(&mut s, None).unwrap_err().to_string();
+    assert!(err.contains(crate::io::PASSWORD_REQUIRED) && err.contains("Old.xls"), "{err}");
+    assert!(s.take_ui_requests().is_empty(), "programmatic calls never open dialogs");
+    let err = open(&mut s, Some("not-it")).unwrap_err().to_string();
+    assert!(err.contains(crate::io::WRONG_PASSWORD) && !err.contains("not-it"), "{err}");
+    assert!(s.documents().is_empty());
+
+    let r = open(&mut s, Some(PW)).unwrap();
+    assert_eq!(r["warnings"][0], crate::io::XLS_DECRYPTED_NOTICE);
+    assert_eq!(v(&s, "B1"), Value::Number(42.0));
+    // A save writes .xlsx and has no password to protect it with: none is kept.
+    assert!(s.doc().unwrap().password.is_none());
+    let journal = serde_json::to_string(&s.journal).unwrap();
+    assert!(!journal.contains(PW), "the password never reaches the journal");
+}
+
 /// A fresh temp folder for a native-only file test.
 #[cfg(not(target_arch = "wasm32"))]
 fn encrypted_temp_dir(tag: &str) -> std::path::PathBuf {
