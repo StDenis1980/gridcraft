@@ -92,6 +92,26 @@ impl<'a> Package<'a> {
         self.opc.has(part)
     }
 
+    /// What the package has that GridCraft cannot keep at all: slicers and timelines name PivotTable cache
+    /// ids and item numbers it rewrites, so they are dropped. Saving says so instead of staying silent.
+    pub fn unkept_content(&self) -> Vec<String> {
+        let mut found: Vec<String> = Vec::new();
+        for (prefix, what) in
+            [("xl/slicers/", "slicers"), ("xl/slicerCaches/", "slicers"), ("xl/timelines/", "timelines"), ("xl/timelineCaches/", "timelines")]
+        {
+            if self.has_part_under(prefix) && !found.iter().any(|w| w == what) {
+                found.push(what.to_string());
+            }
+        }
+        found
+    }
+
+    /// Whether any part's (normalized) name starts with `prefix`, compared without case.
+    pub fn has_part_under(&self, prefix: &str) -> bool {
+        let prefix = prefix.trim_start_matches('/').to_ascii_lowercase();
+        self.opc.names().into_iter().any(|n| n.trim_start_matches('/').to_ascii_lowercase().starts_with(&prefix))
+    }
+
     /// A part's unpacked size, read from the zip directory without decompressing it; `None` when
     /// the package has no such part.
     pub fn part_size(&self, part: &str) -> Option<u64> {
