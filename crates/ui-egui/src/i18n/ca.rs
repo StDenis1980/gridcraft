@@ -4,6 +4,33 @@
 
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Canvia les dreceres de teclat",
+        "Click Change, then press the keys you want. Esc cancels." => "Feu clic a «Canvia» i premeu les tecles que vulgueu. Esc cancel·la.",
+        "Export and import settings" => "Exporta i importa la configuració",
+        "Export settings…" => "Exporta la configuració…",
+        "Import settings…" => "Importa la configuració…",
+        "Keyboard shortcuts" => "Dreceres de teclat",
+        "No key" => "Cap tecla",
+        "Press the new keys…" => "Premeu les tecles noves…",
+        "Reset" => "Restableix",
+        "Reset all" => "Restableix-ho tot",
+        "Search" => "Cerca",
+        "Settings loaded." => "Configuració carregada.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Configuració carregada; {n} valors no encaixaven i es van deixar tal com estaven."
+        }
+        "Settings saved to {file}." => "Configuració desada a {file}.",
+        "The settings could not be saved: {error}" => "No s'ha pogut desar la configuració: {error}",
+        "The settings were not loaded: {error}" => "No s'ha carregat la configuració: {error}",
+        "Use it here" => "Usa-la aquí",
+        "{key} already belongs to {action}." => "{key} ja està assignada a «{action}».",
+        "is password-protected. Enter its password to open it." => "està protegit amb contrasenya. Escriviu la contrasenya per obrir-lo.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "La contrasenya no és correcta. Comproveu que el bloqueig de majúscules estigui desactivat i torneu-ho a provar."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "està reservat pel seu autor. Escriviu la contrasenya per modificar-lo o obriu-lo en mode de només lectura."
+        }
         "Agent Control (MCP)…" => "Control per agents (MCP)…",
         "Cells…" => "Cel·les…",
         "Check for Updates…" => "Cerca actualitzacions…",

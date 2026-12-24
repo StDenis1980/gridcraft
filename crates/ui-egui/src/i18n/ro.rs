@@ -8,6 +8,32 @@
 /// Returns the Romanian translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Schimbă comenzile rapide de la tastatură",
+        "Click Change, then press the keys you want. Esc cancels." => "Faceți clic pe «Schimbă» și apăsați tastele dorite. Esc anulează.",
+        "Export and import settings" => "Exportă și importă setările",
+        "Export settings…" => "Exportă setările…",
+        "Import settings…" => "Importă setările…",
+        "Keyboard shortcuts" => "Comenzi rapide de la tastatură",
+        "No key" => "Nicio tastă",
+        "Press the new keys…" => "Apăsați tastele noi…",
+        "Reset" => "Resetează",
+        "Reset all" => "Resetează tot",
+        "Settings loaded." => "Setări încărcate.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Setări încărcate; {n} valori nu se potriveau și au rămas neschimbate."
+        }
+        "Settings saved to {file}." => "Setări salvate în {file}.",
+        "The settings could not be saved: {error}" => "Setările nu au putut fi salvate: {error}",
+        "The settings were not loaded: {error}" => "Setările nu au fost încărcate: {error}",
+        "Use it here" => "Folosește aici",
+        "{key} already belongs to {action}." => "{key} este deja atribuită pentru «{action}».",
+        "is password-protected. Enter its password to open it." => "este protejat prin parolă. Introduceți parola pentru a-l deschide.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Parola este incorectă. Verificați dacă Caps Lock este dezactivat și încercați din nou."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "este rezervat de autor. Introduceți parola pentru a-l modifica sau deschideți-l numai pentru citire."
+        }
         "Agent Control (MCP)…" => "Control prin agenți (MCP)…",
         "Cells…" => "Celule…",
         "Check for Updates…" => "Căutare actualizări…",

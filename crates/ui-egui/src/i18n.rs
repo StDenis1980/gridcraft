@@ -367,6 +367,13 @@ impl Language {
     pub(crate) fn tr_error(self, message: &str) -> String {
         let message = if message.starts_with("command `") { crate::clean_error(message) } else { message.to_owned() };
 
+        // The password messages name the file first ("'Old.xls' is password-protected. …"), so the file name
+        // stays and the rest, which the engine keeps as constants, is translated.
+        for tail in [gridcraft_engine::io::PASSWORD_REQUIRED, gridcraft_engine::io::MODIFY_PASSWORD_REQUIRED] {
+            if let Some(head) = message.strip_suffix(tail) {
+                return format!("{head}{}", self.tr(tail));
+            }
+        }
         let translated = self.tr(&message);
         let fallback = message.rsplit_once('|').map_or(message.as_str(), |(_, label)| label);
 
@@ -666,6 +673,9 @@ mod tests {
         // Errors drop the `command `id`:` prefix before translating; an untranslated one stays whole.
         assert_eq!(Language::PtBr.tr_error("command `chart`: Select a chart first."), Language::PtBr.tr("Select a chart first."));
         assert_eq!(Language::PtBr.tr_error("Sheet|Unknown failure"), "Sheet|Unknown failure");
+        // A password message keeps the file name and translates the rest.
+        let asked = Language::Es.tr_error(&format!("'Old.xls' {}", gridcraft_engine::io::PASSWORD_REQUIRED));
+        assert!(asked.starts_with("'Old.xls' ") && !asked.contains(gridcraft_engine::io::PASSWORD_REQUIRED), "{asked}");
         assert_eq!(Language::PtBr.tr_error("Printer Office: permission denied"), "Printer Office: permission denied");
         assert_eq!(Language::parse("xx"), None);
     }
