@@ -339,7 +339,7 @@ fn paint_cell_decorations(q: &QuadrantPaint<'_>, c: CellRef, rect: Rect, lk: &Lo
 const MAX_FILL_REPEATS: usize = 8192;
 
 fn paint_data_bar(p: &egui::Painter, rect: Rect, look: gridcraft_engine::cf::BarLook) {
-    let gridcraft_engine::cf::BarLook { start, end, rgb, gradient, axis } = look;
+    let gridcraft_engine::cf::BarLook { start, end, rgb, gradient, axis, border } = look;
     let inner = rect.width() - 4.0;
     let bar =
         Rect::from_min_size(pos2(rect.left() + 2.0 + inner * start, rect.top() + 2.0), vec2(inner * (end - start).max(0.0), rect.height() - 4.0));
@@ -359,9 +359,12 @@ fn paint_data_bar(p: &egui::Painter, rect: Rect, look: gridcraft_engine::cf::Bar
         mesh.add_triangle(i, i + 1, i + 2);
         mesh.add_triangle(i, i + 2, i + 3);
         p.add(mesh);
-        p.rect_stroke(bar, 0.0, Stroke::new(1.0, col), StrokeKind::Inside);
+        p.rect_stroke(bar, 0.0, Stroke::new(1.0, border.map_or(col, theme::color32)), StrokeKind::Inside);
     } else {
         p.rect_filled(bar, 0.0, col);
+        if let Some(b) = border {
+            p.rect_stroke(bar, 0.0, Stroke::new(1.0, theme::color32(b)), StrokeKind::Inside);
+        }
     }
 }
 

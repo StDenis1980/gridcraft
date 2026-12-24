@@ -5,7 +5,8 @@ use std::collections::{HashMap, HashSet};
 
 use gridcraft_core::{CellRef, RangeRef, Value, compare};
 use gridcraft_model::{
-    CfOperator, CfRule, CfValueKind, Color, CondFormat, DataBarAxis, PatternType, Sheet, Style, Table, Underline, Workbook, default_icon_thresholds,
+    CfOperator, CfRule, CfValueKind, Color, CondFormat, DataBarAxis, DataBarDirection, DataBarExt, PatternType, Sheet, Style, Table, Underline,
+    Workbook, default_icon_thresholds,
 };
 
 /// A data bar as drawn in one cell: the span `start..end` of the cell width (fractions 0..=1), its
@@ -17,6 +18,8 @@ pub struct BarLook {
     pub rgb: [u8; 3],
     pub gradient: bool,
     pub axis: Option<f32>,
+    /// Border colour, when the bar has a border.
+    pub border: Option<[u8; 3]>,
 }
 
 /// The span of a data bar for value `n` between the thresholds `lo` and `hi`, and the axis position.
@@ -44,6 +47,35 @@ fn bar_span(n: f64, lo: f64, hi: f64, axis: DataBarAxis) -> (f32, f32, Option<f3
     // The axis shows only when there is room on both sides of it.
     let axis_at = (zero > 0.0 && zero < 1.0).then_some(zero);
     (zero.min(p), zero.max(p), axis_at)
+}
+
+/// Applies the shortest and longest bar lengths (percent of the room the bar grows into) and the
+/// direction of `ext` to a span from [`bar_span`]. With an axis the room is the side of the axis the
+/// bar grows into, without one the whole width. A bar of no length stays none.
+fn shape_bar(span: (f32, f32, Option<f32>), axis: DataBarAxis, ext: &DataBarExt) -> (f32, f32, Option<f32>) {
+    let (mut start, mut end, mut at) = span;
+    if ext.min_length.is_some() || ext.max_length.is_some() {
+        let lo = f32::from(ext.min_length.unwrap_or(0)) / 100.0;
+        let hi = (f32::from(ext.max_length.unwrap_or(100)) / 100.0).max(lo);
+        let scale = |frac: f32| if frac > 0.0 { lo + (hi - lo) * frac.clamp(0.0, 1.0) } else { 0.0 };
+        match (axis, at) {
+            (DataBarAxis::None, _) => end = scale(end),
+            (_, Some(a)) => {
+                // Grows right from the axis (positive) or left from it (negative).
+                if (start - a).abs() < f32::EPSILON {
+                    end = start + scale((end - start) / (1.0 - a).max(f32::EPSILON)) * (1.0 - a);
+                } else {
+                    start = end - scale((end - start) / a.max(f32::EPSILON)) * a;
+                }
+            }
+            (_, None) => end = start + scale(end - start) * (1.0 - start),
+        }
+    }
+    if ext.direction == DataBarDirection::RightToLeft {
+        (start, end) = (1.0 - end, 1.0 - start);
+        at = at.map(|a| 1.0 - a);
+    }
+    (start, end, at)
 }
 
 /// The conditional look of one cell.
@@ -394,7 +426,7 @@ impl CfCache {
                     }
                     None
                 }
-                CfRule::DataBar { min, max, color, gradient, show_value, negative, axis } => {
+                CfRule::DataBar { min, max, color, gradient, show_value, negative, axis, ext } => {
                     if let Some(n) = v.as_f64() {
                         let lo = threshold(wb, sheet, c, st, min);
                         let hi = threshold(wb, sheet, c, st, max);
@@ -404,8 +436,16 @@ impl CfCache {
                                 Some(neg) if n < 0.0 => neg.resolve(&wb.theme).unwrap_or([0xFF, 0x00, 0x00]),
                                 _ => positive,
                             };
-                            let (start, end, axis_at) = bar_span(n, lo, hi, *axis);
-                            out.bar = Some(BarLook { start, end, rgb, gradient: *gradient, axis: axis_at });
+                            let (start, end, axis_at) = shape_bar(bar_span(n, lo, hi, *axis), *axis, ext);
+                            let border = ext.border.then(|| {
+                                let own = if negative.is_some() && n < 0.0 {
+                                    ext.negative_border_color.as_ref().or(ext.border_color.as_ref())
+                                } else {
+                                    ext.border_color.as_ref()
+                                };
+                                own.and_then(|c| c.resolve(&wb.theme)).unwrap_or(rgb)
+                            });
+                            out.bar = Some(BarLook { start, end, rgb, gradient: *gradient, axis: axis_at, border });
                             out.hide_value |= !show_value;
                             any = true;
                         }
@@ -864,6 +904,24 @@ mod bar_tests {
         let (s, e, axis) = bar_span(4.0, 0.0, 10.0, DataBarAxis::Automatic);
         assert_eq!((s, axis), (0.0, None));
         assert!(e > 0.0);
+    }
+
+    #[test]
+    fn bar_lengths_bound_the_bar_and_a_right_to_left_bar_mirrors_it() {
+        let ext = |min, max, direction| DataBarExt { min_length: min, max_length: max, direction, ..DataBarExt::default() };
+        let plain = bar_span(10.0, 0.0, 10.0, DataBarAxis::None);
+        let (_, full, _) = shape_bar(plain, DataBarAxis::None, &ext(Some(0), Some(50), DataBarDirection::Context));
+        assert!(full < plain.1, "the longest bar is shorter than before");
+        let small = bar_span(1.0, 0.0, 10.0, DataBarAxis::None);
+        let (_, short, _) = shape_bar(small, DataBarAxis::None, &ext(Some(30), Some(100), DataBarDirection::Context));
+        assert!(short >= 0.3, "even a small value gets the shortest bar");
+        let half = bar_span(5.0, 0.0, 10.0, DataBarAxis::None);
+        let (s, e, _) = shape_bar(half, DataBarAxis::None, &ext(None, None, DataBarDirection::RightToLeft));
+        assert!(s > 0.0 && (e - 1.0).abs() < 1e-6, "the bar grows from the right edge: {s} {e}");
+        let neg = bar_span(-5.0, -10.0, 10.0, DataBarAxis::Automatic);
+        let (ns, ne, na) = shape_bar(neg, DataBarAxis::Automatic, &ext(None, Some(50), DataBarDirection::Context));
+        assert_eq!(Some(ne), na, "a negative bar still ends at the axis");
+        assert!(ns > neg.0, "and its far end is pulled in by the longest length");
     }
 
     #[test]

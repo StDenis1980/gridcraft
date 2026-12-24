@@ -185,7 +185,7 @@ pub(super) fn cf_rule_xml(cf: &CondFormat, priority: u32, out: &mut Out) -> Stri
 
 /// Whether a data bar needs its Excel 2010 rule: a solid fill, a negative colour or an axis.
 fn needs_x14_bar(rule: &CfRule) -> bool {
-    matches!(rule, CfRule::DataBar { gradient, negative, axis, .. } if !*gradient || negative.is_some() || *axis != DataBarAxis::None)
+    matches!(rule, CfRule::DataBar { gradient, negative, axis, ext, .. } if !*gradient || negative.is_some() || *axis != DataBarAxis::None || !ext.is_default())
 }
 
 /// The x14 rule a data bar's `cfRule` links to (it holds the fill style, negative colour and
@@ -193,7 +193,7 @@ fn needs_x14_bar(rule: &CfRule) -> bool {
 /// writes `negativeBarColorSameAsPositive`, one without an axis `axisPosition="none"`: the x14
 /// defaults are a separate negative colour and an automatic axis, so both are written out.
 pub(super) fn solid_bar_x14(cf: &CondFormat, priority: u32) -> Option<String> {
-    let CfRule::DataBar { min, max, gradient, negative, axis, .. } = &cf.rule else { return None };
+    let CfRule::DataBar { min, max, gradient, negative, axis, ext, .. } = &cf.rule else { return None };
     if !needs_x14_bar(&cf.rule) {
         return None;
     }
@@ -210,9 +210,31 @@ pub(super) fn solid_bar_x14(cf: &CondFormat, priority: u32) -> Option<String> {
         DataBarAxis::Automatic => "",
         DataBarAxis::Midpoint => " axisPosition=\"middle\"",
     });
+    if let Some(n) = ext.min_length {
+        let _ = write!(attrs, " minLength=\"{n}\"");
+    }
+    if let Some(n) = ext.max_length {
+        let _ = write!(attrs, " maxLength=\"{n}\"");
+    }
+    if ext.border {
+        attrs.push_str(" border=\"1\"");
+    }
+    if ext.negative_border_color.is_some() {
+        attrs.push_str(" negativeBarBorderColorSameAsPositive=\"0\"");
+    }
+    match ext.direction {
+        DataBarDirection::Context => {}
+        DataBarDirection::LeftToRight => attrs.push_str(" direction=\"leftToRight\""),
+        DataBarDirection::RightToLeft => attrs.push_str(" direction=\"rightToLeft\""),
+    }
+    // Child order of CT_DataBar: cfvo, cfvo, fillColor, borderColor, negativeFillColor, negativeBorderColor, axisColor.
+    let border = ext.border_color.as_ref().map(|c| format!("<x14:borderColor {}/>", color_attrs(c))).unwrap_or_default();
+    let neg_border = ext.negative_border_color.as_ref().map(|c| format!("<x14:negativeBorderColor {}/>", color_attrs(c))).unwrap_or_default();
     let neg = negative.as_ref().map(|c| format!("<x14:negativeFillColor {}/>", color_attrs(c))).unwrap_or_default();
     let axis_color = if *axis == DataBarAxis::None { "" } else { "<x14:axisColor rgb=\"FF000000\"/>" };
-    Some(format!("<x14:cfRule type=\"dataBar\" id=\"{id}\"><x14:dataBar{attrs}>{lo}{hi}{neg}{axis_color}</x14:dataBar></x14:cfRule>"))
+    Some(format!(
+        "<x14:cfRule type=\"dataBar\" id=\"{id}\"><x14:dataBar{attrs}>{lo}{hi}{border}{neg}{neg_border}{axis_color}</x14:dataBar></x14:cfRule>"
+    ))
 }
 
 /// Whether formula `f` refers to a sheet other than `own`, and whether it refers to a 3-D span of

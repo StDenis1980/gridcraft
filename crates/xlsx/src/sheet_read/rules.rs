@@ -1,6 +1,6 @@
 use super::{
-    CfOperator, CfRule, CfValueKind, Color, CondFormat, Ctx, DataBarAxis, El, ErrorStyle, MAX_COND_CELLS, RangeRef, Sheet, Style, Validation,
-    ValidationKind, from_file, parse_sqref, read_color,
+    CfOperator, CfRule, CfValueKind, Color, CondFormat, Ctx, DataBarAxis, DataBarDirection, DataBarExt, El, ErrorStyle, MAX_COND_CELLS, RangeRef,
+    Sheet, Style, Validation, ValidationKind, from_file, parse_sqref, read_color,
 };
 
 fn cf_op(s: Option<&str>) -> CfOperator {
@@ -137,6 +137,7 @@ fn cf_rule(cx: &Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, style: Box<Sty
                 show_value: db.flag("showValue", true),
                 negative: None,
                 axis: DataBarAxis::None,
+                ext: DataBarExt::default(),
             }
         }
         "iconSet" => {
@@ -152,10 +153,10 @@ fn cf_rule(cx: &Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, style: Box<Sty
     })
 }
 
-/// The x14 settings of a data bar: gradient, axis position and negative colour (the x14
-/// defaults are an automatic axis and a separate red negative colour). Borders, bar lengths,
-/// direction and the axis colour are not modelled and are reported.
-fn apply_x14_bar(cx: &mut Ctx<'_>, db: &El, ty: &str, gradient: &mut bool, negative: &mut Option<Color>, axis: &mut DataBarAxis) {
+/// The x14 settings of a data bar: gradient, axis position, negative colour, borders, bar lengths
+/// and direction (the x14 defaults are an automatic axis and a separate red negative colour).
+/// The axis colour is not modelled (Excel's black is written back).
+fn apply_x14_bar(cx: &mut Ctx<'_>, db: &El, gradient: &mut bool, negative: &mut Option<Color>, axis: &mut DataBarAxis, ext: &mut DataBarExt) {
     *gradient = db.flag("gradient", true);
     *axis = match db.attr("axisPosition") {
         Some("none") => DataBarAxis::None,
@@ -167,17 +168,21 @@ fn apply_x14_bar(cx: &mut Ctx<'_>, db: &El, ty: &str, gradient: &mut bool, negat
     } else {
         Some(db.child("negativeFillColor").map(|c| read_color(c, &cx.palette)).unwrap_or(Color::Rgb(0xFF0000)))
     };
-    let lost_attr = |k: &str, v: &str| match k {
-        "border" | "negativeBarBorderColorSameAsPositive" => matches!(v, "1" | "true"),
-        // Bars are drawn over the whole width (lengths 0 and 100), which is what Excel writes.
-        "minLength" => v.trim().parse::<f64>().is_ok_and(|n| n != 0.0),
-        "maxLength" => v.trim().parse::<f64>().is_ok_and(|n| n != 100.0),
-        "direction" => v != "context",
-        _ => false,
+    let length = |k: &str| db.attr(k).and_then(|v| v.trim().parse::<f64>().ok()).filter(|n| n.is_finite()).map(|n| n.clamp(0.0, 100.0).round() as u8);
+    ext.border = db.flag("border", false);
+    ext.border_color = db.child("borderColor").map(|c| read_color(c, &cx.palette));
+    ext.negative_border_color = if db.flag("negativeBarBorderColorSameAsPositive", true) {
+        None
+    } else {
+        db.child("negativeBorderColor").map(|c| read_color(c, &cx.palette))
     };
-    if db.attrs.iter().any(|(k, v)| lost_attr(k, v)) || db.children.iter().any(|k| k.name == "borderColor" || k.name == "negativeBorderColor") {
-        cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was partly skipped (its borders and bar lengths are not kept)"));
-    }
+    ext.min_length = length("minLength");
+    ext.max_length = length("maxLength");
+    ext.direction = match db.attr("direction") {
+        Some("leftToRight") => DataBarDirection::LeftToRight,
+        Some("rightToLeft") => DataBarDirection::RightToLeft,
+        _ => DataBarDirection::Context,
+    };
 }
 
 /// A rule that exists only in the x14 extension (nothing in the main section links to it):
@@ -195,13 +200,13 @@ fn x14_only_rule(cx: &mut Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, styl
         "dataBar" => {
             let db = r.child("dataBar")?;
             let mut rule = cf_rule(cx, r, ty, formulas, style)?;
-            if let CfRule::DataBar { color, gradient, negative, axis, .. } = &mut rule {
+            if let CfRule::DataBar { color, gradient, negative, axis, ext, .. } = &mut rule {
                 // The fill is in a `color` child (2006 form) or a `fillColor` child; Excel's own blue otherwise.
                 *color = match db.child("color").or_else(|| db.child("fillColor")) {
                     Some(c) => read_color(c, &cx.palette),
                     None => Color::Rgb(0x638EC6),
                 };
-                apply_x14_bar(cx, db, ty, gradient, negative, axis);
+                apply_x14_bar(cx, db, gradient, negative, axis, ext);
             }
             Some(rule)
         }
@@ -223,8 +228,8 @@ fn x14_only_rule(cx: &mut Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, styl
 /// `xm:f` formulas, an inline `x14:dxf` and priorities shared with the main-section rules.
 /// Read: cellIs, expression, (not)containsBlanks, (not)containsErrors, duplicate/unique values,
 /// top10, aboveAverage and timePeriod. The x14 extension a main-section data bar links to by
-/// `x14:id` adds no rule, only that bar's fill style, axis and negative colour (its borders and
-/// bar lengths are skipped with a warning). Rules found only here are read too: colour scales,
+/// `x14:id` adds no rule, only that bar's fill style, axis, negative colour, borders, bar lengths and
+/// direction. Rules found only here are read too: colour scales,
 /// data bars and icon sets (custom icons are skipped with a warning) and the text rules, which
 /// become formula rules when their text is a formula.
 pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cells: &mut u64) {
@@ -236,8 +241,8 @@ pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cell
             let linked = r.attr("id").and_then(|id| cx.cf_ext_ids.iter().find(|(i, _)| i == id.trim())).map(|(_, n)| *n);
             if let Some(n) = linked {
                 match (sheet.cond_formats.get_mut(n), r.child("dataBar")) {
-                    (Some(CondFormat { rule: CfRule::DataBar { gradient, negative, axis, .. }, .. }), Some(db)) => {
-                        apply_x14_bar(cx, db, ty, gradient, negative, axis);
+                    (Some(CondFormat { rule: CfRule::DataBar { gradient, negative, axis, ext, .. }, .. }), Some(db)) => {
+                        apply_x14_bar(cx, db, gradient, negative, axis, ext);
                     }
                     _ => cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was skipped")),
                 }

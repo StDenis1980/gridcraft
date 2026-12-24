@@ -178,6 +178,7 @@ pub(super) fn sample() -> Workbook {
             show_value: false,
             negative: Some(Color::Rgb(0xC00000)),
             axis: DataBarAxis::Midpoint,
+            ext: DataBarExt::default(),
         },
         CfRule::IconSet {
             set: "3Arrows".into(),
@@ -2203,6 +2204,7 @@ fn solid_data_bar_survives_with_sparklines_and_gradient_neighbours() {
         show_value: true,
         negative: None,
         axis: DataBarAxis::None,
+        ext: DataBarExt::default(),
     };
     let rules = [(true, "A1", CfValueKind::Max), (false, "B1", CfValueKind::Formula("$C$1".into())), (false, "D1:D3", CfValueKind::Number(9.0))];
     for (i, (gradient, range, max)) in rules.into_iter().enumerate() {
@@ -2247,6 +2249,7 @@ fn data_bar_axis_and_negative_colour_round_trip() {
         show_value: true,
         negative,
         axis,
+        ext: DataBarExt::default(),
     };
     let rules = [
         ("A1", Some(Color::Rgb(0xC00000)), DataBarAxis::Automatic),
@@ -2257,6 +2260,49 @@ fn data_bar_axis_and_negative_colour_round_trip() {
         s.cond_formats.push(CondFormat { ranges: vec![rr(range)], rule: bar(neg, axis), priority: i as u32 + 1, stop_if_true: false });
     }
     let bytes = write_xlsx(&wb).unwrap();
+    let (back, rep) = read_xlsx(&bytes).unwrap();
+    assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);
+    assert_eq!(back.sheets[0].cond_formats, wb.sheets[0].cond_formats);
+}
+
+/// Borders, bar lengths and direction of an x14 data bar are read and written back without a
+/// warning, in the child order the schema requires.
+#[test]
+fn data_bar_borders_lengths_and_direction_round_trip() {
+    let mut wb = Workbook::new();
+    let s = wb.sheet_mut(0).unwrap();
+    s.set_value(at("A1"), Value::Number(-1.0));
+    let ext = DataBarExt {
+        border: true,
+        border_color: Some(Color::Rgb(0x1F4E79)),
+        negative_border_color: Some(Color::Rgb(0x7F0000)),
+        min_length: Some(5),
+        max_length: Some(80),
+        direction: DataBarDirection::RightToLeft,
+    };
+    s.cond_formats.push(CondFormat {
+        ranges: vec![rr("A1:A5")],
+        rule: CfRule::DataBar {
+            min: CfValueKind::Min,
+            max: CfValueKind::Max,
+            color: Color::Rgb(0x638EC6),
+            gradient: true,
+            show_value: true,
+            negative: Some(Color::Rgb(0xC00000)),
+            axis: DataBarAxis::Automatic,
+            ext,
+        },
+        priority: 1,
+        stop_if_true: false,
+    });
+    let bytes = write_xlsx(&wb).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    let mut xml = String::new();
+    z.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut xml).unwrap();
+    let at_of = |t: &str| xml.find(t).unwrap_or_else(|| panic!("{t} missing: {xml}"));
+    assert!(at_of("<x14:borderColor") < at_of("<x14:negativeFillColor"));
+    assert!(at_of("<x14:negativeFillColor") < at_of("<x14:negativeBorderColor"));
+    assert!(at_of("<x14:negativeBorderColor") < at_of("<x14:axisColor"));
     let (back, rep) = read_xlsx(&bytes).unwrap();
     assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);
     assert_eq!(back.sheets[0].cond_formats, wb.sheets[0].cond_formats);
