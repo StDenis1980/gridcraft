@@ -3,6 +3,35 @@
 
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Aldatu teklatuko lasterbideak",
+        "Click Change, then press the keys you want. Esc cancels." => {
+            "Egin klik «Aldatu» botoian eta sakatu nahi dituzun teklak. Esc sakatuta bertan behera uzten da."
+        }
+        "Export and import settings" => "Esportatu eta inportatu ezarpenak",
+        "Export settings…" => "Esportatu ezarpenak…",
+        "Import settings…" => "Inportatu ezarpenak…",
+        "Keyboard shortcuts" => "Teklatuko lasterbideak",
+        "No key" => "Teklarik ez",
+        "Press the new keys…" => "Sakatu tekla berriak…",
+        "Reset" => "Berrezarri",
+        "Reset all" => "Berrezarri guztiak",
+        "Search" => "Bilatu",
+        "Settings loaded." => "Ezarpenak kargatu dira.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Ezarpenak kargatu dira; {n} balio ez ziren egokitu eta lehengoan utzi dira."
+        }
+        "Settings saved to {file}." => "Ezarpenak {file} fitxategian gorde dira.",
+        "The settings could not be saved: {error}" => "Ezin izan dira ezarpenak gorde: {error}",
+        "The settings were not loaded: {error}" => "Ez dira ezarpenak kargatu: {error}",
+        "Use it here" => "Erabili hemen",
+        "{key} already belongs to {action}." => "{key} jada «{action}» ekintzari esleituta dago.",
+        "is password-protected. Enter its password to open it." => "pasahitzez babestuta dago. Idatzi pasahitza irekitzeko.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Pasahitza ez da zuzena. Egiaztatu maiuskulak blokeatuta ez daudela eta saiatu berriro."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "egileak erreserbatuta dago. Idatzi pasahitza aldatzeko edo ireki irakurtzeko soilik."
+        }
         "Agent Control (MCP)…" => "Agenteen kontrola (MCP)…",
         "Cells…" => "Gelaxkak…",
         "Check for Updates…" => "Bilatu eguneratzeak…",

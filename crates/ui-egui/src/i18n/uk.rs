@@ -3,6 +3,13 @@
 /// Returns the Ukrainian translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "is password-protected. Enter its password to open it." => "захищено паролем. Введіть пароль, щоб відкрити.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Пароль неправильний. Перевірте, чи вимкнено Caps Lock, і спробуйте ще раз."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "зарезервовано автором. Введіть пароль, щоб змінювати, або відкрийте лише для читання."
+        }
         "Quit {name}" => "Вийти з {name}",
         "About {name}" => "Про застосунок {name}",
         "Agent Control (MCP)…" => "Керування агентами (MCP)…",

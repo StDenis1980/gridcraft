@@ -4,6 +4,35 @@
 /// Returns the German translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Tastenkombinationen ändern",
+        "Click Change, then press the keys you want. Esc cancels." => {
+            "Klicken Sie auf „Ändern“ und drücken Sie die gewünschten Tasten. Esc bricht ab."
+        }
+        "Export and import settings" => "Einstellungen exportieren und importieren",
+        "Export settings…" => "Einstellungen exportieren…",
+        "Import settings…" => "Einstellungen importieren…",
+        "Keyboard shortcuts" => "Tastenkombinationen",
+        "No key" => "Keine Taste",
+        "Press the new keys…" => "Neue Tasten drücken…",
+        "Reset" => "Zurücksetzen",
+        "Reset all" => "Alle zurücksetzen",
+        "Search" => "Suchen",
+        "Settings loaded." => "Einstellungen geladen.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Einstellungen geladen; {n} Werte passten nicht und blieben unverändert."
+        }
+        "Settings saved to {file}." => "Einstellungen in {file} gespeichert.",
+        "The settings could not be saved: {error}" => "Die Einstellungen konnten nicht gespeichert werden: {error}",
+        "The settings were not loaded: {error}" => "Die Einstellungen wurden nicht geladen: {error}",
+        "Use it here" => "Hier verwenden",
+        "{key} already belongs to {action}." => "{key} ist bereits „{action}“ zugewiesen.",
+        "is password-protected. Enter its password to open it." => "ist passwortgeschützt. Geben Sie das Passwort zum Öffnen ein.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Das Passwort ist falsch. Prüfen Sie, ob die Feststelltaste ausgeschaltet ist, und versuchen Sie es erneut."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "ist vom Autor reserviert. Geben Sie das Passwort zum Bearbeiten ein oder öffnen Sie die Datei schreibgeschützt."
+        }
         "Agent Control (MCP)…" => "Agentensteuerung (MCP)…",
         "Cells…" => "Zellen…",
         "Check for Updates…" => "Nach Updates suchen…",

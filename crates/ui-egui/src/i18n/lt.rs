@@ -9,6 +9,30 @@
 /// Returns the Lithuanian translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Keisti sparčiuosius klavišus",
+        "Click Change, then press the keys you want. Esc cancels." => "Spustelėkite „Keisti“ ir paspauskite norimus klavišus. Esc atšaukia.",
+        "Export and import settings" => "Nustatymų eksportas ir importas",
+        "Export settings…" => "Eksportuoti nustatymus…",
+        "Import settings…" => "Importuoti nustatymus…",
+        "Keyboard shortcuts" => "Spartieji klavišai",
+        "No key" => "Nėra klavišo",
+        "Press the new keys…" => "Paspauskite naujus klavišus…",
+        "Reset" => "Atkurti",
+        "Reset all" => "Atkurti viską",
+        "Settings loaded." => "Nustatymai įkelti.",
+        "Settings loaded; {n} values did not fit and were left as they were." => "Nustatymai įkelti; {n} reikšmių netiko, jos paliktos kaip buvo.",
+        "Settings saved to {file}." => "Nustatymai įrašyti į {file}.",
+        "The settings could not be saved: {error}" => "Nepavyko įrašyti nustatymų: {error}",
+        "The settings were not loaded: {error}" => "Nustatymai neįkelti: {error}",
+        "Use it here" => "Naudoti čia",
+        "{key} already belongs to {action}." => "{key} jau priskirtas veiksmui „{action}“.",
+        "is password-protected. Enter its password to open it." => "apsaugotas slaptažodžiu. Įveskite slaptažodį, kad atidarytumėte.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Slaptažodis neteisingas. Patikrinkite, ar išjungtas Caps Lock, ir bandykite dar kartą."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "yra autoriaus rezervuotas. Įveskite slaptažodį, kad redaguotumėte, arba atidarykite tik skaitymui."
+        }
         "Agent Control (MCP)…" => "Valdymas agentais (MCP)…",
         "Cells…" => "Langeliai…",
         "Check for Updates…" => "Tikrinti, ar yra naujinių…",

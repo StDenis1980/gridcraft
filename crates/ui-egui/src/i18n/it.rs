@@ -5,6 +5,33 @@
 /// Returns the Italian translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Cambia scorciatoie da tastiera",
+        "Click Change, then press the keys you want. Esc cancels." => "Fai clic su «Cambia» e premi i tasti desiderati. Esc annulla.",
+        "Export and import settings" => "Esporta e importa impostazioni",
+        "Export settings…" => "Esporta impostazioni…",
+        "Import settings…" => "Importa impostazioni…",
+        "Keyboard shortcuts" => "Scorciatoie da tastiera",
+        "No key" => "Nessun tasto",
+        "Press the new keys…" => "Premi i nuovi tasti…",
+        "Reset" => "Reimposta",
+        "Reset all" => "Reimposta tutto",
+        "Search" => "Cerca",
+        "Settings loaded." => "Impostazioni caricate.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Impostazioni caricate; {n} valori non erano adatti e sono stati lasciati invariati."
+        }
+        "Settings saved to {file}." => "Impostazioni salvate in {file}.",
+        "The settings could not be saved: {error}" => "Impossibile salvare le impostazioni: {error}",
+        "The settings were not loaded: {error}" => "Le impostazioni non sono state caricate: {error}",
+        "Use it here" => "Usala qui",
+        "{key} already belongs to {action}." => "{key} è già assegnato a «{action}».",
+        "is password-protected. Enter its password to open it." => "è protetto da password. Inserisci la password per aprirlo.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "La password non è corretta. Verifica che il blocco maiuscole sia disattivato e riprova."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "è riservato dall'autore. Inserisci la password per modificarlo oppure aprilo in sola lettura."
+        }
         "Agent Control (MCP)…" => "Controllo tramite agenti (MCP)…",
         "Cells…" => "Celle…",
         "Check for Updates…" => "Verifica aggiornamenti…",

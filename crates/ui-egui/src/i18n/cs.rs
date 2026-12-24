@@ -3,6 +3,32 @@
 /// Returns the Czech translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Změnit klávesové zkratky",
+        "Click Change, then press the keys you want. Esc cancels." => "Klikněte na „Změnit“ a stiskněte požadované klávesy. Esc zruší změnu.",
+        "Export and import settings" => "Export a import nastavení",
+        "Export settings…" => "Exportovat nastavení…",
+        "Import settings…" => "Importovat nastavení…",
+        "Keyboard shortcuts" => "Klávesové zkratky",
+        "No key" => "Žádná klávesa",
+        "Press the new keys…" => "Stiskněte nové klávesy…",
+        "Reset" => "Obnovit",
+        "Reset all" => "Obnovit vše",
+        "Settings loaded." => "Nastavení bylo načteno.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Nastavení bylo načteno; {n} hodnot nevyhovovalo a zůstalo beze změny."
+        }
+        "Settings saved to {file}." => "Nastavení bylo uloženo do {file}.",
+        "The settings could not be saved: {error}" => "Nastavení se nepodařilo uložit: {error}",
+        "The settings were not loaded: {error}" => "Nastavení nebylo načteno: {error}",
+        "Use it here" => "Použít zde",
+        "{key} already belongs to {action}." => "{key} je již přiřazena akci „{action}“.",
+        "is password-protected. Enter its password to open it." => "je chráněn heslem. Zadejte heslo pro otevření.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Heslo není správné. Zkontrolujte, zda je vypnutý Caps Lock, a zkuste to znovu."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "je zamčen autorem. Zadejte heslo pro úpravy nebo jej otevřete jen pro čtení."
+        }
         "Agent Control (MCP)…" => "Řízení agenty (MCP)…",
         "Cells…" => "Buňky…",
         "Check for Updates…" => "Zkontrolovat aktualizace…",
