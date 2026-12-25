@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use gridcraft_core::date::{days_in_month_in, serial_from_ymd};
-use gridcraft_core::parse::{Parsed, parse_file_input};
+use gridcraft_core::parse::{Parsed, parse_file_input, parse_input_in};
 use gridcraft_core::{CellRef, DateSystem, MAX_COLS, MAX_ROWS, Value, col_to_letters};
 use gridcraft_model::{Cell, NumFmt, Sheet, StyleId, Workbook};
 
@@ -300,10 +300,90 @@ fn date_warnings(columns: &[(DateRule, DateEvidence)], report: &mut ReadReport) 
     }
 }
 
+/// Which separator a number-shaped field proves to be the decimal one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Decimal {
+    /// `-45,67`, `1.234,56`, `1.234.567`: a comma is the decimal separator (Spanish bank files).
+    Comma,
+    /// `1.5`, `1,234.56`, `1,234,567`: a point is the decimal separator.
+    Point,
+}
+
+/// The digits-and-separators core of a number-shaped field: its sign, `%`, parentheses and a euro
+/// sign or `EUR` are taken off. `None` when anything else is in the field.
+fn number_core(field: &str) -> Option<&str> {
+    let mut t = field.trim();
+    t = t.strip_suffix('%').unwrap_or(t).trim();
+    t = t.strip_prefix(['-', '+']).or_else(|| t.strip_suffix('-')).unwrap_or(t).trim();
+    t = t.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(t).trim();
+    for sym in ["€", "EUR"] {
+        t = t.strip_prefix(sym).or_else(|| t.strip_suffix(sym)).unwrap_or(t).trim();
+    }
+    let t = t.strip_prefix(['-', '+']).unwrap_or(t);
+    let ok = t.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',')
+        && t.chars().next().is_some_and(|c| c.is_ascii_digit())
+        && t.chars().last().is_some_and(|c| c.is_ascii_digit());
+    ok.then_some(t)
+}
+
+/// The decimal separator a number-shaped field proves, or `None` when it proves none (`1,234` is
+/// 1234 in one reading and 1.234 in the other, whole numbers carry no separator).
+fn decimal_evidence(field: &str) -> Option<Decimal> {
+    let core = number_core(field)?;
+    let groups_of_three = |parts: &[&str]| parts.iter().skip(1).all(|g| g.len() == 3);
+    match (core.rfind('.'), core.rfind(',')) {
+        (Some(p), Some(c)) => Some(if c > p { Decimal::Comma } else { Decimal::Point }),
+        (None, Some(_)) => {
+            let parts: Vec<&str> = core.split(',').collect();
+            match parts.as_slice() {
+                [_, frac] if frac.len() != 3 => Some(Decimal::Comma),
+                [_, _] => None,
+                _ if groups_of_three(&parts) => Some(Decimal::Point),
+                _ => None,
+            }
+        }
+        (Some(_), None) => {
+            let parts: Vec<&str> = core.split('.').collect();
+            match parts.as_slice() {
+                [_, frac] if frac.len() != 3 => Some(Decimal::Point),
+                [_, _] => None,
+                _ if groups_of_three(&parts) => Some(Decimal::Comma),
+                _ => None,
+            }
+        }
+        (None, None) => None,
+    }
+}
+
+/// Whether a column reads its numbers with a decimal comma: some field proves it and none proves
+/// the point.
+fn comma_columns(rows: &[Vec<String>]) -> Vec<bool> {
+    let width = rows.iter().map(Vec::len).max().unwrap_or(0).min(MAX_COLS as usize);
+    let mut seen = vec![(false, false); width];
+    for row in rows {
+        for (col, field) in row.iter().enumerate() {
+            let Some(slot) = seen.get_mut(col) else { continue };
+            match decimal_evidence(field) {
+                Some(Decimal::Comma) => slot.0 = true,
+                Some(Decimal::Point) => slot.1 = true,
+                None => {}
+            }
+        }
+    }
+    seen.into_iter().map(|(comma, point)| comma && !point).collect()
+}
+
 /// Reads one field with the column's date rule; other values go through typed input.
-fn read_field(field: &str, sys: DateSystem, rule: DateRule) -> Parsed {
+fn read_field(field: &str, sys: DateSystem, rule: DateRule, comma: bool) -> Parsed {
     match numeric_date(field, sys) {
         Some(date) if rule != DateRule::NoDates => date.read(field, rule),
+        _ if comma && number_core(field).is_some() => {
+            // A decimal-comma column: the Spanish reading of the number (`1.234,56 €`, `12,5%`).
+            match parse_input_in(field, sys, gridcraft_core::region::lookup("es-ES")) {
+                p @ Parsed { value: Value::Number(_), .. } => p,
+                _ => parse_file_input(field, sys),
+            }
+        }
         _ => parse_file_input(field, sys),
     }
 }
@@ -342,7 +422,9 @@ pub fn read_csv_with_report(bytes: &[u8], opts: &CsvOptions) -> Result<(Workbook
         }
     };
     let (delim, quote) = stand_ins(body, delim, quote)?;
-    let date_columns = if opts.parse_values { infer_date_rules(&sample_records(body, delim, quote), opts.date_system) } else { vec![] };
+    let sample = if opts.parse_values { sample_records(body, delim, quote) } else { vec![] };
+    let date_columns = infer_date_rules(&sample, opts.date_system);
+    let comma_cols = comma_columns(&sample);
     let mut report = ReadReport::default();
     date_warnings(&date_columns, &mut report);
     let mut sheet = Sheet::new("Sheet1");
@@ -375,7 +457,7 @@ pub fn read_csv_with_report(bytes: &[u8], opts: &CsvOptions) -> Result<(Workbook
             used = Some((r0, c0, row, c1));
             let cell = if opts.parse_values {
                 let rule = date_columns.get(col).map_or(DateRule::NoDates, |(rule, _)| *rule);
-                let p = read_field(&f, opts.date_system, rule);
+                let p = read_field(&f, opts.date_system, rule, comma_cols.get(col).copied().unwrap_or(false));
                 let style = match p.format {
                     Some(code) => match fmt_cache.iter().find(|(c, _)| *c == code) {
                         Some((_, id)) => *id,
