@@ -1,6 +1,7 @@
 //! Original ODS packages assembled in Rust, not files from another spreadsheet application.
 
 use gridcraft_core::{CellRef, RangeRef, Value};
+use gridcraft_model::StyleId;
 
 use super::make_zip;
 use crate::{Format, IoError, read_ods, read_xlsx, sniff, write_xlsx};
@@ -40,7 +41,7 @@ fn ods_namespace_declaration_bomb_is_rejected() {
 }
 
 #[test]
-fn ods_typed_values_and_formula_caches_are_constants_and_survive_xlsx() {
+fn ods_typed_values_and_formula_results_survive_xlsx() {
     let bytes = row(r#"
         <table:table-cell office:value-type="float" office:value="42.5"/>
         <table:table-cell office:value-type="boolean" office:boolean-value="true"/>
@@ -54,7 +55,6 @@ fn ods_typed_values_and_formula_caches_are_constants_and_survive_xlsx() {
         <table:table-cell office:value-type="boolean" office:boolean-value="0"/>
     "#);
     let (wb, report) = read_ods(&bytes).unwrap();
-    assert!(report.warnings.iter().any(|w| w.contains("data-only") && w.contains("will not recalculate")));
     assert!(report.warnings.iter().any(|w| w.contains("unsupported or missing")));
     let expected = [
         Value::Number(42.5),
@@ -64,16 +64,18 @@ fn ods_typed_values_and_formula_caches_are_constants_and_survive_xlsx() {
         text("literal =1+1"),
         Value::Number(85.0),
         text("#DIV/0!"),
-        text("[Unavailable ODS formula result]"),
+        Value::Empty, // a formula without a saved result: calculated when the workbook is
         text("unavailable"),
         Value::Bool(false),
     ];
     for (c, value) in expected.iter().enumerate() {
         assert_eq!(&wb.sheets[0].value(CellRef::new(0, c as u32)), value);
-        assert!(wb.sheets[0].cell(CellRef::new(0, c as u32)).unwrap().formula.is_none());
+        // A formula keeps its syntax and the result the file saved; plain values have none.
+        let has_formula = wb.sheets[0].cell(CellRef::new(0, c as u32)).unwrap().formula.is_some();
+        assert_eq!(has_formula, (5..=7).contains(&c), "cell {c}");
     }
     let (reopened, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
-    for (c, value) in expected.iter().enumerate() {
+    for (c, value) in expected.iter().enumerate().filter(|(c, _)| *c != 7) {
         assert_eq!(&reopened.sheets[0].value(CellRef::new(0, c as u32)), value);
     }
 }
@@ -255,9 +257,11 @@ fn ods_extension_error_cache_never_imports_its_placeholder_zero() {
     let bytes = row(
         r#"<table:table-cell xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" calcext:value-type="error" office:value-type="float" office:value="0" table:formula="of:=1/0"><text:p>#DIV/0!</text:p></table:table-cell>"#,
     );
-    let (wb, report) = read_ods(&bytes).unwrap();
-    assert_eq!(wb.sheets[0].value(CellRef::new(0, 0)), text("#DIV/0!"));
-    assert!(report.warnings.iter().any(|w| w.contains("unsupported or missing")));
+    let (wb, _) = read_ods(&bytes).unwrap();
+    // The placeholder zero is not the result; the formula is kept and gives the error when calculated.
+    let cell = wb.sheets[0].cell(CellRef::new(0, 0)).unwrap();
+    assert_eq!(cell.value, Value::Empty);
+    assert!(cell.formula.is_some());
 }
 
 #[test]
@@ -276,4 +280,43 @@ fn ods_blank_repeats_past_the_sheet_edge_are_clipped() {
         r#"<table:table table:name="Data"><table:table-row table:number-rows-repeated="1048576"><table:table-cell/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="1"/></table:table-row></table:table>"#,
     );
     assert!(matches!(read_ods(&late), Err(IoError::TooLarge(_))));
+}
+
+#[test]
+fn ods_formulas_formats_fonts_fills_and_column_widths_are_imported() {
+    let styles = r##"<office:automatic-styles>
+        <number:number-style style:name="N1"><number:number number:decimal-places="2" number:min-integer-digits="1" number:grouping="true"/></number:number-style>
+        <style:style style:name="co1" style:family="table-column"><style:table-column-properties style:column-width="1in"/></style:style>
+        <style:style style:name="ce1" style:family="table-cell" style:data-style-name="N1"/>
+        <style:style style:name="ce2" style:family="table-cell"><style:table-cell-properties fo:background-color="#ffff00" fo:border-bottom="1.5pt solid #0000ff"/><style:text-properties fo:font-weight="bold" fo:font-size="14pt" fo:color="#ff0000"/></style:style>
+    </office:automatic-styles>"##;
+    let doc = format!(
+        r#"<?xml version="1.0"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">{styles}<office:body><office:spreadsheet><table:table table:name="Data"><table:table-column table:style-name="co1" table:default-cell-style-name="ce1"/><table:table-column/><table:table-row>
+        <table:table-cell office:value-type="float" office:value="1234.5"/>
+        <table:table-cell table:style-name="ce2" office:value-type="string"><text:p>head</text:p></table:table-cell></table:table-row><table:table-row>
+        <table:table-cell table:formula="of:=[.A1]*2" office:value-type="float" office:value="2469"/>
+        <table:table-cell table:formula="of:=[.A1]~[.A1]" office:value-type="float" office:value="7"/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"#
+    );
+    let bytes = make_zip(&[("mimetype", MIME), ("META-INF/manifest.xml", MANIFEST), ("content.xml", doc.as_bytes())]);
+    let (wb, report) = read_ods(&bytes).unwrap();
+    let sheet = &wb.sheets[0];
+
+    // A formula keeps its text and its saved result; one that cannot be translated keeps only the result.
+    let f = sheet.cell(CellRef::new(1, 0)).unwrap();
+    assert!(f.formula.is_some());
+    assert_eq!(f.value, Value::Number(2469.0));
+    assert!(sheet.cell(CellRef::new(1, 1)).unwrap().formula.is_none());
+    assert!(report.warnings.iter().any(|w| w.contains("could not be translated")));
+
+    // The column's default style gives a cell with no style of its own a number format.
+    let plain = wb.styles.get(sheet.cell(CellRef::new(0, 0)).unwrap().style);
+    assert_ne!(plain.num_fmt, wb.styles.get(StyleId::DEFAULT).num_fmt);
+    let head = wb.styles.get(sheet.cell(CellRef::new(0, 1)).unwrap().style);
+    assert!(head.font.bold && head.font.size > wb.styles.get(StyleId::DEFAULT).font.size);
+    assert_ne!(head.fill, wb.styles.get(StyleId::DEFAULT).fill);
+    assert_ne!(head.borders.bottom, wb.styles.get(StyleId::DEFAULT).borders.bottom);
+
+    // The first column is 1 inch wide, wider than the default; the second states none.
+    assert!(sheet.col_width(0) > sheet.default_col_width);
+    assert_eq!(sheet.col_width(1), sheet.default_col_width);
 }
