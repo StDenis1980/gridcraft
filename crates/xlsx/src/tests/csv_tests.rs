@@ -633,3 +633,53 @@ fn sep_line_without_a_free_stand_in_is_refused() {
     let opts = CsvOptions { delimiter: 0, parse_values: false, ..Default::default() };
     assert!(matches!(read_csv(text.as_bytes(), &opts), Err(IoError::Format(_))));
 }
+
+/// A Spanish bank statement: `;` between fields, a decimal comma, dots between thousands, day-first
+/// dates and a heading before the table. The numbers are numbers (`1.234,56` is 1234.56), a column
+/// that shows both ways of writing numbers stays text, and an IBAN stays text.
+#[test]
+fn a_spanish_bank_statement_reads_numbers_dates_and_references() {
+    let src = "Banco Ejemplo\r\nCuenta;ES9121000418450200051332\r\n\r\nFecha;Concepto;Importe;Saldo;Ref;Tarjeta\r\n\
+        31/01/2024;Recibo luz;-45,67;1.234,56;00012345;4111111111111111\r\n\
+        01/02/2024;Nómina;1.500,00;2.734,56;0001;5500005555555559\r\n\
+        15/02/2024;Cuota;-0,5;12,5%;12;1234567890123456789\r\n\
+        03/04/2024;Otro;1.234;1,5;7;4012\r\n\
+        05/04/2024;EN;1,234.50;1,5;8;9\r\n";
+    let (wb, _) = read_csv_with_report(src.as_bytes(), &CsvOptions { delimiter: b';', ..Default::default() }).unwrap();
+    assert_eq!(v(&wb, 1, 1), Value::text("ES9121000418450200051332"));
+    assert_eq!(v(&wb, 4, 0), date(2024, 1, 31));
+    // Importe: a decimal comma is proved by -45,67, so 1.234 is 1234; 1,234.50 proves the point and
+    // leaves the whole column alone.
+    assert_eq!(v(&wb, 4, 2), Value::text("-45,67"));
+    // Saldo: only decimal commas.
+    assert_eq!(v(&wb, 4, 3), Value::Number(1234.56));
+    assert_eq!(v(&wb, 6, 3), Value::Number(0.125));
+    assert_eq!(v(&wb, 7, 3), Value::Number(1.5));
+    assert_eq!(v(&wb, 6, 4), Value::Number(12.0));
+}
+
+#[test]
+fn a_column_of_decimal_commas_alone_reads_them_as_decimals() {
+    let (wb, _) =
+        read_csv_with_report(b"Importe;Total\r\n-45,67;1.234\r\n1.500,00;2\r\n0,5;3\r\n", &CsvOptions { delimiter: 0, ..Default::default() })
+            .unwrap();
+    assert_eq!(v(&wb, 1, 0), Value::Number(-45.67));
+    assert_eq!(v(&wb, 2, 0), Value::Number(1500.0));
+    assert_eq!(v(&wb, 3, 0), Value::Number(0.5));
+    // Total has no separator that says which way it is written: typed input's reading (1.234).
+    assert_eq!(v(&wb, 1, 1), Value::Number(1.234));
+}
+
+#[test]
+fn utf8_with_a_byte_order_mark_and_windows_1252_read_the_same_text() {
+    let text = "Concepto;Importe\r\nNómina señor;1.500,00\r\n";
+    let mut bom = vec![0xEF, 0xBB, 0xBF];
+    bom.extend_from_slice(text.as_bytes());
+    let latin: Vec<u8> = text.chars().map(|c| u8::try_from(u32::from(c)).unwrap()).collect();
+    let a = read_csv(&bom, &CsvOptions { delimiter: 0, ..Default::default() }).unwrap();
+    let b = read_csv(&latin, &CsvOptions { delimiter: 0, ..Default::default() }).unwrap();
+    assert_eq!(v(&a, 1, 0), Value::text("Nómina señor"));
+    assert_eq!(v(&b, 1, 0), v(&a, 1, 0));
+    assert_eq!(v(&a, 1, 1), Value::Number(1500.0));
+    assert_eq!(v(&b, 1, 1), v(&a, 1, 1));
+}
