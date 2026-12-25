@@ -227,6 +227,19 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         .pivot(egui::Align2::CENTER_CENTER)
         .default_pos(ctx.content_rect().center() + vec2(0.0, -40.0))
         .open(&mut win_open);
+    // Tinta look: one frame for every dialog (rounder, a soft shadow, 20 px inside), as in Tinta Correo.
+    let window = if crate::tinta_theme::on() {
+        let t = crate::theme::Tokens::get(ctx);
+        window.frame(
+            egui::Frame::window(&ctx.global_style())
+                .fill(t.menu_bg)
+                .stroke(egui::Stroke::NONE)
+                .corner_radius(egui::CornerRadius::same(14))
+                .inner_margin(egui::Margin::same(20)),
+        )
+    } else {
+        window
+    };
     let window = match d.name.as_str() {
         "insertPicture" => window.default_height(240.0),
         "advancedFilter" => window.default_height(0.0),
@@ -241,6 +254,13 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                 return;
             }
             ui.set_min_width(width - 20.0);
+            if crate::tinta_theme::on() {
+                // Controls in a dialog sit on one grid: 34 px tall, 10 px apart.
+                let s = ui.spacing_mut();
+                s.item_spacing = vec2(10.0, 10.0);
+                s.interact_size.y = 34.0;
+                s.button_padding = vec2(14.0, 6.0);
+            }
             match d.name.as_str() {
                 "formatCells" => format_cells(app, ui, &mut d, &mut confirm),
                 "dataValidation" => data_validation_form(app, ui, &mut d, &mut confirm, &mut open),
@@ -402,15 +422,42 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     ui.label(format!("Do you want to save the changes you made to {}?", d.values.get("title").and_then(Json::as_str).unwrap_or("this workbook")));
                     let quitting = d.values.get("quit").and_then(Json::as_bool) == Some(true);
                     let lang = app.ui.language;
-                    ui.horizontal(|ui| {
-                        for (label, answer) in
-                            [("Don't Save", crate::SaveAnswer::DontSave), ("Cancel", crate::SaveAnswer::Cancel), ("Save", crate::SaveAnswer::Save)]
-                        {
-                            if ui.button(lang.tr(label)).clicked() && app.answer_save_changes(answer, quitting, ui.ctx()) {
-                                open = false;
+                    if crate::tinta_theme::on() {
+                        // Tinta look: "Don't Save" on the left, Cancel and the main answer on the right.
+                        let t = crate::theme::Tokens::get(ui.ctx());
+                        ui.add_space(6.0);
+                        ui.separator();
+                        ui.add_space(4.0);
+                        let mut answer = None;
+                        ui.horizontal(|ui| {
+                            if ui.button(egui::RichText::new(lang.tr("Don't Save")).color(if t.dark { egui::Color32::from_rgb(0xF2, 0xA2, 0x9B) } else { egui::Color32::from_rgb(0xB3, 0x26, 0x1E) })).clicked() {
+                                answer = Some(crate::SaveAnswer::DontSave);
                             }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.add(egui::Button::new(egui::RichText::new(lang.tr("Save")).color(t.on_accent)).fill(t.accent)).clicked() {
+                                    answer = Some(crate::SaveAnswer::Save);
+                                }
+                                if ui.button(lang.tr("Cancel")).clicked() {
+                                    answer = Some(crate::SaveAnswer::Cancel);
+                                }
+                            });
+                        });
+                        if let Some(a) = answer
+                            && app.answer_save_changes(a, quitting, ui.ctx())
+                        {
+                            open = false;
                         }
-                    });
+                    } else {
+                        ui.horizontal(|ui| {
+                            for (label, answer) in
+                                [("Don't Save", crate::SaveAnswer::DontSave), ("Cancel", crate::SaveAnswer::Cancel), ("Save", crate::SaveAnswer::Save)]
+                            {
+                                if ui.button(lang.tr(label)).clicked() && app.answer_save_changes(answer, quitting, ui.ctx()) {
+                                    open = false;
+                                }
+                            }
+                        });
+                    }
                 }
                 "saveLoss" => {
                     let lang = app.ui.language;
@@ -619,6 +666,11 @@ pub(super) fn ok_cancel_with_button_priority(ui: &mut egui::Ui, confirm: &mut bo
 }
 
 fn ok_cancel_row(ui: &mut egui::Ui, confirm: &mut bool, open: &mut bool, enabled: bool, button_priority: bool) {
+    if crate::tinta_theme::on() {
+        // The buttons stand under a line, as in Tinta Correo's dialogs.
+        ui.add_space(6.0);
+        ui.separator();
+    }
     ui.add_space(8.0);
     // A row as tall as the buttons: a right-to-left layout straight in the window takes all the
     // height it is offered, which stretched every form dialog to the screen's height.
