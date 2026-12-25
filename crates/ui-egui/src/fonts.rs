@@ -83,6 +83,8 @@ pub fn system_font_dirs() -> Vec<PathBuf> {
                 dirs.push(PathBuf::from(l).join("Microsoft\\Windows\\Fonts"));
             }
         } else {
+            // In a Flatpak sandbox the system fonts are under /run/host; /usr/share/fonts is the runtime's.
+            dirs.extend(["/run/host/fonts", "/run/host/local-fonts", "/run/host/user-fonts"].map(Into::into));
             dirs.extend(["/usr/share/fonts", "/usr/local/share/fonts", "/usr/share/fonts/TTF"].map(Into::into));
             if let Some(h) = &home {
                 dirs.push(h.join(".fonts"));
