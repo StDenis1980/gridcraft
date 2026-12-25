@@ -49,7 +49,7 @@ fn tinta_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
         sections.extend([("Display options for this workbook", 3), ("Display options for this worksheet", 4), ("Formulas", 5)]);
     }
     sections.push(("Keyboard shortcuts", 6));
-    let id = egui::Id::new("gridcraft.options.section");
+    let id = egui::Id::unique("gridcraft.options.section");
     let mut current: u8 = ui.data(|d| d.get_temp(id)).unwrap_or(0);
     if !sections.iter().any(|(_, n)| *n == current) {
         current = 0;
