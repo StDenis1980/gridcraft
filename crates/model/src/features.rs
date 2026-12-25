@@ -1654,6 +1654,27 @@ pub struct Slicer {
     pub selected: Option<Vec<String>>,
     /// Number of button columns in the layout (Excel default 1).
     pub columns: u32,
+    /// What a slicer read from an Excel file says beyond the above, written back as it was. Empty
+    /// for a slicer made here.
+    #[serde(default)]
+    pub file: SlicerFile,
+}
+
+/// The parts of a slicer's definition in an Excel file that GridCraft has no use for but keeps, so a
+/// save writes the slicer as it was read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlicerFile {
+    /// The slicer's own name (`name`), which its drawing object repeats. Empty: made up on save.
+    pub name: String,
+    /// The name of the slicer cache it reads (`cache`), which the workbook also defines as a name.
+    pub cache: String,
+    /// The `style` of the slicer (its look), if it names one.
+    pub style: Option<String>,
+    /// The height of one button in EMU (`rowHeight`).
+    pub row_height: Option<u32>,
+    /// Attributes it has that are not modelled (`showCaption`, `startItem`, `lockedPosition`…), in
+    /// source order, as `(name, value)`.
+    pub other: Vec<(String, String)>,
 }
 
 /// Work counters for growth tests here and in other crates (`test-support`; never in a shipped

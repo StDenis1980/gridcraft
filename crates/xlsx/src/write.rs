@@ -1,6 +1,6 @@
 //! Writing a workbook as an XLSX package.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use gridcraft_core::RangeRef;
@@ -158,6 +158,15 @@ pub struct Out {
     pub(crate) names: crate::array_formula::NameCache,
     /// The code of the Python cells written so far, in order: script `i` of the Python part.
     pub python_scripts: Vec<String>,
+    /// Table slicers written so far: slicers parts, caches, the names taken and the cache of each
+    /// (table id, column id).
+    pub(crate) slicer_parts: u32,
+    pub(crate) slicer_caches_written: u32,
+    pub(crate) slicer_names: HashSet<String>,
+    pub(crate) slicer_cache_names: HashSet<String>,
+    pub(crate) slicer_cache_for: HashMap<(u32, u32), String>,
+    /// (cache name, part name) of each slicer cache written, for the workbook.
+    pub(crate) slicer_caches: Vec<(String, String)>,
 }
 
 impl Out {
@@ -350,6 +359,12 @@ pub fn write_xlsx_named_with(wb: &Workbook, kind: XlsxKind, book_name: Option<&s
         functions,
         names: Default::default(),
         python_scripts: vec![],
+        slicer_parts: 0,
+        slicer_caches_written: 0,
+        slicer_names: Default::default(),
+        slicer_cache_names: Default::default(),
+        slicer_cache_for: Default::default(),
+        slicer_caches: vec![],
     };
     crate::document_properties::prepare_write(wb, &mut out)?;
     out.kept.reserve_vml_blocks(wb);
@@ -366,9 +381,11 @@ pub fn write_xlsx_named_with(wb: &Workbook, kind: XlsxKind, book_name: Option<&s
     let mut wb_rels = Rels::default();
     let (sheets_xml, kept, mut pivots) = write_sheets(wb, &mut out, active, &mut wb_rels);
 
-    let names = write_defined_names(wb, &kept, &out.chart_names);
+    let (slicer_ext, slicer_names) = crate::slicers::workbook_parts(&out.slicer_caches, &mut wb_rels);
+    let names = write_defined_names(wb, &kept, &out.chart_names, &slicer_names);
 
-    let w = write_workbook_xml(WorkbookHeader { wb, active }, &sheets_xml, &names, &kept, &mut pivots, &mut wb_rels, out.needs_calc);
+    let header = WorkbookHeader { wb, active, needs_calc: out.needs_calc, slicer_ext: &slicer_ext };
+    let w = write_workbook_xml(header, &sheets_xml, &names, &kept, &mut pivots, &mut wb_rels);
 
     // Workbook-level parts.
     let mut extra_fmts = pivots.number_formats(wb);
@@ -515,6 +532,9 @@ pub fn write_xlsx_named_with(wb: &Workbook, kind: XlsxKind, book_name: Option<&s
 struct WorkbookHeader<'a> {
     wb: &'a Workbook,
     active: usize,
+    needs_calc: bool,
+    /// The extension that lists the table slicer caches (empty without slicers).
+    slicer_ext: &'a str,
 }
 
 fn write_workbook_xml(
@@ -524,9 +544,8 @@ fn write_workbook_xml(
     kept: &crate::passthrough::WorkbookKept,
     pivots: &mut crate::pivot::PivotWriter,
     wb_rels: &mut Rels,
-    needs_calc: bool,
 ) -> String {
-    let WorkbookHeader { wb, active } = header;
+    let WorkbookHeader { wb, active, needs_calc, slicer_ext } = header;
     let mut w = format!("{XML_DECL}<workbook xmlns=\"{NS_MAIN}\" xmlns:r=\"{NS_REL}\">");
     // A workbook read from a file keeps its <fileVersion> as it was: Excel trusts the saved values
     // only when appName is "xl" (#799). One without names GridCraft (#1699), and Excel recalculates it.
@@ -558,6 +577,7 @@ fn write_workbook_xml(
         let _ = write!(w, "<definedNames>{names}</definedNames>");
     }
     let mut exts = crate::passthrough::workbook_elements(wb, "ext");
+    exts.push_str(slicer_ext);
     if let Some(syntax) = wb.calc.indirect_reference_syntax {
         exts.push_str(&crate::extlist::reference_syntax_extension(syntax));
     }
@@ -637,7 +657,7 @@ fn write_sheets(
     (sheets_xml, kept, pivots)
 }
 
-fn write_defined_names(wb: &Workbook, kept: &crate::passthrough::WorkbookKept, chart_names: &[String]) -> String {
+fn write_defined_names(wb: &Workbook, kept: &crate::passthrough::WorkbookKept, chart_names: &[String], slicer_names: &[String]) -> String {
     // Defined names, then print areas and titles.
     let mut names = String::new();
     let mut seen = std::collections::HashSet::new();
@@ -661,6 +681,12 @@ fn write_defined_names(wb: &Workbook, kept: &crate::passthrough::WorkbookKept, c
             let _ = write!(names, " comment=\"{}\"", esc_attr(&n.comment));
         }
         let _ = write!(names, ">{}</definedName>", esc(&crate::fmla::text_to_file(&n.formula)));
+    }
+    // A slicer cache is also a name, which holds no value Excel uses.
+    for name in slicer_names {
+        if seen.insert((name.to_ascii_lowercase(), None)) {
+            let _ = write!(names, "<definedName name=\"{}\">#N/A</definedName>", esc_attr(name));
+        }
     }
     for (i, f) in chart_names.iter().enumerate() {
         let _ = write!(
