@@ -320,3 +320,33 @@ fn ods_formulas_formats_fonts_fills_and_column_widths_are_imported() {
     assert!(sheet.col_width(0) > sheet.default_col_width);
     assert_eq!(sheet.col_width(1), sheet.default_col_width);
 }
+
+#[test]
+fn ods_row_heights_comments_links_and_named_ranges_are_imported() {
+    let styles = r##"<office:automatic-styles>
+        <style:style style:name="ro1" style:family="table-row"><style:table-row-properties style:row-height="1in" style:use-optimal-row-height="false"/></style:style>
+        <style:style style:name="ro2" style:family="table-row"><style:table-row-properties style:row-height="0.2in" style:use-optimal-row-height="true"/></style:style>
+    </office:automatic-styles>"##;
+    let doc = format!(
+        r##"<?xml version="1.0"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xlink="http://www.w3.org/1999/xlink">{styles}<office:body><office:spreadsheet><table:table table:name="Data">
+        <table:table-row table:style-name="ro1"><table:table-cell office:value-type="float" office:value="5"><office:annotation><dc:creator>Ana</dc:creator><text:p>check</text:p><text:p>this</text:p></office:annotation></table:table-cell>
+        <table:table-cell office:value-type="string"><text:p><text:a xlink:href="https://example.org/">site</text:a></text:p></table:table-cell></table:table-row>
+        <table:table-row table:style-name="ro2"><table:table-cell office:value-type="float" office:value="1"/><table:table-cell office:value-type="string"><text:p><text:a xlink:href="#Data.A1">top</text:a></text:p></table:table-cell></table:table-row>
+        <table:table-row table:visibility="collapse"><table:table-cell office:value-type="float" office:value="2"/></table:table-row>
+        <table:named-expressions><table:named-range table:name="Cost" table:cell-range-address="$Data.$A$1:.$A$2"/></table:named-expressions></table:table>
+        <table:named-expressions><table:named-expression table:name="Rate" table:expression="of:=0.21"/></table:named-expressions></office:spreadsheet></office:body></office:document-content>"##
+    );
+    let bytes = make_zip(&[("mimetype", MIME), ("META-INF/manifest.xml", MANIFEST), ("content.xml", doc.as_bytes())]);
+    let (wb, _) = read_ods(&bytes).unwrap();
+    let sheet = &wb.sheets[0];
+    assert!(sheet.row_height(0) > sheet.row_height(1), "a fixed 1 inch row is taller than an optimal-height one");
+    assert!(sheet.rows.get(&2).is_some_and(|r| r.hidden));
+    let note = &sheet.comments[&CellRef::new(0, 0)];
+    assert_eq!((note.author.as_str(), note.text.as_str()), ("Ana", "check\nthis"));
+    assert!(sheet.hyperlinks[&CellRef::new(0, 1)].external);
+    let inner = &sheet.hyperlinks[&CellRef::new(1, 1)];
+    assert!(!inner.external && inner.target == "Data!A1", "{}", inner.target);
+    let names: Vec<_> = wb.names.iter().map(|n| (n.name.as_str(), n.scope, n.formula.as_str())).collect();
+    assert!(names.contains(&("Cost", Some(0), "Data!$A$1:$A$2")), "{names:?}");
+    assert!(names.contains(&("Rate", None, "0.21")), "{names:?}");
+}

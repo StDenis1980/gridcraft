@@ -6,7 +6,7 @@ use std::io::{Cursor, Read};
 use std::sync::Arc;
 
 use gridcraft_core::{CellError, CellRef, RangeRef, Value};
-use gridcraft_model::{Cell, Formula, LineInfo, NumFmt, Sheet, StyleId, Workbook};
+use gridcraft_model::{Cell, Comment, DefinedName, Formula, Hyperlink, LineInfo, NumFmt, Sheet, StyleId, Workbook};
 
 use crate::package::MAX_ENTRIES;
 use crate::read::SheetNames;
@@ -51,7 +51,7 @@ pub fn read_ods(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
     wb.sheets.clear();
     let mut names = SheetNames::default();
     let mut report = ReadReport::default();
-    report.warn("ODS import: values, formulas and merged cells are imported, and so are number formats, fonts, fills, borders, alignment and column widths; charts, images and other features are not. Save a new .xlsx file; ODS saving is not supported.");
+    report.warn("ODS import: values, formulas and merged cells are imported, and so are number formats, fonts, fills, borders, alignment, row and column sizes, comments, hyperlinks and named ranges; conditional formats, data validation, charts, images and other features are not. Save a new .xlsx file; ODS saving is not supported.");
 
     let ods_styles = crate::ods_style::OdsStyles::load(bytes);
     let mut style_cache: HashMap<(Option<String>, Option<&'static str>), StyleId> = HashMap::new();
@@ -152,6 +152,9 @@ pub fn read_ods(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
                 }
             }
         }
+        if let Some(x) = ods_styles.as_ref().and_then(|st| st.extra.tables.get(table)) {
+            apply_extra(&mut sheet, x);
+        }
         for m in src_sheet.merges {
             let range = RangeRef::new(CellRef::new(m.first.row, m.first.col), CellRef::new(m.last.row, m.last.col));
             sheet.merges.push(range);
@@ -159,10 +162,55 @@ pub fn read_ods(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
         wb.sheets.push(Arc::new(sheet));
     }
 
+    if let Some(st) = &ods_styles {
+        for n in &st.extra.names {
+            let scope = n.table.filter(|t| *t < wb.sheets.len());
+            if n.table.is_some() && scope.is_none() {
+                continue;
+            }
+            wb.names_mut().extend([DefinedName { name: n.name.clone(), scope, formula: n.formula.clone(), comment: String::new(), hidden: false }]);
+        }
+    }
     if formulas_kept_as_values > 0 {
         report.warn(format!("{formulas_kept_as_values} ODS formula(s) could not be translated and were kept as their saved results."));
     }
     Ok((wb, report))
+}
+
+/// Row heights, hidden rows, comments and hyperlinks of one table.
+fn apply_extra(sheet: &mut Sheet, x: &crate::ods_extra::TableExtra) {
+    let reach = sheet.used_range().map_or(0, |r| r.end.row + 1);
+    for span in &x.rows {
+        for r in span.first..(span.first + span.count).min(reach) {
+            let size = span.height_pt.filter(|h| *h > 0.0 && *h < 2000.0).map(|h| (h * 96.0 / 72.0) as f32);
+            sheet.rows.insert(r, LineInfo { size, custom: size.is_some(), hidden: span.hidden, ..LineInfo::default() });
+        }
+    }
+    for n in &x.notes {
+        sheet.comments.insert(
+            CellRef::new(n.row, n.col),
+            Comment {
+                author: n.author.clone(),
+                text: n.text.clone(),
+                replies: Vec::new(),
+                threaded: false,
+                resolved: false,
+                visible: false,
+                dates: Vec::new(),
+                note_box: None,
+                preserved_note_text: None,
+                uid: Default::default(),
+                other_threads: Vec::new(),
+            },
+        );
+    }
+    for l in &x.links {
+        let (target, external) = match l.href.strip_prefix('#') {
+            Some(place) => (place.rsplit_once('.').map_or_else(|| place.to_string(), |(s, c)| format!("{}!{c}", s.trim_start_matches('$'))), false),
+            None => (l.href.clone(), true),
+        };
+        sheet.hyperlinks.insert(CellRef::new(l.row, l.col), Hyperlink { target, tooltip: None, external, auto_pasted: false });
+    }
 }
 
 fn map_error(e: craft_ods::Error) -> IoError {

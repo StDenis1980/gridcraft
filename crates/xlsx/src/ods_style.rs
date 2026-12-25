@@ -14,6 +14,7 @@ pub(crate) struct OdsStyles {
     styles: Styles,
     /// The columns of each table, in the order the file lists the tables.
     tables: Vec<Vec<ColSpan>>,
+    pub(crate) extra: crate::ods_extra::Extra,
 }
 
 /// A run of columns with the same style (`table:table-column`, with its repeat count).
@@ -41,7 +42,8 @@ impl OdsStyles {
             .and_then(|b| b.child("office:spreadsheet"))
             .map(|sp| sp.children("table:table").map(|t| columns(&styles, t)).collect())
             .unwrap_or_default();
-        Some(OdsStyles { styles, tables })
+        let extra = crate::ods_extra::read(&content, &styles);
+        Some(OdsStyles { styles, tables, extra })
     }
 
     /// The column runs of table number `index`.
@@ -178,7 +180,7 @@ fn border(spec: &str) -> BorderLine {
 }
 
 /// A length in points: `10pt`, `0.5cm`, `3mm`, `0.1in`. `None` when it is not a length.
-fn points(s: &str) -> Option<f64> {
+pub(crate) fn points(s: &str) -> Option<f64> {
     let s = s.trim();
     let (num, unit) = s.split_at(s.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(s.len()));
     let n: f64 = num.parse().ok()?;
