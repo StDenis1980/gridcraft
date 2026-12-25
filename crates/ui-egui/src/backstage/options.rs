@@ -11,7 +11,104 @@ use super::{Key, Language, Modifiers, SheetApp, Ui, dim, i18n, json, section, ve
 /// with the workbook.
 pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
+    if crate::tinta_theme::on() {
+        return tinta_options(app, ui, lang);
+    }
     section(ui, lang, "Options|General");
+    general_page(app, ui, lang);
+    ui.add_space(18.0);
+    section(ui, lang, "Options|Editing");
+    editing_page(app, ui, lang);
+    ui.add_space(18.0);
+    section(ui, lang, "Options|Save");
+    save_page(app, ui, lang);
+    if let Some((calc, view)) = app.session.active().map(|d| (d.wb.calc.clone(), d.wb.view)) {
+        ui.add_space(18.0);
+        // Excel's Advanced › Display options for this workbook: saved with the workbook (#3101).
+        section(ui, lang, "Display options for this workbook");
+        workbook_page(app, ui, lang, view);
+        ui.add_space(18.0);
+        section(ui, lang, "Display options for this worksheet");
+        worksheet_page(app, ui, lang);
+        ui.add_space(18.0);
+        section(ui, lang, "Formulas");
+        formulas_page(app, ui, lang, &calc);
+    }
+    // Last, so the rows above keep their places.
+    ui.add_space(18.0);
+    crate::user_keys_ui::page(app, ui);
+}
+
+/// The Tinta look of the Options page: a list of sections on the left and the chosen section on a
+/// card on the right, as the account settings of Tinta Correo are laid out.
+fn tinta_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let has_doc = app.session.active().is_some();
+    let mut sections: Vec<(&str, u8)> = vec![("Options|General", 0), ("Options|Editing", 1), ("Options|Save", 2)];
+    if has_doc {
+        sections.extend([("Display options for this workbook", 3), ("Display options for this worksheet", 4), ("Formulas", 5)]);
+    }
+    sections.push(("Keyboard shortcuts", 6));
+    let id = egui::Id::unique("gridcraft.options.section");
+    let mut current: u8 = ui.data(|d| d.get_temp(id)).unwrap_or(0);
+    if !sections.iter().any(|(_, n)| *n == current) {
+        current = 0;
+    }
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing = vec2(24.0, 0.0);
+        ui.allocate_ui_with_layout(vec2(LIST_W, 10.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.spacing_mut().item_spacing.y = 4.0;
+            for (title, n) in &sections {
+                let selected = *n == current;
+                let label = lang.tr(title);
+                let (rect, r) = ui.allocate_exact_size(vec2(LIST_W, 34.0), egui::Sense::click());
+                r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+                if selected || r.hovered() {
+                    ui.painter().rect_filled(rect, 8.0, if selected { t.accent_soft } else { t.hover });
+                }
+                if r.has_focus() {
+                    ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+                }
+                let color = if selected { t.accent } else { t.text };
+                let font = if selected { crate::theme::ui_bold(14.0) } else { crate::theme::ui_font(14.0) };
+                let galley = ui.painter().layout(label.to_string(), font, color, LIST_W - 28.0);
+                let pos = egui::pos2(rect.left() + 14.0, rect.center().y - galley.size().y / 2.0);
+                ui.painter().galley(pos, galley, color);
+                if r.clicked() {
+                    current = *n;
+                }
+            }
+        });
+        egui::Frame::NONE.fill(if ui.visuals().dark_mode { t.window } else { t.menu_bg }).corner_radius(14).inner_margin(24).show(ui, |ui| {
+            ui.set_width(CARD_W);
+            ui.vertical(|ui| {
+                let title = sections.iter().find(|(_, n)| *n == current).map(|(s, _)| *s).unwrap_or("");
+                section(ui, lang, title);
+                ui.spacing_mut().item_spacing.y = 10.0;
+                match current {
+                    0 => general_page(app, ui, lang),
+                    1 => editing_page(app, ui, lang),
+                    2 => save_page(app, ui, lang),
+                    6 => crate::user_keys_ui::page(app, ui),
+                    n => {
+                        let Some((calc, view)) = app.session.active().map(|d| (d.wb.calc.clone(), d.wb.view)) else { return };
+                        match n {
+                            3 => workbook_page(app, ui, lang, view),
+                            4 => worksheet_page(app, ui, lang),
+                            _ => formulas_page(app, ui, lang, &calc),
+                        }
+                    }
+                }
+            });
+        });
+    });
+    ui.data_mut(|d| d.insert_temp(id, current));
+}
+
+const CARD_W: f32 = 440.0;
+const LIST_W: f32 = 290.0;
+
+fn general_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     general_options(app, ui, lang);
     ui.add_space(6.0);
     let mut formula_bar = app.session.prefs.formula_bar;
@@ -23,8 +120,9 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
     if ui.checkbox(&mut highlight_row, lang.tr("Highlight the active cell's row")).changed() {
         app.run_or_alert("options.highlightActiveRow", json!({"on": highlight_row}));
     }
-    ui.add_space(18.0);
-    section(ui, lang, "Options|Editing");
+}
+
+fn editing_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     let mut edit_directly = app.ui.edit_directly_in_cells;
     if ui.checkbox(&mut edit_directly, lang.tr("Edit cells on double-click")).changed() {
         app.run_or_alert("options.editDirectlyInCells", json!({"on": edit_directly}));
@@ -40,22 +138,18 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
             app.run_or_alert("options.englishFunctionNames", json!({"on": english}));
         }
     }
-    ui.add_space(18.0);
-    section(ui, lang, "Options|Save");
+}
+
+fn save_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     let mut autosave = app.ui.autosave;
     if ui.checkbox(&mut autosave, lang.tr("Save .xlsx workbooks automatically after every change")).changed() {
         app.toggle_autosave();
     }
     #[cfg(not(target_arch = "wasm32"))]
     agents_options(app, ui, lang);
-    let Some((calc, view)) = app.session.active().map(|d| (d.wb.calc.clone(), d.wb.view)) else {
-        ui.add_space(18.0);
-        crate::user_keys_ui::page(app, ui);
-        return;
-    };
-    ui.add_space(18.0);
-    // Excel's Advanced › Display options for this workbook: saved with the workbook (#3101).
-    section(ui, lang, "Display options for this workbook");
+}
+
+fn workbook_page(app: &mut SheetApp, ui: &mut Ui, lang: Language, view: gridcraft_engine::model::WorkbookView) {
     for (on, label, id) in [
         (view.show_horizontal_scroll, "Show horizontal scroll bar", "view.showHorizontalScrollBar"),
         (view.show_vertical_scroll, "Show vertical scroll bar", "view.showVerticalScrollBar"),
@@ -66,21 +160,20 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
             app.run_or_alert(id, json!({"on": on}));
         }
     }
-    ui.add_space(18.0);
-    section(ui, lang, "Display options for this worksheet");
+}
+
+fn worksheet_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     let mut page_breaks = app.session.active().and_then(|d| d.wb.active().map(|s| s.show_page_breaks)).unwrap_or(false);
     if ui.checkbox(&mut page_breaks, lang.tr("Show page breaks")).changed() {
         app.run_or_alert("view.showPageBreaks", json!({"on": page_breaks}));
     }
-    ui.add_space(18.0);
-    section(ui, lang, "Formulas");
+}
+
+fn formulas_page(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gridcraft_engine::model::CalcSettings) {
     ui.label(lang.tr("Workbook calculation"));
-    calc_options(app, ui, lang, &calc);
+    calc_options(app, ui, lang, calc);
     ui.add_space(6.0);
     dim(ui, lang.tr("Calculation settings are saved with the workbook."));
-    // Last, so the rows above keep their places.
-    ui.add_space(18.0);
-    crate::user_keys_ui::page(app, ui);
 }
 
 /// The Agents section: the shared Agents page over the saved agent settings, with the suite's
