@@ -337,7 +337,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     } else {
                         ui.label("Picture file path (PNG or JPEG):");
                         let mut path = d.values.get("path").and_then(Json::as_str).unwrap_or("").to_string();
-                        if ui.text_edit_singleline(&mut path).changed() {
+                        if crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut path)).changed() {
                             d.values.remove("base64");
                             d.values.insert("path".into(), json!(path));
                         }
@@ -358,7 +358,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     }
                     ui.label("Description (optional):");
                     let mut alt = d.values.get("alt").and_then(Json::as_str).unwrap_or("").to_string();
-                    if ui.text_edit_singleline(&mut alt).changed() {
+                    if crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut alt)).changed() {
                         d.values.insert("alt".into(), json!(alt));
                     }
                     if d.values.get("placement").and_then(Json::as_str) == Some("cell") {
@@ -393,7 +393,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     let fmt = d.values.get("format").and_then(Json::as_str).unwrap_or("xlsx").to_string();
                     ui.label(format!("Save a copy as .{fmt}"));
                     let mut path = d.values.get("path").and_then(Json::as_str).unwrap_or("").to_string();
-                    ui.text_edit_singleline(&mut path);
+                    crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut path));
                     d.values.insert("path".into(), json!(path.clone()));
                     ok_cancel(ui, &mut confirm, &mut open);
                     if confirm {
@@ -793,9 +793,9 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                             .unwrap_or_default();
                         let multiline = key == "text";
                         let r = if multiline {
-                            ui.add(egui::TextEdit::multiline(&mut s).desired_rows(4).desired_width(320.0)).labelled_by(label.id)
+                            crate::dialogs::tf(ui, egui::TextEdit::multiline(&mut s).desired_rows(4).desired_width(320.0)).labelled_by(label.id)
                         } else {
-                            ui.add(egui::TextEdit::singleline(&mut s).desired_width(320.0)).labelled_by(label.id)
+                            crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut s).desired_width(320.0)).labelled_by(label.id)
                         };
                         take_first_focus(d, &r);
                         if r.changed() {
@@ -817,7 +817,9 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                     ui.vertical(|ui| {
                         let label = ui.label(lang.tr(label));
                         let mut s = d.values.get(key).and_then(Json::as_str).unwrap_or_default().to_string();
-                        if ui.add(egui::TextEdit::singleline(&mut s).password(!d.show_password).desired_width(320.0)).labelled_by(label.id).changed()
+                        if crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut s).password(!d.show_password).desired_width(320.0))
+                            .labelled_by(label.id)
+                            .changed()
                         {
                             d.values.insert(key.into(), json!(s));
                         }
@@ -826,11 +828,21 @@ pub(super) fn form_fields(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog) {
                 }
                 Field::Number { key, label } => {
                     ui.horizontal(|ui| {
-                        let label = ui.label(lang.tr(label));
+                        let label = if crate::tinta_theme::on() {
+                            // One label column and one field width for every number of the dialog.
+                            ui.allocate_ui_with_layout(vec2(190.0, 34.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                ui.set_min_size(vec2(190.0, 34.0));
+                                ui.label(lang.tr(label))
+                            })
+                            .inner
+                        } else {
+                            ui.label(lang.tr(label))
+                        };
                         let mut n = d.values.get(key).and_then(Json::as_f64).unwrap_or(0.0);
                         // Typed values count straight away: otherwise Enter or OK in the same frame
                         // confirms the old value, because a number field only commits when it loses focus.
-                        let r = ui.add(egui::DragValue::new(&mut n).speed(0.5).update_while_editing(true)).labelled_by(label.id);
+                        let drag = egui::DragValue::new(&mut n).speed(0.5).update_while_editing(true);
+                        let r = if crate::tinta_theme::on() { ui.add_sized(vec2(110.0, 34.0), drag) } else { ui.add(drag) }.labelled_by(label.id);
                         // Later Page Setup margins must not replace the first margin's initial focus request.
                         if d.name != "pageSetup" || key == "left" {
                             take_first_focus(d, &r);
