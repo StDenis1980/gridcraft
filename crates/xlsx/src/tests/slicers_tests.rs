@@ -203,6 +203,8 @@ fn a_saved_table_slicer_reads_back_the_same() {
         assert_eq!(x.anchor.cell, y.anchor.cell, "{} stays where it was", x.column);
     }
     assert!(again.unkept_content.is_empty());
+    // The file's own slicer lists are no "Excel extension not modelled": that warning opens a message box.
+    assert!(report.warnings.iter().all(|w| !w.contains("extension")), "{:?}", report.warnings);
 }
 
 #[test]

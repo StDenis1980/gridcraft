@@ -30,9 +30,9 @@ const NS_X15: &str = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/
 const NS_MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 const NS_MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 /// The sheet extension that lists a sheet's table slicers.
-const EXT_SHEET: &str = "{3A4CF648-6AED-40f4-86FF-DC5316D8AED3}";
+pub(crate) const EXT_SHEET: &str = "{3A4CF648-6AED-40f4-86FF-DC5316D8AED3}";
 /// The workbook extension that lists the table slicer caches.
-const EXT_BOOK: &str = "{46BE6895-7355-4a93-B00E-2C351335B9C9}";
+pub(crate) const EXT_BOOK: &str = "{46BE6895-7355-4a93-B00E-2C351335B9C9}";
 /// The slicer cache extension that says which table column the cache filters.
 const EXT_CACHE: &str = "{2F2917AC-EB37-4324-AD4E-5DD8C200BD13}";
 /// The height of a button when the file doesn't say (EMU).
