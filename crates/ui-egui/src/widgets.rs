@@ -60,9 +60,9 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, color: Color32, tip: &str, size: egu
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let t = Tokens::get(ui.ctx());
     if resp.is_pointer_button_down_on() {
-        ui.painter().rect_filled(rect, 4.0, t.pressed);
+        ui.painter().rect_filled(rect, button_radius(), t.pressed);
     } else if resp.hovered() {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+        ui.painter().rect_filled(rect, button_radius(), t.hover);
     }
     icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, color);
     resp.on_hover_text(tip_text(ui, tip))
@@ -87,10 +87,10 @@ pub fn toggle_button(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(26.0, 24.0), Sense::click());
     let t = Tokens::get(ui.ctx());
     if on {
-        ui.painter().rect_filled(rect, 4.0, t.pressed);
+        ui.painter().rect_filled(rect, button_radius(), t.pressed);
         ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.0, t.separator), StrokeKind::Inside);
     } else if resp.hovered() {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+        ui.painter().rect_filled(rect, button_radius(), t.hover);
     }
     icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, t.text);
     resp.on_hover_text(tip_text(ui, tip))
@@ -199,9 +199,9 @@ pub fn small_button_accent(ui: &mut Ui, icon: Icon, accent: Option<Color32>, lab
     let w = 24.0 + tw + if dropdown { 12.0 } else { 0.0 };
     let (rect, resp) = ui.allocate_exact_size(vec2(w, 23.0), Sense::click());
     if resp.is_pointer_button_down_on() {
-        ui.painter().rect_filled(rect, 4.0, t.pressed);
+        ui.painter().rect_filled(rect, button_radius(), t.pressed);
     } else if resp.hovered() {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+        ui.painter().rect_filled(rect, button_radius(), t.hover);
     }
     icons::paint_accent(ui.painter(), Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(16.0, 16.0)), icon, t.text, accent);
     if !label.is_empty() {
@@ -231,10 +231,10 @@ pub fn small_toggle_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, on: 
     let tw = ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text).size().x + 6.0;
     let (rect, resp) = ui.allocate_exact_size(vec2(24.0 + tw, 23.0), Sense::click());
     if on || resp.is_pointer_button_down_on() {
-        ui.painter().rect_filled(rect, 4.0, t.pressed);
+        ui.painter().rect_filled(rect, button_radius(), t.pressed);
         ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.0, t.separator), StrokeKind::Inside);
     } else if resp.hovered() {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+        ui.painter().rect_filled(rect, button_radius(), t.hover);
     }
     let color = if ui.is_enabled() { t.text } else { t.text_disabled };
     icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.left() + 12.0, rect.center().y), vec2(16.0, 16.0)), icon, color);
@@ -272,7 +272,7 @@ pub fn split_button_with_icon(
         m.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
     }
     if m.hovered() || a.hovered() {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+        ui.painter().rect_filled(rect, button_radius(), t.hover);
         ui.painter().line_segment([pos2(main.right(), rect.top() + 3.0), pos2(main.right(), rect.bottom() - 3.0)], Stroke::new(1.0, t.separator));
     }
     paint_icon(ui.painter(), Rect::from_center_size(main.center() - vec2(0.0, 2.0), vec2(16.0, 16.0)), t.text);
@@ -300,7 +300,7 @@ pub fn small_split_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str) -> (R
     m.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
     a.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, format!("{name} options")));
     if m.hovered() || a.hovered() {
-        ui.painter().rect_filled(rect, 4.0, t.hover);
+        ui.painter().rect_filled(rect, button_radius(), t.hover);
         for (part, r) in [(&m, main), (&a, arrow)] {
             if part.is_pointer_button_down_on() {
                 ui.painter().rect_filled(r, 4.0, t.pressed);
@@ -828,4 +828,10 @@ mod tooltip_shortcut_tests {
             assert_eq!(actual, expected, "{os:?}");
         }
     }
+}
+
+/// Corner radius of a ribbon button's hover and pressed tint: rounder with the Tinta look
+/// (Tinta Correo uses 8).
+fn button_radius() -> f32 {
+    if crate::tinta_theme::on() { 8.0 } else { 4.0 }
 }
