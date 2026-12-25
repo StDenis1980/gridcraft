@@ -150,7 +150,8 @@ pub fn visuals(v: &mut Visuals, t: &Tokens) {
     // told by its fill alone.
     w.hovered.bg_stroke = Stroke::new(1.0, t.accent);
     w.hovered.weak_bg_fill = t.hover;
-    w.active.bg_stroke = Stroke::NONE;
+    // egui draws a focused widget (Tab) with the active visuals: the accent edge is the focus ring.
+    w.active.bg_stroke = Stroke::new(1.5, t.accent);
     w.open.bg_stroke = Stroke::NONE;
     v.extreme_bg_color = mix(card, t.window, if t.dark { 0.7 } else { 0.55 });
     for st in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
