@@ -66,6 +66,9 @@ fn tinta_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
                 if selected || r.hovered() {
                     ui.painter().rect_filled(rect, 8.0, if selected { t.accent_soft } else { t.hover });
                 }
+                if r.has_focus() {
+                    ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+                }
                 let color = if selected { t.accent } else { t.text };
                 let font = if selected { crate::theme::ui_bold(14.0) } else { crate::theme::ui_font(14.0) };
                 let galley = ui.painter().layout(label.to_string(), font, color, LIST_W - 28.0);
