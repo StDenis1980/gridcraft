@@ -233,6 +233,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Custom Sort…" => "Ordenatze pertsonalizatua…",
         "Filter" => "Iragazkia",
         "Reapply" => "Aplikatu berriro",
+        "Advanced" => "Aurreratua",
+        "Settings" => "Ezarpenak",
         "Get Data\n(Text/CSV)" => "Lortu datuak\n(testua/CSV)",
         "Remove\nDuplicates" => "Kendu\nbikoiztuak",
         "Data\nValidation" => "Datuen\nbaliozkotzea",

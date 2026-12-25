@@ -897,6 +897,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Rank and Percentile" => "Rangas ir procentilis",
         "Ready" => "Parengta",
         "Reapply" => "Taikyti iš naujo",
+        "Advanced" => "Išplėstinė",
+        "Settings" => "Nustatymai",
         "Recent" => "Paskiausiai naudoti",
         "Recent Colors" => "Paskutinės spalvos",
         "Recently Used" => "Neseniai naudotos",

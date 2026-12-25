@@ -370,8 +370,10 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     ctx.options_mut(|o| o.fallback_theme = egui::Theme::Light);
     ctx.set_theme(if dark { egui::Theme::Dark } else { egui::Theme::Light });
     ctx.all_styles_mut(|s| {
-        s.spacing.item_spacing = egui::vec2(6.0, 4.0);
-        s.spacing.button_padding = egui::vec2(6.0, 3.0);
+        // Tinta look: more air between controls (Tinta Correo uses 8x6 and 12x6).
+        let airy = crate::tinta_theme::on();
+        s.spacing.item_spacing = if airy { egui::vec2(8.0, 5.0) } else { egui::vec2(6.0, 4.0) };
+        s.spacing.button_padding = if airy { egui::vec2(9.0, 4.0) } else { egui::vec2(6.0, 3.0) };
         s.spacing.interact_size.y = 22.0;
         s.text_styles.insert(egui::TextStyle::Body, ui_font(13.0));
         s.text_styles.insert(egui::TextStyle::Button, ui_font(13.0));
