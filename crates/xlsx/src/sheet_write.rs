@@ -12,9 +12,9 @@ use craft_xlsx::{
 };
 use gridcraft_core::{CellError, CellRef, MAX_COLS, MAX_ROWS, RangeRef, Value};
 use gridcraft_model::{
-    Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, DataBarAxis, ErrorStyle, FilterCriterion, Formula, LineInfo, NoteBox, NoteCorner,
-    Orientation, PageOrder, Sheet, Sparkline, SparklineAxis, SparklineEmpty, SparklineKind, Style, Table, TotalsFn, Validation, ValidationKind,
-    Workbook, default_icon_thresholds, icon_count,
+    Cell, CfOperator, CfRule, CfValueKind, Color, CondFormat, DataBarAxis, DataBarDirection, ErrorStyle, FilterCriterion, Formula, LineInfo, NoteBox,
+    NoteCorner, Orientation, PageOrder, Sheet, Sparkline, SparklineAxis, SparklineEmpty, SparklineKind, Style, Table, TotalsFn, Validation,
+    ValidationKind, Workbook, default_icon_thresholds, icon_count,
 };
 
 use crate::drawing::{Obj, image_content_type, image_ext};

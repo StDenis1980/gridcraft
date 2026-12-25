@@ -162,6 +162,46 @@ pub enum DataBarAxis {
     Midpoint,
 }
 
+/// Which way a data bar grows (`direction` of the Excel 2010 data bar).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DataBarDirection {
+    /// Follows the reading direction of the sheet (drawn left to right here).
+    #[default]
+    Context,
+    LeftToRight,
+    RightToLeft,
+}
+
+/// The Excel 2010 data bar settings beyond fill, negative colour and axis: borders, the shortest
+/// and longest bar, and the direction. The default is what a bar without them looks like.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DataBarExt {
+    /// Draw a border around each bar.
+    #[serde(default)]
+    pub border: bool,
+    /// Border colour of bars for positive values; `None` takes the bar's fill colour.
+    #[serde(default)]
+    pub border_color: Option<Color>,
+    /// Border colour of bars for negative values; `None` takes the positive border colour.
+    #[serde(default)]
+    pub negative_border_color: Option<Color>,
+    /// Shortest bar, in percent of the room it grows into; `None` keeps the built-in look.
+    #[serde(default)]
+    pub min_length: Option<u8>,
+    /// Longest bar, in percent of the room it grows into; `None` keeps the built-in look.
+    #[serde(default)]
+    pub max_length: Option<u8>,
+    #[serde(default)]
+    pub direction: DataBarDirection,
+}
+
+impl DataBarExt {
+    /// Whether every setting is the default (nothing to write to the x14 extension).
+    pub fn is_default(&self) -> bool {
+        *self == DataBarExt::default()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum CfValueKind {
     Min,
@@ -253,6 +293,9 @@ pub enum CfRule {
         /// Where the bars start: at the low end, or from an axis through zero or the middle.
         #[serde(default)]
         axis: DataBarAxis,
+        /// Borders, bar lengths and direction.
+        #[serde(default)]
+        ext: DataBarExt,
     },
     /// Icon set name (`3Arrows`, `3TrafficLights1`, `4Rating`, `5Quarters`…).
     IconSet {

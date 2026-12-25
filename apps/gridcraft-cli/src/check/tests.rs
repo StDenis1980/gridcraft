@@ -290,6 +290,7 @@ fn diff_detects_changed_cond_format_rule() {
             show_value: true,
             negative: None,
             axis: Default::default(),
+            ext: Default::default(),
         },
         priority,
         stop_if_true: false,
