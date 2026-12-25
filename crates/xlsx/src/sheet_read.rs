@@ -441,6 +441,8 @@ fn read_sheet_notes_and_tables(cx: &mut Ctx<'_>, sp: &CraftSheetPart, rels: &[Re
         let mut model = parts::from_craft_table(cx, &t);
         parts::read_query_table(cx, &part, &t, &mut model);
         model.id = cx.next_object_id();
+        let columns = t.columns.iter().map(|c| (c.id, xml::decode_xstring(c.name.as_deref().unwrap_or("")))).collect();
+        cx.slicers.table(&sheet.name, t.id, &model.name, columns);
         sheet.tables.push(model);
     }
     if let Some(comments) = cx.pkg.craft_mut()?.comments(sp).map_err(craft_error)? {
@@ -1377,6 +1379,7 @@ mod tests {
             chart_parts: vec![],
             drawing_items: vec![],
             cells: 0,
+            slicers: Default::default(),
             shared_formula_bytes: 0,
             legacy_formulas: vec![],
             pivot_charts: vec![],
