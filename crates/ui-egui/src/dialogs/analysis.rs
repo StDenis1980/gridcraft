@@ -11,7 +11,7 @@ pub(super) fn goal_seek(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, c
         ui.end_row();
         let l = ui.label("To value:");
         let mut to = d.values.get("to").and_then(Json::as_str).unwrap_or("").to_string();
-        if ui.add(egui::TextEdit::singleline(&mut to).desired_width(170.0)).labelled_by(l.id).changed() {
+        if crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut to).desired_width(170.0)).labelled_by(l.id).changed() {
             d.values.insert("to".into(), json!(to));
         }
         ui.end_row();
@@ -302,7 +302,7 @@ pub(super) fn analysis_toolpak(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Di
                 }
             } else {
                 let mut t = d.values.get(key).and_then(Json::as_str).unwrap_or("").to_string();
-                if ui.add(egui::TextEdit::singleline(&mut t).desired_width(160.0)).changed() {
+                if crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut t).desired_width(160.0)).changed() {
                     d.values.insert(key.into(), json!(t));
                     d.values.insert("outputTo".into(), json!(choice));
                 }
@@ -449,7 +449,7 @@ pub(super) fn solver(app: &mut SheetApp, ui: &mut egui::Ui, d: &mut Dialog, conf
     let text = |d: &Dialog, k: &str| d.values.get(k).map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).unwrap_or_default();
     let edit = |ui: &mut egui::Ui, d: &mut Dialog, k: &str, width: f32, label: &str| {
         let mut t = text(d, k);
-        if ui.add(egui::TextEdit::singleline(&mut t).desired_width(width)).accessible_name(lang.tr(label)).changed() {
+        if crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut t).desired_width(width)).accessible_name(lang.tr(label)).changed() {
             d.values.insert(k.into(), json!(t));
         }
     };
