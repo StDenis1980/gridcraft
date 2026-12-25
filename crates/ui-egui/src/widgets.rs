@@ -88,7 +88,7 @@ pub fn toggle_button(ui: &mut Ui, icon: Icon, on: bool, tip: &str) -> Response {
     let t = Tokens::get(ui.ctx());
     if on {
         ui.painter().rect_filled(rect, button_radius(), t.pressed);
-        ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.0, t.separator), StrokeKind::Inside);
+        ui.painter().rect_stroke(rect, button_radius(), Stroke::new(1.0, t.separator), StrokeKind::Inside);
     } else if resp.hovered() {
         ui.painter().rect_filled(rect, button_radius(), t.hover);
     }
@@ -137,7 +137,7 @@ pub fn big_split_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str) -> (Res
             ui.painter().rect_filled(rect, 5.0, t.pressed);
         }
         if part.has_focus() {
-            ui.painter().rect_stroke(rect.shrink(1.0), 4.0, Stroke::new(1.5, t.accent), StrokeKind::Inside);
+            ui.painter().rect_stroke(rect.shrink(1.0), button_radius(), Stroke::new(1.5, t.accent), StrokeKind::Inside);
         }
     }
     icons::paint(ui.painter(), Rect::from_center_size(pos2(rect.center().x, rect.top() + 21.0), vec2(30.0, 30.0)), icon, t.text);
@@ -232,7 +232,7 @@ pub fn small_toggle_button(ui: &mut Ui, icon: Icon, label: &str, tip: &str, on: 
     let (rect, resp) = ui.allocate_exact_size(vec2(24.0 + tw, 23.0), Sense::click());
     if on || resp.is_pointer_button_down_on() {
         ui.painter().rect_filled(rect, button_radius(), t.pressed);
-        ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.0, t.separator), StrokeKind::Inside);
+        ui.painter().rect_stroke(rect, button_radius(), Stroke::new(1.0, t.separator), StrokeKind::Inside);
     } else if resp.hovered() {
         ui.painter().rect_filled(rect, button_radius(), t.hover);
     }

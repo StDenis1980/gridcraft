@@ -146,7 +146,9 @@ pub fn visuals(v: &mut Visuals, t: &Tokens) {
     // tint deepens under the pointer. The fields stay readable by their fill alone.
     w.inactive.weak_bg_fill = mix(card, t.accent, if t.dark { 0.12 } else { 0.09 });
     w.inactive.bg_stroke = Stroke::NONE;
-    w.hovered.bg_stroke = Stroke::NONE;
+    // Under the pointer (and while focused) a field shows an accent edge, which holds 3:1 on the card; at rest it is
+    // told by its fill alone.
+    w.hovered.bg_stroke = Stroke::new(1.0, t.accent);
     w.hovered.weak_bg_fill = t.hover;
     w.active.bg_stroke = Stroke::NONE;
     w.open.bg_stroke = Stroke::NONE;
