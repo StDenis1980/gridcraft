@@ -1264,6 +1264,25 @@ impl Dialog {
     }
 }
 
+/// A dialog's single-line or multi-line text field. With the Tinta look the field also gets a line
+/// along its bottom edge (the accent while focused), as the fields of Tinta Correo's dialogs have, and
+/// every field fills the row up to 320 points, so fields of one dialog share a width.
+pub(crate) fn tf(ui: &mut egui::Ui, edit: egui::TextEdit<'_>) -> egui::Response {
+    if !crate::tinta_theme::on() {
+        return ui.add(edit);
+    }
+    let width = ui.available_width().clamp(120.0, 320.0);
+    let response = ui.add(edit.desired_width(width));
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let color = if response.has_focus() { t.accent } else { t.text_dim };
+    let rect = response.rect;
+    ui.painter().line_segment(
+        [egui::pos2(rect.left() + 3.0, rect.bottom() - 1.0), egui::pos2(rect.right() - 3.0, rect.bottom() - 1.0)],
+        egui::Stroke::new(if response.has_focus() { 2.0 } else { 1.0 }, color),
+    );
+    response
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1512,23 +1531,4 @@ mod tests {
         assert_eq!(d.values["type"], "list");
         assert!(d.values.get("formula1").is_none());
     }
-}
-
-/// A dialog's single-line or multi-line text field. With the Tinta look the field also gets a line
-/// along its bottom edge (the accent while focused), as the fields of Tinta Correo's dialogs have, and
-/// every field fills the row up to 320 points, so fields of one dialog share a width.
-pub(crate) fn tf(ui: &mut egui::Ui, edit: egui::TextEdit<'_>) -> egui::Response {
-    if !crate::tinta_theme::on() {
-        return ui.add(edit);
-    }
-    let width = ui.available_width().clamp(120.0, 320.0);
-    let response = ui.add(edit.desired_width(width));
-    let t = crate::theme::Tokens::get(ui.ctx());
-    let color = if response.has_focus() { t.accent } else { t.text_dim };
-    let rect = response.rect;
-    ui.painter().line_segment(
-        [egui::pos2(rect.left() + 3.0, rect.bottom() - 1.0), egui::pos2(rect.right() - 3.0, rect.bottom() - 1.0)],
-        egui::Stroke::new(if response.has_focus() { 2.0 } else { 1.0 }, color),
-    );
-    response
 }
