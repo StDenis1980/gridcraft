@@ -1265,14 +1265,14 @@ impl Dialog {
 }
 
 /// A dialog's single-line or multi-line text field. With the Tinta look the field also gets a line
-/// along its bottom edge (the accent while focused), as the fields of Tinta Correo's dialogs have, and
-/// every field fills the row up to 320 points, so fields of one dialog share a width.
+/// along its bottom edge (the accent while focused), as the fields of Tinta Correo's dialogs have.
+/// The width is the caller's (`desired_width` on the edit), so a field beside a collapse button or in a
+/// narrow dialog keeps the room it was given.
 pub(crate) fn tf(ui: &mut egui::Ui, edit: egui::TextEdit<'_>) -> egui::Response {
     if !crate::tinta_theme::on() {
         return ui.add(edit);
     }
-    let width = ui.available_width().clamp(120.0, 320.0);
-    let response = ui.add(edit.desired_width(width));
+    let response = ui.add(edit);
     let t = crate::theme::Tokens::get(ui.ctx());
     let color = if response.has_focus() { t.accent } else { t.text_dim };
     let rect = response.rect;
