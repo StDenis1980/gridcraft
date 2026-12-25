@@ -200,7 +200,10 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     push_fragment_kids(&mut part.root, &rules_frag);
 
     let kept = build_sheet_printing(sheet, &mut part.features.print, &mut rels, out);
-    part.features.drawing = write_sheet_drawing_rel(wb, si, sheet, &mut rels, out);
+    // Table slicers: the tables are numbered below, in order, from the next id.
+    let slicers = crate::slicers::plan(sheet, &tables, out.table_id + 1, out);
+    let slicer_ext = crate::slicers::write_sheet(sheet, &slicers, &mut rels, out);
+    part.features.drawing = write_sheet_drawing_rel(wb, si, sheet, &slicers, &mut rels, out);
     let (legacy_rid, notes_frag) = write_sheet_notes_frag(sheet, si, &kept, &mut rels, out);
     part.features.legacy_drawing = legacy_rid;
 
@@ -226,7 +229,7 @@ pub fn write_sheet(wb: &Workbook, si: usize, selected: bool, out: &mut Out) -> (
     }
 
     let mut ext_xml = String::new();
-    write_sheet_extensions(&mut ext_xml, sheet, &x14_cf);
+    write_sheet_extensions(&mut ext_xml, sheet, &x14_cf, &slicer_ext);
     push_fragment_kids(&mut part.root, &ext_xml);
 
     let mut xml = String::from_utf8(part.to_xml(&rows)).unwrap_or_default();
@@ -437,10 +440,10 @@ fn write_sparkline_group(s: &mut String, sheet: &Sheet, first: &Sparkline, membe
     s.push_str("</x14:sparklines></x14:sparklineGroup>");
 }
 
-fn write_sheet_extensions(s: &mut String, sheet: &Sheet, x14_cf: &str) {
+fn write_sheet_extensions(s: &mut String, sheet: &Sheet, x14_cf: &str, slicer_ext: &str) {
     // Excel 2010 extensions: conditional formats, then sparklines.
     let has_kept_exts = !crate::extlist::sheet_exts(sheet, "").is_empty();
-    let has_exts = !x14_cf.is_empty() || !sheet.sparklines.is_empty() || has_kept_exts;
+    let has_exts = !x14_cf.is_empty() || !sheet.sparklines.is_empty() || has_kept_exts || !slicer_ext.is_empty();
     if has_exts {
         s.push_str("<extLst>");
     }
@@ -453,6 +456,7 @@ fn write_sheet_extensions(s: &mut String, sheet: &Sheet, x14_cf: &str) {
         write_sparkline_groups(s, sheet);
         s.push_str("</x14:sparklineGroups></ext>");
     }
+    s.push_str(slicer_ext);
     if has_exts {
         // Only a sheet with kept extensions scans what was just written for their URIs.
         if has_kept_exts {
@@ -510,9 +514,16 @@ fn write_sheet_notes_frag(
     (legacy_rid, kept.elements(&controls))
 }
 
-fn write_sheet_drawing_rel(wb: &Workbook, si: usize, sheet: &Sheet, rels: &mut Rels, out: &mut Out) -> Option<String> {
+fn write_sheet_drawing_rel(
+    wb: &Workbook,
+    si: usize,
+    sheet: &Sheet,
+    slicers: &[crate::slicers::Planned],
+    rels: &mut Rels,
+    out: &mut Out,
+) -> Option<String> {
     let kept_items = sheet.preserved.as_deref().is_some_and(|p| !p.drawing_items.is_empty());
-    if sheet.images.is_empty() && sheet.charts.is_empty() && sheet.shapes.is_empty() && !kept_items {
+    if sheet.images.is_empty() && sheet.charts.is_empty() && sheet.shapes.is_empty() && slicers.is_empty() && !kept_items {
         return None;
     }
     out.drawings += 1;
@@ -559,6 +570,11 @@ fn write_sheet_drawing_rel(wb: &Workbook, si: usize, sheet: &Sheet, rels: &mut R
     }
     for sh in &sheet.shapes {
         objs.push(Obj::Shape(sh));
+    }
+    for p in slicers {
+        if let Some(sl) = sheet.slicers.get(p.index) {
+            objs.push(Obj::Slicer(sl, p.name.clone()));
+        }
     }
     out.part(&format!("xl/drawings/drawing{dn}.xml"), Some(CT_DRAWING), crate::drawing::write_drawing(sheet, &wb.theme, &objs, &kept).into_bytes());
     if !drels.is_empty() {

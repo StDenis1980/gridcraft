@@ -75,7 +75,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
   synthetic files, Excel for Mac 16.114 stored cross-sheet expression and `cfvo` rules in x14;
   GridCraft-written main-section cfvo files opened without a repair prompt.
 - **Evidence:** `crates/xlsx/src/passthrough.rs` (what is kept, and why the rest isn't).
-- **Impact:** open-edit-save still simplifies workbooks with slicers, timelines or Power Pivot. Slicers and timelines are not kept, but the workbook remembers that it had them (`Workbook::unkept_content`), and saving as .xlsx or in GridCraft's own format says it removes them. Keeping them needs the PivotTable cache ids and item numbers they name, and a real Excel file to check against.
+- **Impact:** open-edit-save still simplifies workbooks with slicers, timelines or Power Pivot. Slicers on a table are read and written (`slicers.rs`, built from the format's description, not yet opened in Excel). Slicers on PivotTables and timelines are not kept, but the workbook remembers that it had them (`Workbook::unkept_content`), and saving as .xlsx or in GridCraft's own format says it removes them. Keeping them needs the PivotTable cache ids and item numbers they name, and a real Excel file to check against.
 - **Estimate:** 6–10 h. [file-format-parity.md](file-format-parity.md)
 
 ### 4. Charts lose options on round trip; shallow chart model (F, FF)

@@ -71,6 +71,8 @@ pub struct Ctx<'a> {
     pub drawing_items: Vec<(String, String)>,
     /// Cell elements read so far, across every sheet (capped by `sheet_read::MAX_CELLS`).
     pub cells: u64,
+    /// Table slicers read so far, and the table ids and drawing objects they are matched with.
+    pub(crate) slicers: crate::slicers::In,
 }
 
 /// The most worksheets read from one workbook (as the XLS reader allows).
@@ -465,6 +467,7 @@ pub fn read_xlsx<'a>(bytes: &'a [u8], opts: crate::ReadOptions<'a>) -> Result<(W
         chart_parts: vec![],
         drawing_items: vec![],
         cells: 0,
+        slicers: Default::default(),
     };
     let root_rels = cx.pkg.rels("")?;
     let wb_part = find_rel(&root_rels, "officeDocument").map(|r| r.target.clone()).unwrap_or_else(|| "xl/workbook.xml".into());
@@ -562,6 +565,7 @@ pub fn read_xlsx<'a>(bytes: &'a [u8], opts: crate::ReadOptions<'a>) -> Result<(W
                 (Sheet::new(name.clone()), Default::default())
             }
         };
+        crate::slicers::read_sheet(&mut cx, &rel.target, &name)?;
         let mut external_pivots = vec![];
         legacy_formulas.push((wb.sheets.len(), std::mem::take(&mut cx.legacy_formulas)));
         match crate::pivot::read_pivots(&mut cx, &mut pivot_caches, &rel.target, &name) {
@@ -700,7 +704,8 @@ pub fn read_xlsx<'a>(bytes: &'a [u8], opts: crate::ReadOptions<'a>) -> Result<(W
     wb.preserved = preserved;
     // A model part too large to keep makes saving refuse: losing it silently is never acceptable.
     wb.dropped_model = kept.dropped_model();
-    wb.unkept_content = cx.pkg.unkept_content();
+    let slicers_kept = crate::slicers::assemble(&mut cx, &mut wb, &wb_rels)?;
+    wb.unkept_content = cx.pkg.unkept_content(slicers_kept);
     crate::document_properties::promote(&mut wb, custom_properties);
     let active_rel = sheet_els.get(active_tab).and_then(|sheet| sheet.attr("id"));
     remember_imported_chart_tab(&wb, active_rel.filter(|_| matches!(file_to_model.get(active_tab), Some(None))));
