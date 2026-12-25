@@ -234,6 +234,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Custom Sort…" => "Власне сортування…",
         "Filter" => "Фільтр",
         "Reapply" => "Повторити",
+        "Advanced" => "Додатково",
+        "Settings" => "Параметри",
         "Get Data\n(Text/CSV)" => "Отримати дані\n(текст/CSV)",
         "Remove\nDuplicates" => "Видалити\nдублікати",
         "Data\nValidation" => "Перевірка\nданих",

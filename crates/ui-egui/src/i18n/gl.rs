@@ -231,6 +231,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Custom Sort…" => "Orde personalizada…",
         "Filter" => "Filtro",
         "Reapply" => "Volver aplicar",
+        "Advanced" => "Avanzado",
+        "Settings" => "Configuración",
         "Get Data\n(Text/CSV)" => "Obter datos\n(texto/CSV)",
         "Remove\nDuplicates" => "Quitar\nduplicados",
         "Data\nValidation" => "Validación\nde datos",
