@@ -820,6 +820,15 @@ fn one_sheet_with(sheet_records: &[u8]) -> Vec<u8> {
 }
 
 #[test]
+fn xls_frozen_panes_freeze_the_rows_and_columns_and_a_plain_split_does_not() {
+    let window2 = |flags: u16| rec(0x023E, &u16s(&[flags, 0, 0, 64, 0, 0, 0, 0, 0]));
+    let pane = |x: u16, y: u16| rec(0x0041, &u16s(&[x, y, y, x, 0]));
+    let freeze = |records: &[u8]| read_xls(&one_sheet_with(records)).unwrap().0.sheets[0].freeze;
+    assert_eq!(freeze(&[window2(0x0008), pane(2, 3)].concat()), Some((3, 2)), "rows, then columns");
+    assert_eq!(freeze(&[window2(0x0002), pane(2400, 3000)].concat()), None);
+}
+
+#[test]
 fn xls_window2_right_to_left_sheet_opens_right_to_left() {
     let window2 = |flags: u16| rec(0x023E, &u16s(&[flags, 0, 0, 64, 0, 0, 0, 0, 0]));
     let view = |file: &[u8]| {
