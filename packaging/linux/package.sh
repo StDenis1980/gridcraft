@@ -169,10 +169,10 @@ if has tar; then
     # An unpacked nightly tar is isolated too: bin/gridcraft stays the binary, and the launcher
     # beside it is how it starts (the binary itself refuses to run without a launch profile).
     install -Dm755 "$HERE/nightly-launch.sh" "$WORK/tar/$BASENAME/bin/gridcraft-nightly"
-    TAR_DESK="$WORK/tar/$BASENAME/share/applications/$APP_ID.desktop"
+    TAR_DESK="$WORK/tar/$BASENAME/share/applications/$BRAND_ID.desktop"
     sed -e "s#^Exec=gridcraft\([[:space:]]\|$\)#Exec=gridcraft-nightly\1#" \
         -e "s|^TryExec=gridcraft$|TryExec=gridcraft-nightly|" \
-        -e "s|^Name=GridCraft$|Name=GridCraft Nightly|" \
+        -e "s|^Name=$BRAND_NAME$|Name=$BRAND_NAME Nightly|" \
         -e '/^MimeType=/d' \
         "$TAR_DESK" >"$TAR_DESK.tmp"
     mv "$TAR_DESK.tmp" "$TAR_DESK"
@@ -202,7 +202,7 @@ if has deb || has rpm; then
   export NFPM_BIN="gridcraft"
   export NFPM_CLI="gridcraft-cli"
   if [[ "$IS_NIGHTLY" = 1 ]]; then
-    NIGHTLY_DESK_ID="$APP_ID.nightly-v1"
+    NIGHTLY_DESK_ID="$BRAND_ID.nightly-v1"
     export NFPM_NAME="gridcraft-nightly"
     export NFPM_BIN="gridcraft-nightly"
     export NFPM_CLI="gridcraft-nightly-cli"
@@ -228,20 +228,20 @@ if has deb || has rpm; then
     mv "$NFPM_STAGE/usr/share/doc/gridcraft" "$NFPM_STAGE/usr/share/doc/$NFPM_NAME"
     sed -e "s#^Exec=gridcraft\([[:space:]]\|$\)#Exec=$NFPM_BIN\1#" \
         -e "s|^TryExec=gridcraft$|TryExec=$NFPM_BIN|" \
-        -e "s|^Icon=$APP_ID$|Icon=$NIGHTLY_DESK_ID|" \
-        -e "s|^Name=GridCraft$|Name=GridCraft Nightly|" \
+        -e "s|^Icon=$BRAND_ID$|Icon=$NIGHTLY_DESK_ID|" \
+        -e "s|^Name=$BRAND_NAME$|Name=$BRAND_NAME Nightly|" \
         -e '/^MimeType=/d' \
-        "$NFPM_STAGE/usr/share/applications/$APP_ID.desktop" >"$NFPM_STAGE/usr/share/applications/$NIGHTLY_DESK_ID.desktop"
-    rm -f "$NFPM_STAGE/usr/share/applications/$APP_ID.desktop"
-    sed -e "s|<id>$APP_ID</id>|<id>$NIGHTLY_DESK_ID</id>|g" \
-        -e "s|<name>GridCraft</name>|<name>GridCraft Nightly</name>|g" \
-        -e "s|<launchable type=\"desktop-id\">$APP_ID.desktop</launchable>|<launchable type=\"desktop-id\">$NIGHTLY_DESK_ID.desktop</launchable>|g" \
-        -e "s|<icon type=\"stock\">$APP_ID</icon>|<icon type=\"stock\">$NIGHTLY_DESK_ID</icon>|g" \
+        "$NFPM_STAGE/usr/share/applications/$BRAND_ID.desktop" >"$NFPM_STAGE/usr/share/applications/$NIGHTLY_DESK_ID.desktop"
+    rm -f "$NFPM_STAGE/usr/share/applications/$BRAND_ID.desktop"
+    sed -e "s|<id>$BRAND_ID</id>|<id>$NIGHTLY_DESK_ID</id>|g" \
+        -e "s|<name>$BRAND_NAME</name>|<name>$BRAND_NAME Nightly</name>|g" \
+        -e "s|<launchable type=\"desktop-id\">$BRAND_ID.desktop</launchable>|<launchable type=\"desktop-id\">$NIGHTLY_DESK_ID.desktop</launchable>|g" \
+        -e "s|<icon type=\"stock\">$BRAND_ID</icon>|<icon type=\"stock\">$NIGHTLY_DESK_ID</icon>|g" \
         -e "s|<binary>gridcraft</binary>|<binary>$NFPM_BIN</binary>|g" \
         -e "s|<binary>gridcraft-cli</binary>|<binary>$NFPM_CLI</binary>|g" \
         -e '/<mediatype>/d' \
-        "$NFPM_STAGE/usr/share/metainfo/$APP_ID.metainfo.xml" >"$NFPM_STAGE/usr/share/metainfo/$NIGHTLY_DESK_ID.metainfo.xml"
-    rm -f "$NFPM_STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
+        "$NFPM_STAGE/usr/share/metainfo/$BRAND_ID.metainfo.xml" >"$NFPM_STAGE/usr/share/metainfo/$NIGHTLY_DESK_ID.metainfo.xml"
+    rm -f "$NFPM_STAGE/usr/share/metainfo/$BRAND_ID.metainfo.xml"
     # The nightly files are different files: validate those too, not only the stable ones above.
     if command -v desktop-file-validate >/dev/null; then
       desktop-file-validate "$NFPM_STAGE/usr/share/applications/$NIGHTLY_DESK_ID.desktop"
@@ -306,14 +306,14 @@ if has appimage; then
     # desktop entry names the same launcher for integrations that read it.
     install -Dm755 "$HERE/nightly-launch.sh" "$APPDIR/AppRun"
     install -Dm755 "$HERE/nightly-launch.sh" "$APPDIR/usr/bin/gridcraft-nightly"
-    APPIMAGE_ID="$APP_ID.nightly-v1"
+    APPIMAGE_ID="$BRAND_ID.nightly-v1"
     sed -e "s#^Exec=gridcraft\([[:space:]]\|$\)#Exec=gridcraft-nightly\1#" \
         -e "s|^TryExec=gridcraft$|TryExec=gridcraft-nightly|" \
-        -e "s|^Icon=$APP_ID$|Icon=$APPIMAGE_ID|" \
-        -e "s|^Name=GridCraft$|Name=GridCraft Nightly|" \
+        -e "s|^Icon=$BRAND_ID$|Icon=$APPIMAGE_ID|" \
+        -e "s|^Name=$BRAND_NAME$|Name=$BRAND_NAME Nightly|" \
         -e '/^MimeType=/d' \
-        "$APPDIR/usr/share/applications/$APP_ID.desktop" >"$APPDIR/usr/share/applications/$APPIMAGE_ID.desktop"
-    rm -f "$APPDIR/usr/share/applications/$APP_ID.desktop"
+        "$APPDIR/usr/share/applications/$BRAND_ID.desktop" >"$APPDIR/usr/share/applications/$APPIMAGE_ID.desktop"
+    rm -f "$APPDIR/usr/share/applications/$BRAND_ID.desktop"
     cp "$APPDIR/usr/share/applications/$APPIMAGE_ID.desktop" "$APPDIR/$APPIMAGE_ID.desktop"
     rm -rf "$APPDIR/usr/share/icons/hicolor"
     NIGHTLY_ICON="$ROOT/assets/app-icon/gridcraft-nightly.png"

@@ -27,6 +27,20 @@ PROFILE = "gridcraft-nightly/profile"
 TAR_PROFILE = "ai.storyteller.gridcraft.nightly"
 TAR_LAUNCHER_SHA256 = "da4d5c6187527b57bb3d6b9f2b8791dff71c2f3421a4116cbda3cd3314b54af7"
 
+
+def brand(key):
+    """One of this fork's brand values from .cargo/config.toml; package.sh renames the staged files to them."""
+    for line in (ROOT / ".cargo/config.toml").read_text().splitlines():
+        name, _, value = line.partition("=")
+        if name.strip() == "GRIDCRAFT_BRAND_" + key:
+            return value.strip().strip('"')
+    raise KeyError(key)
+
+
+BRAND_ID = brand("APP_ID")
+BRAND_SLUG = brand("SLUG")
+BRAND_NAME = brand("NAME")
+
 RECORDER = """#!/bin/sh
 printf '<%s>\\n' "$@"
 """
@@ -266,31 +280,31 @@ class StagedFormats(unittest.TestCase):
     def test_nightly_desktop_and_metainfo_are_the_nightly_identity(self):
         work = self.nightly()
         applications = work / "nfpm-root/usr/share/applications"
-        desktop = applications / "ai.storyteller.gridcraft.nightly-v1.desktop"
+        desktop = applications / f"{BRAND_ID}.nightly-v1.desktop"
         self.assertEqual(sorted(p.name for p in applications.iterdir()), [desktop.name])
         text = desktop.read_text()
         self.assertIn("Exec=gridcraft-nightly %F\n", text)
         self.assertIn("TryExec=gridcraft-nightly\n", text)
-        self.assertIn("StartupWMClass=ai.storyteller.gridcraft.nightly-v1\n", text)
-        self.assertIn("Name=GridCraft Nightly\n", text)
+        self.assertIn(f"StartupWMClass={BRAND_ID}.nightly-v1\n", text)
+        self.assertIn(f"Name={BRAND_NAME} Nightly\n", text)
         self.assertNotIn("MimeType=", text)
-        metainfo = (work / "nfpm-root/usr/share/metainfo/ai.storyteller.gridcraft.nightly-v1.metainfo.xml").read_text()
+        metainfo = (work / f"nfpm-root/usr/share/metainfo/{BRAND_ID}.nightly-v1.metainfo.xml").read_text()
         self.assertNotIn("<mediatype>", metainfo)
         self.assertIn("<binary>gridcraft-nightly</binary>", metainfo)
 
     def test_nightly_tar_ships_the_launcher_beside_the_binary(self):
         self.nightly()
-        archive = self.dist / f"gridcraft-{NIGHTLY_VERSION}-linux-x86_64.tar.gz"
+        archive = self.dist / f"{BRAND_SLUG}-{NIGHTLY_VERSION}-linux-x86_64.tar.gz"
         with tarfile.open(archive) as tar:
             names = {member.name.split("/", 1)[-1] for member in tar.getmembers()}
-            launcher = tar.extractfile("gridcraft-%s-linux-x86_64/bin/gridcraft-nightly" % NIGHTLY_VERSION).read().decode()
-            binary = tar.extractfile("gridcraft-%s-linux-x86_64/bin/gridcraft" % NIGHTLY_VERSION).read().decode()
-            desktop = tar.extractfile("gridcraft-%s-linux-x86_64/share/applications/ai.storyteller.gridcraft.desktop" % NIGHTLY_VERSION).read().decode()
+            launcher = tar.extractfile(f"{BRAND_SLUG}-{NIGHTLY_VERSION}-linux-x86_64/bin/gridcraft-nightly").read().decode()
+            binary = tar.extractfile(f"{BRAND_SLUG}-{NIGHTLY_VERSION}-linux-x86_64/bin/gridcraft").read().decode()
+            desktop = tar.extractfile(f"{BRAND_SLUG}-{NIGHTLY_VERSION}-linux-x86_64/share/applications/{BRAND_ID}.desktop").read().decode()
         self.assertIn("bin/gridcraft", names)
         self.assertEqual(binary, RECORDER)
         self.assertEqual(launcher, LAUNCHER.read_text())
         self.assertIn("Exec=gridcraft-nightly %F\n", desktop)
-        self.assertIn("Name=GridCraft Nightly\n", desktop)
+        self.assertIn(f"Name={BRAND_NAME} Nightly\n", desktop)
         self.assertNotIn("MimeType=", desktop)
 
     def test_a_stable_tree_is_unchanged(self):
@@ -304,12 +318,12 @@ class StagedFormats(unittest.TestCase):
         rendered = (self.root / "rendered.yaml").read_text()
         self.assertNotIn("gridcraft-nightly", rendered)
         self.assertIn(f"src: {stage}/usr/bin/gridcraft\n", rendered)
-        desktop = (stage / "usr/share/applications/ai.storyteller.gridcraft.desktop").read_text()
+        desktop = (stage / f"usr/share/applications/{BRAND_ID}.desktop").read_text()
         self.assertIn("Exec=gridcraft %F\n", desktop)
         self.assertIn("MimeType=", desktop)
         import tomllib
         cargo_version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
-        with tarfile.open(self.dist / f"gridcraft-{cargo_version}-linux-x86_64.tar.gz") as tar:
+        with tarfile.open(self.dist / f"{BRAND_SLUG}-{cargo_version}-linux-x86_64.tar.gz") as tar:
             names = {member.name.split("/", 1)[-1] for member in tar.getmembers()}
         self.assertIn("bin/gridcraft", names)
         self.assertNotIn("bin/gridcraft-nightly", names)
@@ -326,16 +340,16 @@ class StagedFormats(unittest.TestCase):
             APPIMAGETOOL=str(tool),
             APPIMAGE_RUNTIME=str(self.stubs / "runtime"),
         )
-        appdir = work / "GridCraft.AppDir"
+        appdir = work / f"{BRAND_SLUG}.AppDir"
         self.assertTrue(self.executable(appdir / "AppRun"))
         self.assertEqual((appdir / "AppRun").read_text(), LAUNCHER.read_text(), "AppRun is the launcher, not a symlink")
         self.assertFalse((appdir / "AppRun").is_symlink())
         self.assertEqual((appdir / "usr/bin/gridcraft-nightly").read_text(), LAUNCHER.read_text())
         self.assertEqual((appdir / "usr/bin/gridcraft").read_text(), RECORDER, "the binary stays in usr/bin")
-        desktop = (appdir / "usr/share/applications/ai.storyteller.gridcraft.nightly-v1.desktop").read_text()
+        desktop = (appdir / f"usr/share/applications/{BRAND_ID}.nightly-v1.desktop").read_text()
         self.assertIn("Exec=gridcraft-nightly %F\n", desktop)
         self.assertIn("TryExec=gridcraft-nightly\n", desktop)
-        self.assertIn("StartupWMClass=ai.storyteller.gridcraft.nightly-v1\n", desktop)
+        self.assertIn(f"StartupWMClass={BRAND_ID}.nightly-v1\n", desktop)
         self.assertNotIn("MimeType=", desktop)
 
     def executable(self, path):

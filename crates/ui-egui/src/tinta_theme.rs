@@ -153,6 +153,8 @@ pub fn visuals(v: &mut Visuals, t: &Tokens) {
     // egui draws a focused widget (Tab) with the active visuals: the accent edge is the focus ring.
     w.active.bg_stroke = Stroke::new(1.5, t.accent);
     w.open.bg_stroke = Stroke::NONE;
+    // A dialog's title bar is painted with the "open" fill: the same as its body, so the frame is one piece.
+    w.open.weak_bg_fill = card;
     v.extreme_bg_color = mix(card, t.window, if t.dark { 0.7 } else { 0.55 });
     for st in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
         st.corner_radius = CornerRadius::same(6);

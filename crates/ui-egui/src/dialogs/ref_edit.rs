@@ -351,7 +351,7 @@ pub(super) fn ref_edit(app: &SheetApp, ui: &mut egui::Ui, d: &mut Dialog, key: &
     let collapsed = d.refs.collapsed.as_deref() == Some(key);
     ui.horizontal(|ui| {
         let id = ref_edit_id(key);
-        let r = ui.add(egui::TextEdit::singleline(&mut s).id(id).desired_width(width - 30.0));
+        let r = crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut s).id(id).desired_width(width - 30.0));
         let r = match label {
             RefLabel::By(label) => r.labelled_by(label),
             RefLabel::Named(name) => r.accessible_name(lang.tr(name)),
