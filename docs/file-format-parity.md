@@ -159,6 +159,7 @@ refresh. Counted under features (Get & Transform, ~10% ready), not here.
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-25 | minor | CSV, text and web-page tables open keep a whole number with a leading zero (`00012345`, `01234`) or more than 15 digits as text, so account numbers and postal codes are not damaged; `0`, fractions such as `0,5` and signed numbers stay numbers (`csvAsText` keeps every field as text) |
 | 2026-12-25 | minor | CSV and text open reads a column's numbers with a decimal comma when a field proves it and none proves a point: `-45,67`, `1.234,56`, `12,5%` and `1.234.567` in a Spanish bank file are numbers (`1.234` in such a column is 1234); a column that shows both ways stays text; leading zeros and long digit runs still follow typed input (`csvAsText` keeps them) |
 | 2026-12-08 | minor | XLSX custom document properties survive native save and reopen when they form one valid leaf part. XLSX-only or incomplete property graphs prevent native save when their loss can be detected. |
 | 2026-12-08 | minor | Page Layout → Size and the `pageLayout.size` and `pageLayout.pageSetup` command help list every paper in the shared `model::paper` catalog (Statement, Envelope #10 and Envelope DL were missing from the Size menu); a Paper sizes paragraph states their XLSX paper IDs (6, 20 and 27), that A0, A1 and B6 (ISO) are written as explicit page dimensions and recognized on reopening, that older files saved without those dimensions can reopen as Letter, and that unknown paper IDs with no custom dimensions fall back to Letter |

@@ -373,10 +373,19 @@ fn comma_columns(rows: &[Vec<String>]) -> Vec<bool> {
     seen.into_iter().map(|(comma, point)| comma && !point).collect()
 }
 
+/// Whether a field is digits that a number would damage: a leading zero (`00012345`, an account
+/// number or a postal code) or more than 15 digits (a card or long account number, past what a
+/// double holds). Such a field stays text. `0` alone and fractions such as `0,5` are numbers.
+fn digits_to_keep(field: &str) -> bool {
+    let t = field.trim();
+    !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()) && ((t.len() > 1 && t.starts_with('0')) || t.len() > 15)
+}
+
 /// Reads one field with the column's date rule; other values go through typed input.
 fn read_field(field: &str, sys: DateSystem, rule: DateRule, comma: bool) -> Parsed {
     match numeric_date(field, sys) {
         Some(date) if rule != DateRule::NoDates => date.read(field, rule),
+        _ if digits_to_keep(field) => Parsed { value: Value::text(field), format: None },
         _ if comma && number_core(field).is_some() => {
             // A decimal-comma column: the Spanish reading of the number (`1.234,56 €`, `12,5%`).
             match parse_input_in(field, sys, gridcraft_core::region::lookup("es-ES")) {

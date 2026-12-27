@@ -95,7 +95,7 @@ fn csv_text_import_preserves_identifiers_and_uses_the_selected_formula_region() 
 #[test]
 /// Keep main's per-column CSV date inference separate from subsequent regional formula parsing.
 fn csv_automatic_date_inference_remains_independent_of_formula_region() {
-    let csv = gridcraft_engine::io::base64_encode(b"00123,13/01/2026\n");
+    let csv = gridcraft_engine::io::base64_encode(b"123,13/01/2026\n");
     let expected = gridcraft_engine::core::date::serial_from_ymd(DateSystem::D1900, 2026, 1, 13).unwrap();
     for (region, expected_day) in [("en-US", 1.0), ("it-IT", 2.0)] {
         let mut s = Session::new();

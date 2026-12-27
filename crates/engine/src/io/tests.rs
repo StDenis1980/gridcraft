@@ -1458,7 +1458,9 @@ fn a_web_page_saved_as_xls_opens_its_table() {
     assert_eq!(v("A1"), gridcraft_core::Value::text("Item"));
     assert_eq!(v("A2"), gridcraft_core::Value::text("Kiwi & Lime"));
     assert_eq!(v("B2"), gridcraft_core::Value::number(12.0));
-    assert_eq!(v("C2"), gridcraft_core::Value::number(7.0), "read like typed input, as Excel does");
+    // A code with a leading zero stays as written (typed input, and Excel, would make it 7).
+    assert_eq!(v("C2"), gridcraft_core::Value::text("007"));
+    assert_eq!(v("C3"), gridcraft_core::Value::text("042"));
     assert_eq!(v("B3"), gridcraft_core::Value::number(4.5), "the number the page recorded");
     let style = |a: &str| wb.styles.get(sh.style_id(CellRef::parse(a).unwrap())).clone();
     assert!(style("A1").font.bold && style("A1").align.h == gridcraft_model::HAlign::Center);
