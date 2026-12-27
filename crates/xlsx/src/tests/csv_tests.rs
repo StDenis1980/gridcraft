@@ -656,6 +656,12 @@ fn a_spanish_bank_statement_reads_numbers_dates_and_references() {
     assert_eq!(v(&wb, 6, 3), Value::Number(0.125));
     assert_eq!(v(&wb, 7, 3), Value::Number(1.5));
     assert_eq!(v(&wb, 6, 4), Value::Number(12.0));
+    // References keep their zeros, long numbers keep every digit, short plain numbers are numbers.
+    assert_eq!(v(&wb, 4, 4), Value::text("00012345"));
+    assert_eq!(v(&wb, 5, 4), Value::text("0001"));
+    assert_eq!(v(&wb, 5, 5), Value::text("5500005555555559"));
+    assert_eq!(v(&wb, 6, 5), Value::text("1234567890123456789"));
+    assert_eq!(v(&wb, 7, 5), Value::Number(4012.0));
 }
 
 #[test]
@@ -682,4 +688,16 @@ fn utf8_with_a_byte_order_mark_and_windows_1252_read_the_same_text() {
     assert_eq!(v(&b, 1, 0), v(&a, 1, 0));
     assert_eq!(v(&a, 1, 1), Value::Number(1500.0));
     assert_eq!(v(&b, 1, 1), v(&a, 1, 1));
+}
+
+#[test]
+fn digits_with_a_leading_zero_or_past_15_digits_stay_text_but_zero_and_fractions_are_numbers() {
+    let wb = read_csv(b"0,0.5,00.5,012,-012,123456789012345,1234567890123456\n", &CsvOptions::default()).unwrap();
+    assert_eq!(v(&wb, 0, 0), Value::Number(0.0));
+    assert_eq!(v(&wb, 0, 1), Value::Number(0.5));
+    assert_eq!(v(&wb, 0, 2), Value::Number(0.5));
+    assert_eq!(v(&wb, 0, 3), Value::text("012"));
+    assert_eq!(v(&wb, 0, 4), Value::Number(-12.0));
+    assert_eq!(v(&wb, 0, 5), Value::Number(123_456_789_012_345.0));
+    assert_eq!(v(&wb, 0, 6), Value::text("1234567890123456"));
 }

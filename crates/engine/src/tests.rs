@@ -8368,11 +8368,12 @@ fn csv_as_text_keeps_identifier_columns_as_written() {
         s.execute("file.open", p).unwrap();
     };
     let value = |s: &mut Session, cell: &str| s.execute("cell.get", json!({"cell": cell})).unwrap()["value"].clone();
-    // By default fields are typed like typed input: the leading zero is lost and the GTIN is a number.
+    // By default fields are typed like typed input, except digits that a number would damage: the
+    // 13-digit GTIN is a number, the postal code with its leading zero stays text.
     let mut s = s();
     open(&mut s, json!({}));
     assert!(value(&mut s, "A2").is_number());
-    assert_eq!(value(&mut s, "B2").as_f64(), Some(1234.0));
+    assert_eq!(value(&mut s, "B2"), json!("01234"));
     // With csvAsText every field stays the text the file holds, and saves back unchanged.
     let mut s = self::s();
     open(&mut s, json!({"csvAsText": true}));
