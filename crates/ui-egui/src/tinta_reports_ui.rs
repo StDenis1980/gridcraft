@@ -430,7 +430,7 @@ pub(crate) fn first_start(app: &mut SheetApp, ctx: &egui::Context) {
     let card = crate::tinta_consent_card::Card {
         lang: app.ui.language.code(),
         app: "Tinta Calculo",
-        accent: ACCENT[usize::from(ctx.global_style().visuals.dark_mode)],
+        accent: Some(crate::theme::Tokens::get(ctx).accent),
         title: tr(app, TITLE),
         yes: tr(app, YES),
         no: tr(app, NO),
@@ -441,9 +441,6 @@ pub(crate) fn first_start(app: &mut SheetApp, ctx: &egui::Context) {
         app.run_or_alert("file.errorReports", json!({"value": answer}));
     }
 }
-
-/// The app's colour (its icon's), light and dark.
-const ACCENT: [egui::Color32; 2] = [egui::Color32::from_rgb(0x46, 0x6E, 0x28), egui::Color32::from_rgb(0x8D, 0xBA, 0x63)];
 
 /// The section at the end of File › Options › General.
 pub(crate) fn options(app: &mut SheetApp, ui: &mut Ui) {
