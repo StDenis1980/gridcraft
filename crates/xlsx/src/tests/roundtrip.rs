@@ -185,6 +185,7 @@ pub(super) fn sample() -> Workbook {
             thresholds: vec![CfValueKind::Percent(0.0), CfValueKind::Percent(33.0), CfValueKind::Percent(67.0)],
             reverse: true,
             show_value: false,
+            custom: vec![],
         },
     ];
     for (i, rule) in cfs.into_iter().enumerate() {
@@ -1156,7 +1157,7 @@ fn icon_sets_always_write_one_cfvo_per_icon() {
     {
         s.cond_formats.push(CondFormat {
             ranges: vec![rr(&format!("A{}", i + 1))],
-            rule: CfRule::IconSet { set: set.into(), thresholds, reverse: false, show_value: true },
+            rule: CfRule::IconSet { set: set.into(), thresholds, reverse: false, show_value: true, custom: vec![] },
             priority: i as u32 + 1,
             stop_if_true: false,
         });
@@ -1280,8 +1281,7 @@ fn x14_only_rules_are_read() {
         r => panic!("{r:?}"),
     }
     assert!(matches!(&icons.rule, CfRule::IconSet { set, thresholds, .. } if set == "3Triangles" && thresholds.len() == 3), "{icons:?}");
-    assert_eq!(rep.warnings.iter().filter(|w| w.contains("conditional format")).count(), 1, "{:?}", rep.warnings);
-    assert!(rep.warnings.iter().any(|w| w.contains("custom icons")), "{:?}", rep.warnings);
+    assert!(rep.warnings.iter().all(|w| !w.contains("conditional format")), "{:?}", rep.warnings);
     // They survive a save and read back.
     let bytes = write_xlsx(&wb).unwrap();
     let (back, _) = read_xlsx(&bytes).unwrap();
@@ -3124,4 +3124,25 @@ fn sheet_autofilter_gets_the_hidden_filter_database_name() {
     let (back, _) = read_xlsx(&bytes).unwrap();
     assert!(back.names.iter().all(|n| !n.name.contains("FilterDatabase")), "{:?}", back.names);
     assert_eq!(back.sheet(0).unwrap().autofilter.as_ref().map(|a| a.range), Some(rr("A1:C5")));
+}
+
+/// An icon set with custom icons: the main rule links to its Excel 2010 rule by `x14:id`, which
+/// names the icon to show for each of the set's icons. They are read, and written back the same.
+#[test]
+fn custom_icons_of_an_icon_set_are_kept() {
+    let sheet = r#"<sheetData/>
+  <conditionalFormatting sqref="A1:A5"><cfRule type="iconSet" priority="1"><iconSet iconSet="3Arrows"><cfvo type="percent" val="0"/><cfvo type="percent" val="33"/><cfvo type="percent" val="67"/></iconSet><extLst><ext uri="{B025F937-C7B1-47D3-B67F-A62EFF666E3E}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:id>{AAAAAAAA-0000-0000-0000-000000000001}</x14:id></ext></extLst></cfRule></conditionalFormatting>
+  <extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:conditionalFormattings>
+    <x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:cfRule type="iconSet" priority="1" id="{AAAAAAAA-0000-0000-0000-000000000001}"><x14:iconSet iconSet="3Arrows" custom="1"><x14:cfvo type="percent"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>67</xm:f></x14:cfvo><x14:cfIcon iconSet="3Flags" iconId="0"/><x14:cfIcon iconSet="NoIcons" iconId="0"/><x14:cfIcon iconSet="3Stars" iconId="2"/></x14:iconSet></x14:cfRule><xm:sqref>A1:A5</xm:sqref></x14:conditionalFormatting>
+  </x14:conditionalFormattings></ext></extLst>"#;
+    let (wb, rep) = read_xlsx(&super::minimal(sheet, &[], "", "")).unwrap();
+    let expected = vec![("3Flags".to_string(), 0), ("NoIcons".to_string(), 0), ("3Stars".to_string(), 2)];
+    let custom_of = |wb: &Workbook| match &wb.sheet(0).unwrap().cond_formats[..] {
+        [CondFormat { rule: CfRule::IconSet { custom, .. }, .. }] => custom.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(custom_of(&wb), expected);
+    assert!(rep.warnings.iter().all(|w| !w.contains("conditional format")), "{:?}", rep.warnings);
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    assert_eq!(custom_of(&back), expected, "kept through a save");
 }

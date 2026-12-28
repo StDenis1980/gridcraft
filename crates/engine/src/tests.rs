@@ -7120,11 +7120,32 @@ fn icon_set_thresholds_from_files_pick_the_icon() {
             thresholds: vec![CfValueKind::Percent(0.0), CfValueKind::Number(10.0), CfValueKind::Number(25.0)],
             reverse: false,
             show_value: true,
+            custom: vec![],
         },
         priority: 1,
         stop_if_true: false,
     }];
     assert_eq!([icon(&s, "A1"), icon(&s, "A2"), icon(&s, "A3"), icon(&s, "A4")], [Some(0), Some(1), Some(1), Some(2)]);
+}
+
+/// Custom icons name the picture to show for each of the set's icons: another set's icon, or none.
+#[test]
+fn custom_icon_set_icons_replace_the_sets_own() {
+    use gridcraft_model::{CfRule, CondFormat};
+    let mut s = s();
+    s.execute("range.setValues", json!({"range": "A1", "values": [[0], [50], [100]]})).unwrap();
+    s.execute("home.conditionalFormat", json!({"range": "A1:A3", "rule": {"type": "iconSet", "set": "3Arrows"}})).unwrap();
+    let sh = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().wb).sheet_mut(0).unwrap();
+    let custom = vec![("3Flags".to_string(), 0), ("NoIcons".to_string(), 0), ("3Stars".to_string(), 2)];
+    let Some(CondFormat { rule: CfRule::IconSet { custom: c, .. }, .. }) = sh.cond_formats.first_mut() else { panic!("{:?}", sh.cond_formats) };
+    *c = custom;
+    let icon = |a: &str| {
+        let wb = &s.doc().unwrap().wb;
+        crate::cf::CfCache::new().look(wb, 0, CellRef::parse(a).unwrap()).and_then(|l| l.icon)
+    };
+    assert_eq!(icon("A1"), Some(("3Flags".to_string(), 0)));
+    assert_eq!(icon("A2"), None, "an icon that is none shows nothing");
+    assert_eq!(icon("A3"), Some(("3Stars".to_string(), 2)));
 }
 
 /// `home.conditionalFormat` styles take colours the way the other formatting commands do, refuse

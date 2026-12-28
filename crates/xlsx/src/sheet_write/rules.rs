@@ -157,7 +157,7 @@ pub(super) fn cf_rule_xml(cf: &CondFormat, priority: u32, out: &mut Out) -> Stri
             if *color == Color::Auto { "rgb=\"FF638EC6\"".to_string() } else { color_attrs(color) },
             if needs_x14_bar(&cf.rule) { solid_bar_ext(priority) } else { String::new() }
         ),
-        CfRule::IconSet { set, thresholds, reverse, show_value } => {
+        CfRule::IconSet { set, thresholds, reverse, show_value, custom } => {
             let mut b = format!("<iconSet iconSet=\"{}\"", esc_attr(set));
             if *reverse {
                 b.push_str(" reverse=\"1\"");
@@ -166,20 +166,25 @@ pub(super) fn cf_rule_xml(cf: &CondFormat, priority: u32, out: &mut Out) -> Stri
                 b.push_str(" showValue=\"0\"");
             }
             b.push('>');
-            // CT_IconSet needs one cfvo per icon (minOccurs 2); the first is the lower bound.
-            let k = icon_count(set);
-            let defaults = default_icon_thresholds(set);
-            let cfvos: Vec<&CfValueKind> = match thresholds.len() {
-                n if n == k => thresholds.iter().collect(),
-                n if n + 1 == k => defaults.iter().take(1).chain(thresholds).collect(),
-                _ => defaults.iter().collect(),
-            };
-            for t in cfvos {
-                b.push_str(&cfvo_xml(t));
+            for t in icon_cfvos(set, thresholds) {
+                b.push_str(&cfvo_xml(&t));
             }
             b.push_str("</iconSet>");
-            format!("<cfRule type=\"iconSet\" priority=\"{priority}\"{stop}>{b}</cfRule>")
+            let ext = if custom.is_empty() { String::new() } else { solid_bar_ext(priority) };
+            format!("<cfRule type=\"iconSet\" priority=\"{priority}\"{stop}>{b}{ext}</cfRule>")
         }
+    }
+}
+
+/// The thresholds written for an icon set: one `cfvo` per icon (CT_IconSet needs at least two), the
+/// first being the lower bound.
+fn icon_cfvos(set: &str, thresholds: &[CfValueKind]) -> Vec<CfValueKind> {
+    let k = icon_count(set);
+    let defaults = default_icon_thresholds(set);
+    match thresholds.len() {
+        n if n == k => thresholds.to_vec(),
+        n if n + 1 == k => defaults.iter().take(1).chain(thresholds).cloned().collect(),
+        _ => defaults,
     }
 }
 
@@ -193,6 +198,25 @@ fn needs_x14_bar(rule: &CfRule) -> bool {
 /// writes `negativeBarColorSameAsPositive`, one without an axis `axisPosition="none"`: the x14
 /// defaults are a separate negative colour and an automatic axis, so both are written out.
 pub(super) fn solid_bar_x14(cf: &CondFormat, priority: u32) -> Option<String> {
+    if let CfRule::IconSet { set, thresholds, reverse, show_value, custom } = &cf.rule {
+        // Custom icons live only in the Excel 2010 rule the main one links to.
+        if custom.is_empty() {
+            return None;
+        }
+        let mut attrs = format!(" iconSet=\"{}\" custom=\"1\"", esc_attr(set));
+        if *reverse {
+            attrs.push_str(" reverse=\"1\"");
+        }
+        if !*show_value {
+            attrs.push_str(" showValue=\"0\"");
+        }
+        let cfvos: String = icon_cfvos(set, thresholds).iter().map(x14_cfvo).collect();
+        let icons: String = custom.iter().map(|(s, id)| format!("<x14:cfIcon iconSet=\"{}\" iconId=\"{id}\"/>", esc_attr(s))).collect();
+        return Some(format!(
+            "<x14:cfRule type=\"iconSet\" id=\"{}\"><x14:iconSet{attrs}>{cfvos}{icons}</x14:iconSet></x14:cfRule>",
+            solid_bar_id(priority)
+        ));
+    }
     let CfRule::DataBar { min, max, gradient, negative, axis, ext, .. } = &cf.rule else { return None };
     if !needs_x14_bar(&cf.rule) {
         return None;
