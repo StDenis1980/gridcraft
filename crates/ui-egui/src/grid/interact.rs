@@ -677,6 +677,12 @@ fn handle_press(app: &mut SheetApp, input: &InteractionInput<'_>) {
             Some(n) => format!("{}!{text}", gridcraft_engine::formula::quote_sheet(&n)),
             None => text,
         };
+        // A plain click on a PivotTable's value, subtotal or grand total cell inserts the
+        // GETPIVOTDATA call that reads it, as Excel does; a range, Shift or Ctrl click is a reference.
+        let pivot_call = (range.is_single() && !mods.shift && !mods.command)
+            .then(|| gridcraft_engine::pivot::getpivotdata_text(wb, wb.active_sheet(), c, ed.sheet))
+            .flatten();
+        let r = pivot_call.unwrap_or(r);
         if mods.command && !mods.shift {
             ed.append_ref(&r);
         } else {

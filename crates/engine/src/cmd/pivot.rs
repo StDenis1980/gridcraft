@@ -27,7 +27,7 @@ mod layout;
 mod params;
 
 use charts::{insert_pivot_chart, recommended};
-use create::{insert_pivot, options, show_details, summarize_table};
+use create::{get_pivot_data_formula, insert_pivot, options, show_details, summarize_table};
 use fields::{add_field, calculated_field, fields, list, move_field, remove_field, value_settings};
 use layout::{change_source, collapse, delete, filter, grand_totals, group, layout, refresh, refresh_all, sort};
 
@@ -212,6 +212,15 @@ pub fn specs() -> Vec<CommandSpec> {
             "{cell?: \"B5\" (a value, subtotal or grand total cell of a PivotTable on the active sheet; default: the active cell)} puts the source records behind that value on a new sheet before the current one → {sheet, records}. An error when the PivotTable's Enable show details option is off (`pivot.options` `{enableShowDetails: true}` turns it on).",
             has_doc,
             show_details
+        ),
+        cmd!(
+            "pivot.getPivotDataFormula",
+            "Generate GetPivotData",
+            ["PivotTable Analyze", "PivotTable"],
+            None,
+            "{cell?: \"B5\" (a value, subtotal or grand total cell of a PivotTable on the active sheet; default: the active cell)} → {formula: \"GETPIVOTDATA(...)\"} (without the =), the formula Excel inserts when that cell is clicked while a formula is typed. An error when the cell is not part of a report's values.",
+            has_doc,
+            get_pivot_data_formula
         ),
         cmd!(
             "pivot.options",

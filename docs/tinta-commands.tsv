@@ -286,6 +286,7 @@ pivot.delete	changes_document,reads_document
 pivot.fieldList	reads_document
 pivot.fields	reads_document
 pivot.filter	changes_document,reads_document
+pivot.getPivotDataFormula	changes_document,reads_document
 pivot.grandTotals	changes_document,reads_document
 pivot.group	changes_document,reads_document
 pivot.layout	changes_document,reads_document

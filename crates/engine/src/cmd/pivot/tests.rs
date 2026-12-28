@@ -1319,6 +1319,33 @@ fn calculated_field_errors() {
 }
 
 #[test]
+fn the_generated_getpivotdata_formula_reads_back_the_cell_it_was_made_for() {
+    let mut s = sales();
+    s.execute("insert.pivotTable", json!({"rows": ["Region"], "columns": ["Product"], "values": ["Sales"]})).unwrap();
+    let report = pt(&s).last_range.unwrap();
+    let (mut made, mut refused) = (0, 0);
+    for row in report.start.row..=report.end.row {
+        for col in report.start.col..=report.end.col {
+            let at = gridcraft_core::CellRef::new(row, col);
+            let shown = val(&s, &at.a1());
+            match s.execute("pivot.getPivotDataFormula", json!({"cell": at.a1()})) {
+                Ok(r) => {
+                    let f = r["formula"].as_str().unwrap().to_string();
+                    assert!(f.starts_with("GETPIVOTDATA(") && !f.starts_with('='), "{f}");
+                    s.execute("cell.set", json!({"cell": "H20", "input": format!("={f}")})).unwrap();
+                    assert_eq!(val(&s, "H20"), shown, "{f} for {}", at.a1());
+                    made += 1;
+                }
+                Err(_) => refused += 1,
+            }
+        }
+    }
+    assert!(made >= 9, "every value, subtotal and the grand total gets one ({made})");
+    assert!(refused >= 4, "headers and labels get none ({refused})");
+    assert!(s.execute("pivot.getPivotDataFormula", json!({"cell": "J30"})).is_err(), "outside the report");
+}
+
+#[test]
 fn getpivotdata_reads_the_report() {
     let mut s = sales();
     s.execute("insert.pivotTable", json!({"rows": ["Region"], "columns": ["Product"], "values": ["Sales"]})).unwrap();

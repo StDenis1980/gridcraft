@@ -123,7 +123,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
 
 ### 8. PivotTables: no slicers, calculated items, PivotCharts; unverified in Excel (F)
 - **Evidence:** `parity-checklist.md` missing `insert.slicer`, `insert.timeline`,
-  `insert.pivotChart`, `table.insertSlicer`; calculated items and Generate GetPivotData missing (calculated fields,
+  `insert.pivotChart`, `table.insertSlicer`; calculated items missing (clicking a value, subtotal or grand total cell of a PivotTable while typing a formula inserts its GETPIVOTDATA call, and `pivot.getPivotDataFormula` returns it; calculated fields,
   values on rows and GETPIVOTDATA done). Show Details (double-click a value, subtotal or grand total cell) lists
   its source records on a new sheet. The "Enable show details" option (`pivot.options`
   `enableShowDetails`, saved as `enableDrill`) turns it off; PivotTable Options (the ribbon button,

@@ -319,6 +319,16 @@ pub(super) fn show_details(s: &mut Session, p: &Json) -> Result<Json> {
 /// The message Show Details gives while Enable show details is off.
 const SHOW_DETAILS_OFF: &str = "Show Details is turned off for this PivotTable.";
 
+/// The GETPIVOTDATA formula for a report cell (read-only).
+pub(super) fn get_pivot_data_formula(s: &mut Session, p: &Json) -> Result<Json> {
+    let d = s.doc()?;
+    let at = cell_param(s, p, "cell")?.unwrap_or(d.selection.active);
+    let active = d.wb.active_sheet();
+    let text = pv::getpivotdata_text(&d.wb, active, at, active)
+        .ok_or_else(|| EngineError::Disabled("pivot.getPivotDataFormula".into(), pv::NOT_A_VALUE_CELL.into()))?;
+    Ok(json!({"formula": text}))
+}
+
 /// PivotTable Options: Layout & Format (grand totals, field headers) and Data (Enable show
 /// details). The layout keys are `pivot.layout`'s; the report is refreshed only when one of them
 /// changes. Without any option it returns the current settings and asks the window for the

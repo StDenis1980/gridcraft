@@ -100,6 +100,7 @@ mod paste_special_dialog;
 mod pivot_field_dragging;
 mod pivot_options_dialog;
 mod pivot_pane;
+mod pivot_point_click;
 mod pivot_show_details;
 mod pivot_show_details_menu;
 mod popup_dismissal;
