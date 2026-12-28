@@ -123,6 +123,37 @@ pub(super) fn add_element(s: &mut Session, p: &Json) -> Result<Json> {
                     ));
                 }
             }
+            // The lines between points: `on` false removes them.
+            "highLowLines" | "dropLines" | "upDownBars" | "seriesLines" => {
+                let kinds = c.series_kinds();
+                let any = |f: fn(ChartKind) -> bool| kinds.iter().copied().any(f);
+                let is_line = |k: ChartKind| {
+                    matches!(
+                        k,
+                        ChartKind::Line
+                            | ChartKind::LineMarkers
+                            | ChartKind::LineStacked
+                            | ChartKind::LineStacked100
+                            | ChartKind::LineStacked100Markers
+                    )
+                };
+                let is_area = |k: ChartKind| matches!(k, ChartKind::Area | ChartKind::AreaStacked | ChartKind::AreaStacked100);
+                let is_stacked_col = |k: ChartKind| matches!(k, ChartKind::ColumnStacked | ChartKind::ColumnStacked100);
+                let (fits, need) = match el.as_str() {
+                    "highLowLines" | "upDownBars" => (any(is_line) && c.series.len() >= 2, "need a line chart with two or more series"),
+                    "dropLines" => (any(is_line) || any(is_area), "need a line or area chart"),
+                    _ => (any(is_stacked_col), "need a stacked column chart"),
+                };
+                if on && !fits {
+                    return Err(bad("chart.addElement", format!("{el} {need}")));
+                }
+                match el.as_str() {
+                    "highLowLines" => c.chart_lines.high_low = on,
+                    "dropLines" => c.chart_lines.drop = on,
+                    "upDownBars" => c.chart_lines.up_down_bars = on,
+                    _ => c.chart_lines.series = on,
+                }
+            }
             other => return Err(bad("chart.addElement", format!("unknown element `{other}`"))),
         }
         Ok(())

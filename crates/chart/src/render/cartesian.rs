@@ -3,8 +3,8 @@ use super::legend::cat_label;
 use super::lines::{decimate_area, draw_markers, draw_runs};
 use super::trend::{draw_trend_labels, draw_trendlines, max_backward, max_forward, max_forward_slots, supports_trendline};
 use super::{
-    Chart, ChartData, ChartKind, Ctx, Fmt, HAlign, LABEL_SIZE, MAX_LABELS, MAX_LINE_PTS, MAX_MARKERS, MAX_POINTS, MIN_BAR_PX, Prim, Rgba, Scale,
-    SeriesData, TEXT, VAlign, WHITE, apply_scaling, axis_fmt, clean, label_fmt, nice_scale,
+    AXIS, Chart, ChartData, ChartKind, Ctx, Fmt, HAlign, LABEL_SIZE, MAX_LABELS, MAX_LINE_PTS, MAX_MARKERS, MAX_POINTS, MIN_BAR_PX, Prim, Rgba,
+    STOCK, Scale, SeriesData, TEXT, VAlign, WHITE, apply_scaling, axis_fmt, clean, label_fmt, nice_scale,
 };
 
 // ---------------------------------------------------------------- cartesian (column/bar/line/area/combo)
@@ -500,6 +500,10 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
             ctx.text(x, y, &t, LABEL_SIZE, TEXT, (HAlign::Center, VAlign::Bottom));
         }
     }
+    if !horizontal {
+        let g = ExtraLines { chart, fams: &fams, spans: &spans, ncat, plot, bw, nslots, slot_of: &slot_of };
+        draw_extra_lines(ctx, data, &g, &center, &|i, v| vpos(v, &scale_of(i)));
+    }
     // Error bars hang on each point (on a stack's top for stacked series).
     let geometry = BarGeometry { bw, nslots, horizontal, fams: &fams, slot_of: &slot_of, spans: &spans };
     draw_value_error_bars(ctx, data, &geometry, &center, &|i, v| vpos(v, &scale_of(i)));
@@ -523,6 +527,71 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
     }
     draw_trend_labels(ctx, plot, &trend_labels);
     super::table::draw(ctx, chart, data, plot, table.as_ref());
+}
+
+/// What `draw_extra_lines` needs to know about the plot.
+struct ExtraLines<'a> {
+    chart: &'a Chart,
+    fams: &'a [Fam],
+    spans: &'a [Vec<Option<(f64, f64)>>],
+    ncat: usize,
+    plot: Bx,
+    bw: f32,
+    nslots: f32,
+    slot_of: &'a [usize],
+}
+
+/// The chart's high-low lines, drop lines, up/down bars and series lines (vertical charts).
+fn draw_extra_lines(ctx: &mut Ctx, data: &ChartData, g: &ExtraLines, center: &dyn Fn(usize) -> f32, vpos: &dyn Fn(usize, f64) -> f32) {
+    let on = g.chart.chart_lines;
+    let tops = |i: usize, j: usize| g.spans.get(i).and_then(|r| r.get(j)).copied().flatten().map(|(_, t)| t);
+    let of_fam = |pred: fn(Fam) -> bool| (0..data.series.len()).filter(move |i| g.fams.get(*i).copied().is_some_and(pred)).collect::<Vec<_>>();
+    let line_series = of_fam(is_line);
+    if on.drop {
+        for i in line_series.iter().copied().chain(of_fam(|f| matches!(f, Fam::Area | Fam::AreaStack | Fam::Area100))) {
+            for j in 0..g.ncat {
+                if let Some(t) = tops(i, j) {
+                    ctx.vline(center(j), vpos(i, t), g.plot.bottom(), AXIS, 1.0);
+                }
+            }
+        }
+    }
+    if (on.high_low || on.up_down_bars) && line_series.len() >= 2 {
+        let (first, last) = (line_series[0], line_series[line_series.len() - 1]);
+        for j in 0..g.ncat {
+            let ends: Vec<(usize, f64)> = line_series.iter().filter_map(|i| tops(*i, j).map(|t| (*i, t))).collect();
+            if ends.len() < 2 {
+                continue;
+            }
+            let ypx = |(i, t): (usize, f64)| vpos(i, t);
+            let hi = ends.iter().copied().map(ypx).fold(f32::MAX, f32::min);
+            let lo = ends.iter().copied().map(ypx).fold(f32::MIN, f32::max);
+            if on.high_low {
+                ctx.vline(center(j), hi, lo, STOCK, 1.0);
+            }
+            if on.up_down_bars
+                && let (Some(a), Some(b)) = (tops(first, j), tops(last, j))
+            {
+                let (ya, yb) = (vpos(first, a), vpos(last, b));
+                let w = (g.bw * g.nslots).clamp(2.0, 40.0) * 0.6;
+                let rising = b >= a;
+                ctx.rect(center(j) - w / 2.0, ya.min(yb), w, (ya - yb).abs().max(1.0), if rising { WHITE } else { STOCK }, Some((STOCK, 1.0)));
+            }
+        }
+    }
+    if on.series {
+        for i in of_fam(|f| matches!(f, Fam::ColStack | Fam::Col100)) {
+            let k = g.slot_of.get(i).copied().unwrap_or(0) as f32;
+            let half = g.nslots * g.bw / 2.0;
+            for j in 0..g.ncat.saturating_sub(1) {
+                if let (Some(a), Some(b)) = (tops(i, j), tops(i, j + 1)) {
+                    let x0 = center(j) - half + (k + 1.0) * g.bw;
+                    let x1 = center(j + 1) - half + k * g.bw;
+                    ctx.line(vec![[x0, vpos(i, a)], [x1, vpos(i, b)]], AXIS, 1.0);
+                }
+            }
+        }
+    }
 }
 
 /// Tinta Office: the labels and outer levels of the category slots in reverse order ("Categories

@@ -901,6 +901,19 @@ impl Default for ChartDataTable {
     }
 }
 
+/// The extra lines a line, area, stock or stacked column chart can draw between its points.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChartLines {
+    /// A line from each category's highest to its lowest value (line and stock charts).
+    pub high_low: bool,
+    /// A line from each point down to the category axis (line and area charts).
+    pub drop: bool,
+    /// Bars between the first and the last line series of each category (line charts).
+    pub up_down_bars: bool,
+    /// Lines joining each series to the next across stacked columns or bars.
+    pub series: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Chart {
     pub id: u32,
@@ -940,6 +953,8 @@ pub struct Chart {
     /// saved.
     #[serde(default)]
     pub pivot_label_formats: Vec<(Vec<String>, String)>,
+    #[serde(default)]
+    pub chart_lines: ChartLines,
 }
 
 /// Whether a series of kind `b` can be drawn in a chart of kind `a` without making it a combo:
@@ -1726,6 +1741,7 @@ mod series_kind_tests {
             axis_number_formats: Default::default(),
             axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
+            chart_lines: Default::default(),
         }
     }
 
@@ -1892,6 +1908,7 @@ mod tests {
             axis_number_formats: Default::default(),
             axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
+            chart_lines: Default::default(),
         };
         let mut json = serde_json::to_value(&chart).expect("serialize chart");
         json.as_object_mut().expect("chart object").remove("hole_size");

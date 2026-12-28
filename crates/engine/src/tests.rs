@@ -5799,6 +5799,27 @@ fn switch_row_column_on_a_chart_read_from_a_file() {
 }
 
 #[test]
+fn chart_lines_between_points_are_switched_on_and_off_for_fitting_charts() {
+    let mut s = s();
+    chart_data(&mut s);
+    s.execute("insert.chart", json!({"type": "line", "range": "A1:E7"})).unwrap();
+    let lines = |s: &Session| s.doc().unwrap().wb.active().unwrap().charts[0].chart_lines;
+    for (el, get) in [
+        ("highLowLines", (|l: gridcraft_model::ChartLines| l.high_low) as fn(_) -> bool),
+        ("dropLines", |l| l.drop),
+        ("upDownBars", |l| l.up_down_bars),
+    ] {
+        s.execute("chart.addElement", json!({"element": el})).unwrap();
+        assert!(get(lines(&s)), "{el} on");
+        s.execute("chart.addElement", json!({"element": el, "on": false})).unwrap();
+        assert!(!get(lines(&s)), "{el} off");
+    }
+    assert!(s.execute("chart.addElement", json!({"element": "seriesLines"})).is_err(), "series lines need stacked columns");
+    s.execute("insert.chart", json!({"type": "pie", "range": "A1:E7"})).unwrap();
+    assert!(s.execute("chart.addElement", json!({"element": "dropLines"})).is_err(), "pie has no drop lines");
+}
+
+#[test]
 fn chart_trendlines_are_added_saved_and_removed() {
     use gridcraft_model::TrendlineKind;
     let mut s = s();
@@ -8665,6 +8686,7 @@ fn a_multi_level_pivot_chart_draws_one_label_per_point_after_saves() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
     });
     let labels = ["Ottawa", "Toronto", "Boston", "NYC"];
     for _ in 0..2 {

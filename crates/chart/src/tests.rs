@@ -64,6 +64,7 @@ fn chart(kind: ChartKind) -> Chart {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
     }
 }
 
@@ -2972,4 +2973,40 @@ fn a_point_with_its_own_fill_changes_only_that_column_and_slice() {
     assert_eq!(before.len(), after.len());
     assert_eq!(after[1], red);
     assert!(before.iter().zip(&after).enumerate().all(|(i, (a, b))| i == 1 || a == b), "other slices keep theirs");
+}
+
+fn vertical_lines(prims: &[Prim]) -> usize {
+    prims.iter().filter(|p| matches!(p, Prim::Line { pts, .. } if pts.len() == 2 && pts[0][0] == pts[1][0] && pts[0][1] != pts[1][1])).count()
+}
+
+#[test]
+fn drop_lines_high_low_lines_and_up_down_bars_add_shapes_to_a_line_chart() {
+    let d = sample(ChartKind::Line);
+    let plain = render(&chart(ChartKind::Line), &d, 640.0, 400.0, &ApproxMeasure);
+    let mut c = chart(ChartKind::Line);
+    c.chart_lines.drop = true;
+    let dropped = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert_sane(&dropped, 640.0, 400.0);
+    assert!(vertical_lines(&dropped) >= vertical_lines(&plain) + 6 * d.series.len(), "a drop line per point");
+    let mut c = chart(ChartKind::Line);
+    c.chart_lines.high_low = true;
+    let hl = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert!(vertical_lines(&hl) >= vertical_lines(&plain) + 6, "a high-low line per category");
+    let mut c = chart(ChartKind::Line);
+    c.chart_lines.up_down_bars = true;
+    let bars = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    let rects = |p: &[Prim]| p.iter().filter(|p| matches!(p, Prim::Rect { .. })).count();
+    assert!(rects(&bars) >= rects(&plain) + 6, "an up or down bar per category");
+}
+
+#[test]
+fn series_lines_join_stacked_columns() {
+    let d = sample(ChartKind::ColumnStacked);
+    let plain = render(&chart(ChartKind::ColumnStacked), &d, 640.0, 400.0, &ApproxMeasure);
+    let mut c = chart(ChartKind::ColumnStacked);
+    c.chart_lines.series = true;
+    let joined = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert_sane(&joined, 640.0, 400.0);
+    let lines = |p: &[Prim]| p.iter().filter(|p| matches!(p, Prim::Line { .. })).count();
+    assert!(lines(&joined) >= lines(&plain) + 5 * d.series.len(), "one line between each pair of neighbouring columns per series");
 }

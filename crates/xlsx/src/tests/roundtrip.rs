@@ -501,6 +501,7 @@ pub(super) fn sample() -> Workbook {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
     };
     for kind in [
         ChartKind::ColumnClustered,
@@ -2964,6 +2965,7 @@ fn issue_778_xlsx_xml_import_save_reopen_roundtrip() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
     });
     wb.sheets[0] = Arc::new(s);
 

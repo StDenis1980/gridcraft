@@ -10,8 +10,8 @@ use craft_drawingml::style::{ColorBase, ColorRef as DmlColor, Fill as DmlFill};
 use gridcraft_core::{CellRef, RangeRef, Value, category_levels};
 use gridcraft_formula::Expr;
 use gridcraft_model::{
-    AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, Color, ErrorBarAmount, ErrorBarDirection, ErrorBars, LegendPos,
-    LineDash, Series, Trendline, TrendlineKind, Workbook,
+    AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, ChartLines, Color, ErrorBarAmount, ErrorBarDirection, ErrorBars,
+    LegendPos, LineDash, Series, Trendline, TrendlineKind, Workbook,
 };
 
 use crate::drawing::{dml_color, srgb};
@@ -857,10 +857,24 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
         axis_number_formats,
         axis_scaling,
         pivot_label_formats: Vec::new(),
+        chart_lines: read_chart_lines(plot),
     };
     // Series of one family are one chart; series of other families make a combination chart.
     ch.set_drawn_kinds(&drawn, first_kind);
     (ch, caches)
+}
+
+/// The high-low, drop, up/down and series lines any group of the plot area draws.
+fn read_chart_lines(plot: Option<&El>) -> ChartLines {
+    let Some(plot) = plot else { return ChartLines::default() };
+    let mut lines = ChartLines::default();
+    for g in plot.children.iter() {
+        lines.high_low |= g.child("hiLowLines").is_some();
+        lines.drop |= g.child("dropLines").is_some();
+        lines.up_down_bars |= g.child("upDownBars").is_some();
+        lines.series |= g.child("serLines").is_some();
+    }
+    lines
 }
 
 /// A chart part, with the cached points of each series when it is a PivotChart (empty otherwise),
@@ -1390,17 +1404,22 @@ fn group_xml(g: G, series: &[(usize, &Series)], kinds: &[ChartKind], ch: &Chart,
         .collect();
     let dl = dlbls(ch.data_labels, None);
     let ax = format!("<c:axId val=\"{}\"/><c:axId val=\"{}\"/>", axes.0, axes.1);
+    let cl = ch.chart_lines;
+    let hi_low = if cl.high_low { "<c:hiLowLines/>" } else { "" };
+    let drop = if cl.drop { "<c:dropLines/>" } else { "" };
+    let up_down = if cl.up_down_bars { "<c:upDownBars><c:gapWidth val=\"150\"/></c:upDownBars>" } else { "" };
     match g {
         G::Bar { bar, grouping } => {
+            let ser_lines = if cl.series && grouping != "clustered" { "<c:serLines/>" } else { "" };
             let overlap = if grouping == "clustered" { String::new() } else { "<c:overlap val=\"100\"/>".into() };
             format!(
-                "<c:barChart><c:barDir val=\"{}\"/><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}<c:gapWidth val=\"150\"/>{overlap}{ax}</c:barChart>",
+                "<c:barChart><c:barDir val=\"{}\"/><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}<c:gapWidth val=\"150\"/>{overlap}{ser_lines}{ax}</c:barChart>",
                 if bar { "bar" } else { "col" }
             )
         }
         // Each series states its own markers; an empty group's say whether the chart has them.
         G::Line { grouping, markers } => format!(
-            "<c:lineChart><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}<c:marker val=\"{}\"/>{ax}</c:lineChart>",
+            "<c:lineChart><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}{drop}{hi_low}{up_down}<c:marker val=\"{}\"/>{ax}</c:lineChart>",
             u8::from(markers || !series.is_empty())
         ),
         G::Pie => format!("<c:pieChart><c:varyColors val=\"1\"/>{sers}{dl}<c:firstSliceAng val=\"{}\"/></c:pieChart>", ch.first_slice_angle % 360),
@@ -1409,7 +1428,7 @@ fn group_xml(g: G, series: &[(usize, &Series)], kinds: &[ChartKind], ch: &Chart,
             ch.first_slice_angle % 360,
             ch.hole_size.clamp(10, 90)
         ),
-        G::Area { grouping } => format!("<c:areaChart><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}{ax}</c:areaChart>"),
+        G::Area { grouping } => format!("<c:areaChart><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}{drop}{ax}</c:areaChart>"),
         // Each series states its own lines; an empty group's style says whether the chart has them.
         G::Scatter { lines } => {
             let style = if lines || !series.is_empty() { "lineMarker" } else { "marker" };
@@ -1419,7 +1438,7 @@ fn group_xml(g: G, series: &[(usize, &Series)], kinds: &[ChartKind], ch: &Chart,
             format!("<c:bubbleChart><c:varyColors val=\"0\"/>{sers}{dl}<c:bubbleScale val=\"100\"/><c:showNegBubbles val=\"0\"/>{ax}</c:bubbleChart>")
         }
         G::Radar => format!("<c:radarChart><c:radarStyle val=\"marker\"/><c:varyColors val=\"0\"/>{sers}{dl}{ax}</c:radarChart>"),
-        G::Stock => format!("<c:stockChart>{sers}{dl}<c:hiLowLines/>{ax}</c:stockChart>"),
+        G::Stock => format!("<c:stockChart>{sers}{dl}{drop}<c:hiLowLines/>{up_down}{ax}</c:stockChart>"),
     }
 }
 
