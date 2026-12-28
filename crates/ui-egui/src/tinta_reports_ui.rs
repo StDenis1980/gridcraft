@@ -427,23 +427,19 @@ pub(crate) fn first_start(app: &mut SheetApp, ctx: &egui::Context) {
     if !available(app) || app.session.prefs.tinta_reports.consent.is_some() {
         return;
     }
-    egui::Modal::new(egui::Id::unique("tinta.errorReports")).show(ctx, |ui| {
-        ui.set_max_width(460.0);
-        ui.label(RichText::new(tr(app, TITLE)).strong().size(17.0));
-        ui.add_space(8.0);
-        ui.label(tr(app, WHAT));
-        ui.add_space(6.0);
-        ui.label(RichText::new(tr(app, RIGHTS)).small().weak());
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            if ui.button(tr(app, YES)).clicked() {
-                app.run_or_alert("file.errorReports", json!({"value": true}));
-            }
-            if ui.button(tr(app, NO)).clicked() {
-                app.run_or_alert("file.errorReports", json!({"value": false}));
-            }
-        });
-    });
+    let card = crate::tinta_consent_card::Card {
+        lang: app.ui.language.code(),
+        app: "Tinta Calculo",
+        accent: Some(crate::theme::Tokens::get(ctx).accent),
+        title: tr(app, TITLE),
+        yes: tr(app, YES),
+        no: tr(app, NO),
+        rights: tr(app, RIGHTS),
+        log: true,
+    };
+    if let Some(answer) = crate::tinta_consent_card::ask(ctx, &card) {
+        app.run_or_alert("file.errorReports", json!({"value": answer}));
+    }
 }
 
 /// The section at the end of File › Options › General.

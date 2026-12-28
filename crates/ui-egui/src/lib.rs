@@ -69,6 +69,7 @@ pub mod tabs;
 pub mod text_box;
 mod text_direction;
 pub mod theme;
+mod tinta_consent_card;
 pub mod tinta_feedback;
 mod tinta_reports_ui;
 pub mod tinta_share;
