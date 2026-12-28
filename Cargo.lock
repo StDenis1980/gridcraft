@@ -1352,6 +1352,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-html"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
+
+[[package]]
 name = "craft-i18n"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
@@ -1380,6 +1385,11 @@ dependencies = [
  "windows-registry",
  "writeable",
 ]
+
+[[package]]
+name = "craft-i18n-build"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
 
 [[package]]
 name = "craft-jpeg"
@@ -1505,6 +1515,16 @@ dependencies = [
  "craft-zip",
  "log",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "craft-pages"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
+dependencies = [
+ "craft-text",
+ "kurbo",
+ "serde",
 ]
 
 [[package]]
@@ -1676,6 +1696,14 @@ dependencies = [
  "roxmltree",
  "thiserror 2.0.21",
  "usvg",
+]
+
+[[package]]
+name = "craft-text"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -3168,6 +3196,7 @@ dependencies = [
  "chrono",
  "craft-automation",
  "craft-control",
+ "craft-i18n",
  "craft-nightly",
  "craft-print",
  "craft-ui",
@@ -3271,6 +3300,9 @@ dependencies = [
  "cap-std",
  "craft-csv",
  "craft-gridcraft-format",
+ "craft-html",
+ "craft-pages",
+ "encoding_rs",
  "getrandom 0.4.3",
  "gridcraft-brand",
  "gridcraft-calc",
@@ -3391,7 +3423,10 @@ dependencies = [
  "craft-automation",
  "craft-behavior",
  "craft-control",
+ "craft-fonts-build",
  "craft-host",
+ "craft-i18n",
+ "craft-i18n-build",
  "craft-keymap",
  "craft-metafile",
  "craft-print",
@@ -3426,6 +3461,7 @@ dependencies = [
 name = "gridcraft-web"
 version = "0.20.0"
 dependencies = [
+ "craft-ui",
  "craft-web-api",
  "craft-web-host",
  "eframe",
@@ -4344,7 +4380,8 @@ checksum = "d4a5ff6bcca6c4867b1c4fd4ef63e4db7436ef363e0ad7531d1558856bae64f4"
 [[package]]
 name = "linesweeper"
 version = "0.5.0"
-source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a25df1b0c5432893f41bba817150e323703ee5f6d974f3a6808ac7fd7f046d18"
 dependencies = [
  "arrayvec",
  "kurbo",
@@ -8252,6 +8289,9 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 name = "xtask"
 version = "0.20.0"
 dependencies = [
+ "craft-fonts-build",
+ "craft-i18n",
+ "craft-i18n-build",
  "gridcraft-engine",
  "serde_json",
 ]
@@ -8603,28 +8643,3 @@ source = "git+https://github.com/storytold/egui.git?rev=2bb73d8a200c75634e547460
 name = "egui_system_font_provider"
 version = "0.37.0"
 source = "git+https://github.com/storytold/egui.git?rev=2bb73d8a200c75634e547460124e6ed1b280547f#2bb73d8a200c75634e547460124e6ed1b280547f"
-
-[[patch.unused]]
-name = "hayro"
-version = "0.7.1"
-source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
-
-[[patch.unused]]
-name = "hayro-cmap"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
-
-[[patch.unused]]
-name = "hayro-interpret"
-version = "0.7.0"
-source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
-
-[[patch.unused]]
-name = "hayro-postscript"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"
-
-[[patch.unused]]
-name = "krilla"
-version = "0.8.2"
-source = "git+https://github.com/storytold/craft-libs?rev=d525cf04982a102cd219b437c96f4823b831d436#d525cf04982a102cd219b437c96f4823b831d436"

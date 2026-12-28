@@ -261,6 +261,7 @@ object.delete	changes_document,reads_document
 object.move	changes_document,reads_document
 object.setAnchorMode	changes_document,reads_document
 options.defaultAccounting	reads_document
+options.newWorkbookColumnWidth	reads_document
 pageLayout.background	changes_document,reads_disk,reads_document
 pageLayout.breaks	changes_document,reads_document
 pageLayout.headerFooter	changes_document,reads_document
