@@ -1477,6 +1477,67 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Text to Columns|Comma" => "Čárka",
         "Display options for this worksheet" => "Možnosti zobrazení pro tento list",
         "Show page breaks" => "Zobrazit konce stránek",
+        "100% Stacked Line" => "100% skládaný spojnicový",
+        "100% Stacked Line with Markers" => "100% skládaný spojnicový se značkami",
+        "A clean-room, open-source, Rust-native spreadsheet. Part of ArtCraft." => {
+            "Tabulkový procesor s otevřeným kódem, napsaný od základu v jazyce Rust. Součást ArtCraft."
+        }
+        "Automation in this workbook. GridCraft runs its own scripts; a file's VBA project is preserved but not executed." => {
+            "Automatizace v tomto sešitu. GridCraft spouští vlastní skripty; projekt VBA v souboru se zachová, ale nespustí."
+        }
+        "By Column" => "Podle sloupců",
+        "By Row" => "Podle řádků",
+        "Clear recent files" => "Vymazat nedávné soubory",
+        "Click to copy" => "Kliknutím zkopírujete",
+        "Constraint Operator" => "Operátor omezení",
+        "Currency position" => "Umístění měny",
+        "Default currency" => "Výchozí měna",
+        "Default zoom for new workbooks" => "Výchozí lupa pro nové sešity",
+        "Edit cells on double-click" => "Upravovat buňky dvojitým kliknutím",
+        "Formula result =" => "Výsledek vzorce =",
+        "GRG Nonlinear: a local optimum of a smooth model, from the current values." => {
+            "GRG nelineární: lokální optimum hladkého modelu, vycházející z aktuálních hodnot."
+        }
+        "GridCraft is fully drivable by agents. Every menu item, button and gesture is a command:" => {
+            "GridCraft mohou plně ovládat agenti. Každá položka nabídky, tlačítko i gesto je příkaz:"
+        }
+        "Insert Function…" => "Vložit funkci…",
+        "Locking cells or hiding formulas has no effect until you protect the worksheet (Review › Protect Sheet)." => {
+            "Zamknutí buněk nebo skrytí vzorců nemá žádný účinek, dokud list nezabezpečíte (Revize › Zamknout list)."
+        }
+        "Named ranges and recent references" => "Pojmenované oblasti a nedávné odkazy",
+        "No functions match." => "Žádná funkce neodpovídá.",
+        "Or select a category:" => "Nebo vyberte kategorii:",
+        "Page numbers and ranges to print, such as 2-4, 7. Leave empty to print every page." => {
+            "Čísla stránek a rozsahy k tisku, například 2-4, 7. Ponechte prázdné pro tisk všech stránek."
+        }
+        "Pages" => "Stránky",
+        "Paste List" => "Vložit seznam",
+        "Paste Names…" => "Vložit názvy…",
+        "Paste name" => "Vložit název",
+        "Quick Analysis (Ctrl+Q)" => "Rychlá analýza (Ctrl+Q)",
+        "Reading direction" => "Směr čtení",
+        "Return to the original worksheet to insert this picture, or cancel and choose another cell." => {
+            "Vraťte se na původní list a vložte tento obrázek, nebo akci zrušte a vyberte jinou buňku."
+        }
+        "Save your settings, including keyboard shortcuts, to a file and load them after reinstalling. Passwords and sign-in data are never saved." => {
+            "Uložte nastavení včetně klávesových zkratek do souboru a po přeinstalaci je načtěte. Hesla a přihlašovací údaje se nikdy neukládají."
+        }
+        "Simplex LP: for linear models; integer and binary constraints by branch and bound." => {
+            "Simplex LP: pro lineární modely; celočíselná a binární omezení metodou větví a mezí."
+        }
+        "Split tabs" => "Rozdělit karty",
+        "There's a problem with this formula: “{formula}”. At character {position}, use “{separator}” between function arguments." => {
+            "S tímto vzorcem je problém: „{formula}“. Na znaku {position} použijte mezi argumenty funkce „{separator}“."
+        }
+        "There's a problem with this formula: “{formula}”. Check the formula near character {position}." => {
+            "S tímto vzorcem je problém: „{formula}“. Zkontrolujte vzorec poblíž znaku {position}."
+        }
+        "This function takes no arguments." => "Tato funkce nemá žádné argumenty.",
+        "Visible sheets" => "Viditelné listy",
+        "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
+            "K dispozici je {count} příkazů jádra. Viz docs/mcp.md a docs/control-protocol.md."
+        }
         _ => return None,
     })
 }
