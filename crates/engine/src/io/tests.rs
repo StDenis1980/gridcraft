@@ -1986,3 +1986,14 @@ fn html_export_spans_a_merge_over_the_rows_the_table_keeps() {
     assert_eq!(shown.split_off(4), after(3), "{shown:?}");
     assert_eq!(shown.len(), 4, "A1:B4 as a browser lays it out: {shown:?}");
 }
+
+#[test]
+fn an_xml_spreadsheet_2003_file_opens_as_an_import_and_other_xml_is_refused() {
+    let xml = r#"<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Stock"><Table><Row><Cell><Data ss:Type="String">Pen</Data></Cell><Cell><Data ss:Type="Number">12</Data></Cell></Row></Table></Worksheet></Workbook>"#;
+    let (wb, warnings) = open_bytes("export.xml", xml.as_bytes()).unwrap();
+    assert_eq!(wb.sheets[0].name, "Stock");
+    assert_eq!(wb.sheets[0].value(gridcraft_core::CellRef::new(0, 1)), gridcraft_core::Value::Number(12.0));
+    assert!(warnings.iter().any(|w| w.contains("not written")), "the file says it is import only");
+    assert!(open_bytes("other.xml", b"<config><a/></config>").is_err());
+    assert!(save_bytes(&wb, "again.xml").is_err(), "saving back to the import format is refused");
+}
