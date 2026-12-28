@@ -195,3 +195,67 @@ pub(super) fn chart_design(app: &mut SheetApp, ui: &mut Ui) {
         app.selected_object = None;
     }
 }
+
+/// Draws the Picture Format and Shape Format tabs for the selected picture or shape: stacking
+/// order, rotation, the shape's fill and outline, the Selection Pane and Delete.
+pub(super) fn object_format(app: &mut SheetApp, ui: &mut Ui) {
+    let Some(o) = app.selected_object else { return };
+    let kind = o.kind.name();
+    let (id, is_shape) = (o.id, matches!(o.kind, gridcraft_engine::model::ObjKind::Shape));
+    let fwd = big_button(ui, Icon::Plus, "Bring\nForward", "Bring Forward", true);
+    egui::Popup::menu(&fwd).show(|ui| {
+        menu_items(
+            app,
+            ui,
+            &[
+                ("Bring Forward", "arrange.bringForward", json!({"kind": kind, "id": id})),
+                ("Bring to Front", "arrange.bringForward", json!({"kind": kind, "id": id, "toFront": true})),
+            ],
+        );
+    });
+    let back = big_button(ui, Icon::Minus, "Send\nBackward", "Send Backward", true);
+    egui::Popup::menu(&back).show(|ui| {
+        menu_items(
+            app,
+            ui,
+            &[
+                ("Send Backward", "arrange.sendBackward", json!({"kind": kind, "id": id})),
+                ("Send to Back", "arrange.sendBackward", json!({"kind": kind, "id": id, "toBack": true})),
+            ],
+        );
+    });
+    if is_shape {
+        if big_button(ui, Icon::Orientation, "Rotate\n90°", "Rotate 90°", false).clicked() {
+            act(app, "arrange.rotate", json!({"kind": kind, "id": id}));
+        }
+        const COLOURS: [(&str, &str); 8] = [
+            ("Black", "000000"),
+            ("White", "FFFFFF"),
+            ("Red", "C00000"),
+            ("Orange", "ED7D31"),
+            ("Yellow", "FFC000"),
+            ("Green", "70AD47"),
+            ("Blue", "4472C4"),
+            ("Purple", "7030A0"),
+        ];
+        for (label, tip, command, icon) in
+            [("Shape\nFill", "Shape Fill", "chart.shapeFill", Icon::Fill), ("Shape\nOutline", "Shape Outline", "chart.shapeOutline", Icon::Borders)]
+        {
+            let b = big_button(ui, icon, label, tip, true);
+            egui::Popup::menu(&b).show(|ui| {
+                for (name, hex) in COLOURS {
+                    if ui.button(app.ui.language.tr(name)).clicked() {
+                        act(app, command, json!({"kind": "shape", "id": id, "color": hex}));
+                    }
+                }
+            });
+        }
+    }
+    if big_button(ui, Icon::Table, "Selection\nPane", "Selection Pane", false).clicked() {
+        app.open_dialog("selectionPane", json!({}));
+    }
+    if big_button(ui, Icon::Delete, "Delete", "Delete object", false).clicked() {
+        act(app, "object.delete", json!({"kind": kind, "id": id}));
+        app.selected_object = None;
+    }
+}
