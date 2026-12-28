@@ -1273,6 +1273,291 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "More Rules…" => "Mais Regras…",
         "Display options for this worksheet" => "Opções de exibição para esta planilha",
         "Show page breaks" => "Mostrar quebras de página",
+        "+ Add Level" => "+ Adicionar nível",
+        "20% - Accent1" => "20% - Ênfase1",
+        "20% - Accent2" => "20% - Ênfase2",
+        "20% - Accent3" => "20% - Ênfase3",
+        "20% - Accent4" => "20% - Ênfase4",
+        "20% - Accent5" => "20% - Ênfase5",
+        "20% - Accent6" => "20% - Ênfase6",
+        "3 Arrows" => "3 setas",
+        "3 Symbols" => "3 símbolos",
+        "3 Traffic Lights" => "3 semáforos",
+        "4 Ratings" => "4 classificações",
+        "40% - Accent1" => "40% - Ênfase1",
+        "40% - Accent2" => "40% - Ênfase2",
+        "40% - Accent3" => "40% - Ênfase3",
+        "40% - Accent4" => "40% - Ênfase4",
+        "40% - Accent5" => "40% - Ênfase5",
+        "40% - Accent6" => "40% - Ênfase6",
+        "5 Arrows" => "5 setas",
+        "5 Quarters" => "5 quartos",
+        "60% - Accent1" => "60% - Ênfase1",
+        "60% - Accent2" => "60% - Ênfase2",
+        "60% - Accent3" => "60% - Ênfase3",
+        "60% - Accent4" => "60% - Ênfase4",
+        "60% - Accent5" => "60% - Ênfase5",
+        "60% - Accent6" => "60% - Ênfase6",
+        "A Date Occurring…" => "Uma data que ocorre…",
+        "A clean-room, open-source, Rust-native spreadsheet. Part of ArtCraft." => {
+            "Uma planilha de código aberto em Rust, criada do zero. Parte do ArtCraft."
+        }
+        "A password is required to open this workbook." => "É necessária uma senha para abrir esta pasta de trabalho.",
+        "Accent1" => "Ênfase1",
+        "Accent2" => "Ênfase2",
+        "Accent3" => "Ênfase3",
+        "Accent4" => "Ênfase4",
+        "Accent5" => "Ênfase5",
+        "Accent6" => "Ênfase6",
+        "All Borders" => "Todas as bordas",
+        "Apply" => "Aplicar",
+        "Arrow" => "Seta",
+        "AutoSum (⌘⇧T)" => "AutoSoma (⌘⇧T)",
+        "Automation in this workbook. GridCraft runs its own scripts; a file's VBA project is preserved but not executed." => {
+            "Automação nesta pasta de trabalho. O GridCraft executa seus próprios scripts; o projeto VBA de um arquivo é preservado, mas não executado."
+        }
+        "Bad" => "Ruim",
+        "Bar" => "Barras",
+        "Between…" => "Entre…",
+        "Blue" => "Azul",
+        "Blue - White - Red" => "Azul - Branco - Vermelho",
+        "Bold (⌘B)" => "Negrito (⌘B)",
+        "Bottom Border" => "Borda inferior",
+        "Bottom Double Border" => "Borda inferior dupla",
+        "Box & Whisker" => "Caixa e bigodes",
+        "Bubble" => "Bolhas",
+        "By Column" => "Por coluna",
+        "By Row" => "Por linha",
+        "Calculated Field…" => "Campo calculado…",
+        "Calculation" => "Cálculo",
+        "Check Cell" => "Verificar célula",
+        "Choose fields to add to report:" => "Escolha os campos a adicionar ao relatório:",
+        "Clear Rules" => "Limpar regras",
+        "Clear recent files" => "Limpar arquivos recentes",
+        "Click to copy" => "Clique para copiar",
+        "Column" => "Coluna",
+        "Comma [0]" => "Vírgula [0]",
+        "Compact" => "Compacto",
+        "Constraint Operator" => "Operador da restrição",
+        "Copies" => "Cópias",
+        "Copy (⌘C)" => "Copiar (⌘C)",
+        "Currency [0]" => "Moeda [0]",
+        "Currency position" => "Posição da moeda",
+        "Cut (⌘X)" => "Recortar (⌘X)",
+        "Data and Model" => "Dados e modelo",
+        "Date &
+Time" => {
+            "Data e
+hora"
+        }
+        "Default currency" => "Moeda padrão",
+        "Default zoom for new workbooks" => "Zoom padrão para novas pastas de trabalho",
+        "Drag to fill cells. Drag from inside a cell to select a range." => {
+            "Arraste para preencher as células. Arraste de dentro de uma célula para selecionar um intervalo."
+        }
+        "Duplicate Values…" => "Valores duplicados…",
+        "Edit cells on double-click" => "Editar células com clique duplo",
+        "Encrypt the contents of this file. If you lose or forget the password, it can't be recovered. Leave it empty to remove the password." => {
+            "Criptografe o conteúdo deste arquivo. Se você perder ou esquecer a senha, ela não poderá ser recuperada. Deixe vazio para remover a senha."
+        }
+        "Encrypt with Password" => "Criptografar com senha",
+        "End date:" => "Data de término:",
+        "Equal To…" => "Igual a…",
+        "Explanatory Text" => "Texto explicativo",
+        "Export as Web Page (.html)…" => "Exportar como página da Web (.html)…",
+        "Filter (⌘⇧F)" => "Filtrar (⌘⇧F)",
+        "Filters" => "Filtros",
+        "Finding printers…" => "Procurando impressoras…",
+        "Flash Fill (⌘E)" => "Preenchimento Relâmpago (⌘E)",
+        "Forecast start (a date or number in the history; blank: after the last point):" => {
+            "Início da previsão (uma data ou número no histórico; vazio: após o último ponto):"
+        }
+        "Formula Builder" => "Construtor de fórmulas",
+        "Formula result =" => "Resultado da fórmula =",
+        "GRG Nonlinear: a local optimum of a smooth model, from the current values." => {
+            "GRG não linear: um ótimo local de um modelo suave, a partir dos valores atuais."
+        }
+        "Good" => "Bom",
+        "Good, Bad and Neutral" => "Bom, Ruim e Neutro",
+        "Grayscale" => "Escala de cinza",
+        "Greater Than…" => "Maior que…",
+        "Green" => "Verde",
+        "Green - White - Red" => "Verde - Branco - Vermelho",
+        "Green - Yellow - Red" => "Verde - Amarelo - Vermelho",
+        "GridCraft is fully drivable by agents. Every menu item, button and gesture is a command:" => {
+            "O GridCraft pode ser totalmente controlado por agentes. Cada item de menu, botão e gesto é um comando:"
+        }
+        "Group by Months" => "Agrupar por meses",
+        "Group by Quarters" => "Agrupar por trimestres",
+        "Group by Years" => "Agrupar por anos",
+        "Header (&L left, &C center, &R right; &P page, &N pages, &D date, &A sheet):" => {
+            "Cabeçalho (&L esquerda, &C centro, &R direita; &P página, &N páginas, &D data, &A planilha):"
+        }
+        "Heading 1" => "Título 1",
+        "Heading 2" => "Título 2",
+        "Heading 3" => "Título 3",
+        "Heading 4" => "Título 4",
+        "Hex" => "Hexadecimal",
+        "Highlight Cells Rules" => "Regras de destaque de células",
+        "Input" => "Entrada",
+        "Insert Function…" => "Inserir função…",
+        "Insert Link (⌘K)" => "Inserir link (⌘K)",
+        "Inside Borders" => "Bordas internas",
+        "Italic (⌘I)" => "Itálico (⌘I)",
+        "Left Border" => "Borda esquerda",
+        "Less Than…" => "Menor que…",
+        "Light Blue" => "Azul-claro",
+        "Linked Cell" => "Célula vinculada",
+        "Locking cells or hiding formulas has no effect until you protect the worksheet (Review › Protect Sheet)." => {
+            "Bloquear células ou ocultar fórmulas não tem efeito até que você proteja a planilha (Revisão › Proteger Planilha)."
+        }
+        "Lookup &
+Reference" => {
+            "Pesquisa e
+referência"
+        }
+        "Manage Rules…" => "Gerenciar regras…",
+        "Math &
+Trig" => {
+            "Matemática e
+trigonometria"
+        }
+        "More
+Functions" => {
+            "Mais
+funções"
+        }
+        "More Borders…" => "Mais bordas…",
+        "More Colors…" => "Mais cores…",
+        "More Functions…" => "Mais funções…",
+        "Move to Column Labels" => "Mover para rótulos de coluna",
+        "Move to Report Filter" => "Mover para filtro do relatório",
+        "Move to Row Labels" => "Mover para rótulos de linha",
+        "Move to Values" => "Mover para valores",
+        "Named ranges and recent references" => "Intervalos nomeados e referências recentes",
+        "Neutral" => "Neutro",
+        "New Rule…" => "Nova regra…",
+        "No Border" => "Sem borda",
+        "No Fill" => "Sem preenchimento",
+        "No functions match." => "Nenhuma função corresponde.",
+        "No printers found. Configure a system printer or export a PDF." => {
+            "Nenhuma impressora encontrada. Configure uma impressora do sistema ou exporte um PDF."
+        }
+        "Note" => "Nota",
+        "Number Format" => "Formato de número",
+        "One-sided" => "Um lado",
+        "Options|Editing" => "Edição",
+        "Or select a category:" => "Ou selecione uma categoria:",
+        "Orange" => "Laranja",
+        "Output" => "Saída",
+        "Outside Borders" => "Bordas externas",
+        "Oval" => "Oval",
+        "Page numbers and ranges to print, such as 2-4, 7. Leave empty to print every page." => {
+            "Números de página e intervalos a imprimir, como 2-4, 7. Deixe vazio para imprimir todas as páginas."
+        }
+        "Pages" => "Páginas",
+        "Paste (⌘V)" => "Colar (⌘V)",
+        "Paste List" => "Colar lista",
+        "Paste Names…" => "Colar nomes…",
+        "Paste name" => "Colar nome",
+        "PivotTable Fields" => "Campos da tabela dinâmica",
+        "Place in Cell" => "Colocar na célula",
+        "Place over Cells" => "Colocar sobre as células",
+        "Print failed: the printing worker stopped." => "Falha na impressão: o processo de impressão foi interrompido.",
+        "Print failed: {error}" => "Falha na impressão: {error}",
+        "Print job submitted." => "Trabalho de impressão enviado.",
+        "Print job submitted: {receipt}" => "Trabalho de impressão enviado: {receipt}",
+        "Printer" => "Impressora",
+        "Printer default" => "Padrão da impressora",
+        "Printer discovery failed." => "Falha ao detectar impressoras.",
+        "Protect workbook for: Structure (sheets can't be added, moved, renamed, hidden or deleted)." => {
+            "Proteger pasta de trabalho para: Estrutura (não é possível adicionar, mover, renomear, ocultar ou excluir planilhas)."
+        }
+        "Purple" => "Roxo",
+        "Quick Analysis (Ctrl+Q)" => "Análise rápida (Ctrl+Q)",
+        "Reading direction" => "Direção de leitura",
+        "Recent Colors" => "Cores recentes",
+        "Rectangle" => "Retângulo",
+        "Red" => "Vermelho",
+        "Red - Yellow - Green" => "Vermelho - Amarelo - Verde",
+        "Redo (⌘Y)" => "Refazer (⌘Y)",
+        "Reenter password:" => "Digite a senha novamente:",
+        "Refresh" => "Atualizar",
+        "Refresh printers" => "Atualizar impressoras",
+        "Remove Field" => "Remover campo",
+        "Report Layout" => "Layout do relatório",
+        "Require a password to open this workbook." => "Exigir uma senha para abrir esta pasta de trabalho.",
+        "Return to the original worksheet to insert this picture, or cancel and choose another cell." => {
+            "Volte à planilha original para inserir esta imagem, ou cancele e escolha outra célula."
+        }
+        "Right Border" => "Borda direita",
+        "Rounded Rectangle" => "Retângulo arredondado",
+        "Save (⌘S)" => "Salvar (⌘S)",
+        "Save a Copy as Excel Workbook (.xlsx)…" => "Salvar uma cópia como pasta de trabalho do Excel (.xlsx)…",
+        "Save your settings, including keyboard shortcuts, to a file and load them after reinstalling. Passwords and sign-in data are never saved." => {
+            "Salve suas configurações, incluindo atalhos de teclado, em um arquivo e carregue-as após reinstalar. Senhas e dados de login nunca são salvos."
+        }
+        "Search commands (⌘⇧Space)" => "Pesquisar comandos (⌘⇧Espaço)",
+        "Select a printer" => "Selecionar uma impressora",
+        "Show as % of Grand Total" => "Mostrar como % do total geral",
+        "Show as No Calculation" => "Mostrar sem cálculo",
+        "Show as Rank" => "Mostrar como classificação",
+        "Show as Running Total" => "Mostrar como total acumulado",
+        "Simplex LP: for linear models; integer and binary constraints by branch and bound." => {
+            "Simplex LP: para modelos lineares; restrições inteiras e binárias por branch and bound."
+        }
+        "Sort Ascending" => "Classificar do menor para o maior",
+        "Sort Descending" => "Classificar do maior para o menor",
+        "Source:" => "Origem:",
+        "Split tabs" => "Dividir guias",
+        "Standard Colors" => "Cores padrão",
+        "Stock" => "Ações",
+        "Submitting print job…" => "Enviando trabalho de impressão…",
+        "Summarize by Average" => "Resumir por média",
+        "Summarize by Count" => "Resumir por contagem",
+        "Summarize by Max" => "Resumir por máximo",
+        "Summarize by Min" => "Resumir por mínimo",
+        "Summarize by Sum" => "Resumir por soma",
+        "Sunburst" => "Explosão solar",
+        "Table (⌘T)" => "Tabela (⌘T)",
+        "Tabular" => "Tabular",
+        "Text that Contains…" => "Texto que contém…",
+        "Theme Colors" => "Cores do tema",
+        "Themed Cell Styles" => "Estilos de célula com tema",
+        "There's a problem with this formula: “{formula}”. At character {position}, use “{separator}” between function arguments." => {
+            "Há um problema com esta fórmula: “{formula}”. No caractere {position}, use “{separator}” entre os argumentos da função."
+        }
+        "There's a problem with this formula: “{formula}”. Check the formula near character {position}." => {
+            "Há um problema com esta fórmula: “{formula}”. Verifique a fórmula perto do caractere {position}."
+        }
+        "Thick Bottom Border" => "Borda inferior grossa",
+        "Thick Outside Borders" => "Bordas externas grossas",
+        "This function takes no arguments." => "Esta função não tem argumentos.",
+        "Titles and Headings" => "Títulos e cabeçalhos",
+        "Top Border" => "Borda superior",
+        "Top and Bottom Border" => "Borda superior e inferior",
+        "Top and Double Bottom Border" => "Borda superior e inferior dupla",
+        "Top and Thick Bottom Border" => "Borda superior e inferior grossa",
+        "Top/Bottom Rules" => "Regras de primeiros/últimos",
+        "Total" => "Total",
+        "Treemap" => "Mapa de árvore",
+        "Triangle" => "Triângulo",
+        "Two-sided printing" => "Impressão frente e verso",
+        "Two-sided: long edge" => "Frente e verso: borda longa",
+        "Two-sided: short edge" => "Frente e verso: borda curta",
+        "Underline (⌘U)" => "Sublinhado (⌘U)",
+        "Undo (⌘Z)" => "Desfazer (⌘Z)",
+        "Use English function names" => "Usar nomes de função em inglês",
+        "Use a field's menu to move it between areas:" => "Use o menu de um campo para movê-lo entre as áreas:",
+        "Values" => "Valores",
+        "Visible sheets" => "Planilhas visíveis",
+        "Warning Text" => "Texto de aviso",
+        "White - Green" => "Branco - Verde",
+        "White - Red" => "Branco - Vermelho",
+        "Win/Loss" => "Ganho/Perda",
+        "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
+            "{count} comandos do motor estão disponíveis. Veja docs/mcp.md e docs/control-protocol.md."
+        }
         _ => return None,
     })
 }
