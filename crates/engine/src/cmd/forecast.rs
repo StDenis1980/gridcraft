@@ -458,6 +458,7 @@ fn forecast_sheet(s: &mut Session, p: &Json) -> Result<Json> {
                 error_bars: Default::default(),
                 point_colors: Default::default(),
                 line: Default::default(),
+                marker: Default::default(),
             })
             .collect();
         sheet.charts.push(Chart {

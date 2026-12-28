@@ -123,6 +123,7 @@ fn sales(s: &mut Session) -> bool {
                 error_bars: Default::default(),
                 point_colors: Default::default(),
                 line: Default::default(),
+                marker: Default::default(),
             }];
         }
     }

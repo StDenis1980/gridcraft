@@ -1,6 +1,6 @@
 use super::frame::{Bx, CatAxis, Labels, ValAxis, frame, on, value_range};
 use super::legend::cat_label;
-use super::lines::{decimate_area, draw_markers, draw_runs, draw_runs_dashed};
+use super::lines::{decimate_area, draw_markers, draw_runs, draw_runs_dashed, draw_shaped_markers};
 use super::trend::{draw_trend_labels, draw_trendlines, max_backward, max_forward, max_forward_slots, supports_trendline};
 use super::{
     AXIS, Chart, ChartData, ChartKind, Ctx, Fmt, HAlign, LABEL_SIZE, MAX_LABELS, MAX_LINE_PTS, MAX_MARKERS, MAX_POINTS, MIN_BAR_PX, Prim, Rgba,
@@ -481,19 +481,8 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
                 }
                 _ => {
                     let pts: Vec<Option<[f32; 2]>> = row.iter().enumerate().map(|(j, sp)| sp.map(|(_, t)| [center(j), vpos(t, &sc)])).collect();
-                    let width = s.line.width.map_or_else(|| line_style_width(chart.style), |w| (w * 4.0 / 3.0).clamp(0.5, 20.0));
-                    draw_runs_dashed(ctx, &pts, s.color, width, s.line.dash != gridcraft_model::LineDash::Solid, s.smooth.then_some(plot));
                     let k = kinds.get(i).copied().unwrap_or(ChartKind::Line);
-                    if has_markers(k) && cw >= 3.0 {
-                        draw_markers(ctx, pts.iter().flatten().copied(), 3.5, s.color);
-                    }
-                    if labels_on {
-                        for (j, p) in pts.iter().enumerate() {
-                            if let (Some(p), Some(v)) = (p, s.values.get(j).copied().flatten()) {
-                                ctx.text(p[0], p[1] - 5.0, &fmt.format(v, None), LABEL_SIZE, TEXT, (HAlign::Center, VAlign::Bottom));
-                            }
-                        }
-                    }
+                    draw_line_series(ctx, chart, s, &pts, (k, cw, plot), labels_on.then_some(&fmt));
                 }
             }
         }
@@ -528,6 +517,31 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
     }
     draw_trend_labels(ctx, plot, &trend_labels);
     super::table::draw(ctx, chart, data, plot, table.as_ref());
+}
+
+/// One line series: its line (own width and dash), its markers and, with `labels`, its value labels.
+fn draw_line_series(
+    ctx: &mut Ctx,
+    chart: &Chart,
+    s: &SeriesData,
+    pts: &[Option<[f32; 2]>],
+    (kind, cw, plot): (ChartKind, f32, Bx),
+    labels: Option<&Fmt>,
+) {
+    let width = s.line.width.map_or_else(|| line_style_width(chart.style), |w| (w * 4.0 / 3.0).clamp(0.5, 20.0));
+    draw_runs_dashed(ctx, pts, s.color, width, s.line.dash != gridcraft_model::LineDash::Solid, s.smooth.then_some(plot));
+    if s.marker.symbol.is_some() {
+        draw_shaped_markers(ctx, pts.iter().flatten().copied(), &s.marker, s.color);
+    } else if has_markers(kind) && cw >= 3.0 {
+        draw_markers(ctx, pts.iter().flatten().copied(), 3.5, s.color);
+    }
+    if let Some(fmt) = labels {
+        for (j, p) in pts.iter().enumerate() {
+            if let (Some(p), Some(v)) = (p, s.values.get(j).copied().flatten()) {
+                ctx.text(p[0], p[1] - 5.0, &fmt.format(v, None), LABEL_SIZE, TEXT, (HAlign::Center, VAlign::Bottom));
+            }
+        }
+    }
 }
 
 /// What `draw_extra_lines` needs to know about the plot.
@@ -758,7 +772,11 @@ pub(super) fn scatter(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx) 
                 draw_runs(ctx, &px, s.color, 2.0, s.smooth.then_some(plot));
             }
             if !lines || px.len() <= 500 {
-                draw_markers(ctx, px.iter().flatten().copied(), 3.5, s.color);
+                if s.marker.symbol.is_some() {
+                    draw_shaped_markers(ctx, px.iter().flatten().copied(), &s.marker, s.color);
+                } else {
+                    draw_markers(ctx, px.iter().flatten().copied(), 3.5, s.color);
+                }
             }
         }
         if chart.data_labels && pts.len() <= MAX_LABELS {

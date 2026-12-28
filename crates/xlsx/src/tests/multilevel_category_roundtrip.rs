@@ -44,6 +44,7 @@ fn workbook(categories: &str, values: &str) -> Workbook {
             error_bars: Default::default(),
             point_colors: Default::default(),
             line: Default::default(),
+            marker: Default::default(),
         }],
         legend: LegendPos::Bottom,
         data_labels: false,

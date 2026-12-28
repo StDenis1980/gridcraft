@@ -52,6 +52,7 @@ fn series(name: &str, values: &str) -> Series {
         error_bars: Default::default(),
         point_colors: Default::default(),
         line: Default::default(),
+        marker: Default::default(),
     }
 }
 

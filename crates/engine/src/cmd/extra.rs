@@ -96,7 +96,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Format Selection",
             ["Format", "Current Selection"],
             None,
-            "{chart?, series?: index, color?: hex, lineWidth?: points, lineDash?: solid|dot|dash|lgDash|dashDot|lgDashDot|lgDashDotDot|sysDash|sysDot|sysDashDot|sysDashDotDot (line series); point?: index (that column, bar or pie slice only; color null removes its own fill)}",
+            "{chart?, series?: index, color?: hex, lineWidth?: points, marker?: auto|none|circle|square|diamond|triangle|x, markerSize?: 2..72, lineDash?: solid|dot|dash|lgDash|dashDot|lgDashDot|lgDashDotDot|sysDash|sysDot|sysDashDot|sysDashDotDot (line series); point?: index (that column, bar or pie slice only; color null removes its own fill)}",
             has_doc,
             format_series
         ),

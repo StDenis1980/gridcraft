@@ -181,6 +181,8 @@ pub struct SeriesData {
     pub point_colors: Vec<(usize, Rgba)>,
     /// Width and dash of the series' line.
     pub line: gridcraft_model::SeriesLine,
+    /// Marker shape and size of the series.
+    pub marker: gridcraft_model::SeriesMarker,
 }
 
 /// Error bars of a series with each point's reach computed (0 where a side is off or a custom
@@ -226,6 +228,7 @@ impl Default for SeriesData {
             error_bars: vec![],
             point_colors: vec![],
             line: Default::default(),
+            marker: Default::default(),
         }
     }
 }

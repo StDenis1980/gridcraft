@@ -37,6 +37,7 @@ fn literal_category_with_separators_survives_save() {
             error_bars: Default::default(),
             point_colors: Default::default(),
             line: Default::default(),
+            marker: Default::default(),
         })
         .collect();
     s.charts.push(Chart {

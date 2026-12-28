@@ -290,6 +290,75 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
             }
         });
     });
+    let kinds = chart.series_kinds();
+    let has = |f: fn(gridcraft_chart::ChartKind) -> bool| kinds.iter().copied().any(f);
+    let lined = has(is_line_kind);
+    let lines = chart.chart_lines;
+    if lined || has(is_area_kind) || has(is_stacked_column_kind) {
+        ui.collapsing("Lines", |ui| {
+            let mut row = |ui: &mut egui::Ui, shown: bool, label: &str, element: &str, mut on: bool| {
+                if shown && ui.checkbox(&mut on, label).changed() {
+                    app.run_or_alert("chart.addElement", json!({"chart": id, "element": element, "on": on}));
+                }
+            };
+            row(ui, lined && chart.series.len() >= 2, "High-Low Lines", "highLowLines", lines.high_low);
+            row(ui, lined || has(is_area_kind), "Drop Lines", "dropLines", lines.drop);
+            row(ui, lined && chart.series.len() >= 2, "Up/Down Bars", "upDownBars", lines.up_down_bars);
+            row(ui, has(is_stacked_column_kind), "Series Lines", "seriesLines", lines.series);
+        });
+    }
+    if lined || has(|k| matches!(k, gridcraft_chart::ChartKind::ScatterLines)) {
+        ui.collapsing("Series Line", |ui| {
+            let pick = egui::Id::unique(("gridcraft.chart_line_series", id));
+            let mut idx = ui.data(|d| d.get_temp::<usize>(pick)).unwrap_or(0).min(chart.series.len().saturating_sub(1));
+            egui::ComboBox::from_label("Series")
+                .selected_text(chart.series.get(idx).and_then(|s| s.name.clone()).unwrap_or_else(|| format!("Series {}", idx + 1)))
+                .show_ui(ui, |ui| {
+                    for (i, s) in chart.series.iter().enumerate() {
+                        ui.selectable_value(&mut idx, i, s.name.clone().unwrap_or_else(|| format!("Series {}", i + 1)));
+                    }
+                });
+            ui.data_mut(|d| d.insert_temp(pick, idx));
+            let Some(se) = chart.series.get(idx) else { return };
+            ui.horizontal(|ui| {
+                ui.label("Width (pt):");
+                let field = egui::Id::unique(("gridcraft.chart_line_width", id, idx));
+                let shown = se.line.width.map(|w| w.to_string()).unwrap_or_default();
+                if let Some(t) = crate::widgets::committed_text(ui, field, &shown, None) {
+                    match t.trim().parse::<f64>() {
+                        Ok(w) => app.run_or_alert("chart.formatSelection", json!({"chart": id, "series": idx, "lineWidth": w})),
+                        Err(_) => app.alert("Type a width in points, for example 2.25.".to_string()),
+                    }
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                for (label, name, dash) in LINE_DASHES {
+                    if ui.selectable_label(se.line.dash == dash, label).clicked() {
+                        app.run_or_alert("chart.formatSelection", json!({"chart": id, "series": idx, "lineDash": name}));
+                    }
+                }
+            });
+            ui.label("Marker:");
+            ui.horizontal_wrapped(|ui| {
+                for (label, name, symbol) in MARKER_CHOICES {
+                    if ui.selectable_label(se.marker.symbol == symbol, label).clicked() {
+                        app.run_or_alert("chart.formatSelection", json!({"chart": id, "series": idx, "marker": name}));
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Marker size (pt):");
+                let field = egui::Id::unique(("gridcraft.chart_marker_size", id, idx));
+                let shown = se.marker.size.map(|n| n.to_string()).unwrap_or_default();
+                if let Some(t) = crate::widgets::committed_text(ui, field, &shown, None) {
+                    match t.trim().parse::<u32>() {
+                        Ok(n) => app.run_or_alert("chart.formatSelection", json!({"chart": id, "series": idx, "markerSize": n})),
+                        Err(_) => app.alert("Type a size in points, 2 to 72.".to_string()),
+                    }
+                }
+            });
+        });
+    }
     if chart.supports_data_table()
         || matches!(chart.kind, gridcraft_chart::ChartKind::Scatter | gridcraft_chart::ChartKind::ScatterLines | gridcraft_chart::ChartKind::Bubble)
     {
@@ -522,4 +591,46 @@ fn chart_slider(ui: &mut Ui, draft: egui::Id, value: u32, range: std::ops::Range
         ui.data_mut(|d| d.remove::<u32>(draft));
         None
     }
+}
+
+use gridcraft_engine::model::LineDash;
+
+/// The dash choices of Format Series ▸ Line: the label, the command's name and the dash.
+const LINE_DASHES: [(&str, &str, LineDash); 6] = [
+    ("Solid", "solid", LineDash::Solid),
+    ("Round Dot", "sysDot", LineDash::SysDot),
+    ("Square Dot", "dot", LineDash::Dot),
+    ("Dash", "dash", LineDash::Dash),
+    ("Long Dash", "lgDash", LineDash::LgDash),
+    ("Dash Dot", "dashDot", LineDash::DashDot),
+];
+
+/// The marker choices of Format Series ▸ Marker: the label, the command's name and the symbol
+/// (`None`: the chart type's own).
+const MARKER_CHOICES: [(&str, &str, Option<gridcraft_engine::model::MarkerSymbol>); 7] = {
+    use gridcraft_engine::model::MarkerSymbol as M;
+    [
+        ("Automatic", "auto", None),
+        ("None", "none", Some(M::None)),
+        ("Circle", "circle", Some(M::Circle)),
+        ("Square", "square", Some(M::Square)),
+        ("Diamond", "diamond", Some(M::Diamond)),
+        ("Triangle", "triangle", Some(M::Triangle)),
+        ("X", "x", Some(M::X)),
+    ]
+};
+
+fn is_line_kind(k: gridcraft_chart::ChartKind) -> bool {
+    use gridcraft_chart::ChartKind::*;
+    matches!(k, Line | LineMarkers | LineStacked | LineStacked100 | LineStacked100Markers)
+}
+
+fn is_area_kind(k: gridcraft_chart::ChartKind) -> bool {
+    use gridcraft_chart::ChartKind::*;
+    matches!(k, Area | AreaStacked | AreaStacked100)
+}
+
+fn is_stacked_column_kind(k: gridcraft_chart::ChartKind) -> bool {
+    use gridcraft_chart::ChartKind::*;
+    matches!(k, ColumnStacked | ColumnStacked100)
 }

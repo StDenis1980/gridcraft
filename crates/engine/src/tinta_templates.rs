@@ -275,6 +275,7 @@ fn set_chart_series(s: &mut Session, sheet: &str, series: &[(String, String, Str
             error_bars: Default::default(),
             point_colors: Default::default(),
             line: Default::default(),
+            marker: Default::default(),
         })
         .collect();
     true

@@ -714,6 +714,9 @@ pub struct Series {
     /// Width and dash of the series' line.
     #[serde(default)]
     pub line: SeriesLine,
+    /// Marker shape and size of the series.
+    #[serde(default)]
+    pub marker: SeriesMarker,
 }
 
 /// Which sides of a point an error bar reaches (`c:errBarType`).
@@ -801,6 +804,27 @@ pub struct SeriesLine {
     /// Width in points; `None` keeps the chart's own.
     pub width: Option<f32>,
     pub dash: LineDash,
+}
+
+/// A marker shape of a line or scatter series (`c:marker/c:symbol`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MarkerSymbol {
+    #[default]
+    None,
+    Circle,
+    Square,
+    Diamond,
+    Triangle,
+    X,
+}
+
+/// A series' own marker. `symbol` `None` leaves the chart type's marker (circles on the marker
+/// kinds, none on the others); `Some(MarkerSymbol::None)` hides it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeriesMarker {
+    pub symbol: Option<MarkerSymbol>,
+    /// Size in points (2..=72); `None` is Excel's 5.
+    pub size: Option<u8>,
 }
 
 /// A chart trendline (Add Chart Element ▸ Trendline, Format Trendline pane).

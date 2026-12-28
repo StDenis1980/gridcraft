@@ -469,7 +469,15 @@ pub(super) fn format_series(s: &mut Session, p: &Json) -> Result<Json> {
             bad("lineDash", "expected solid, dot, dash, lgDash, dashDot, lgDashDot, lgDashDotDot, sysDash, sysDot, sysDashDot or sysDashDotDot")
         })?),
     };
-    let line_given = width.is_some() || dash.is_some();
+    let marker = match str_param(p, "marker") {
+        None => None,
+        Some(name) => Some(marker_symbol(name).ok_or_else(|| bad("marker", "expected auto, none, circle, square, diamond, triangle or x"))?),
+    };
+    let marker_size = match p.get("markerSize") {
+        None | Some(Json::Null) => None,
+        Some(v) => Some(v.as_u64().filter(|n| (2..=72).contains(n)).ok_or_else(|| bad("markerSize", "expected a size in points, 2 to 72"))? as u8),
+    };
+    let line_given = width.is_some() || dash.is_some() || marker.is_some() || marker_size.is_some();
     if line_given && str_param(p, "color").is_some() && color.is_none() {
         return Err(bad("color", "expected a #RRGGBB colour"));
     }
@@ -486,11 +494,32 @@ pub(super) fn format_series(s: &mut Session, p: &Json) -> Result<Json> {
             if let Some(d) = dash {
                 se.line.dash = d;
             }
+            if let Some(m) = marker {
+                se.marker.symbol = m;
+            }
+            if marker_size.is_some() {
+                se.marker.size = marker_size;
+            }
         } else {
             se.color = color;
         }
         Ok(())
     })
+}
+
+/// `Some(None)` is `auto`: the chart type's own marker.
+fn marker_symbol(name: &str) -> Option<Option<gridcraft_model::MarkerSymbol>> {
+    use gridcraft_model::MarkerSymbol as M;
+    Some(Some(match name {
+        "auto" => return Some(None),
+        "none" => M::None,
+        "circle" => M::Circle,
+        "square" => M::Square,
+        "diamond" => M::Diamond,
+        "triangle" => M::Triangle,
+        "x" => M::X,
+        _ => return None,
+    }))
 }
 
 fn line_dash(name: &str) -> Option<gridcraft_model::LineDash> {

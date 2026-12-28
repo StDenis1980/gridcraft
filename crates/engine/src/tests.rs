@@ -5832,6 +5832,12 @@ fn a_series_line_is_formatted_without_losing_its_colour() {
     assert_eq!(se.line.dash, LineDash::SysDot);
     assert_eq!(se.line.width, Some(5.0));
     assert!(se.color.is_some(), "formatting the line keeps the colour");
+    s.execute("chart.formatSelection", json!({"series": 0, "marker": "triangle", "markerSize": 8})).unwrap();
+    assert_eq!(series(&s).marker.symbol, Some(gridcraft_model::MarkerSymbol::Triangle));
+    assert_eq!(series(&s).marker.size, Some(8));
+    s.execute("chart.formatSelection", json!({"series": 0, "marker": "auto"})).unwrap();
+    assert_eq!(series(&s).marker.symbol, None);
+    assert!(s.execute("chart.formatSelection", json!({"series": 0, "markerSize": 1})).is_err());
     assert!(s.execute("chart.formatSelection", json!({"series": 0, "lineDash": "wavy"})).is_err());
     assert!(s.execute("chart.formatSelection", json!({"series": 0, "lineWidth": -1})).is_err());
 }
@@ -8687,6 +8693,7 @@ fn a_multi_level_pivot_chart_draws_one_label_per_point_after_saves() {
             error_bars: Default::default(),
             point_colors: Default::default(),
             line: Default::default(),
+            marker: Default::default(),
             ..Series::default()
         }],
         legend: LegendPos::Bottom,

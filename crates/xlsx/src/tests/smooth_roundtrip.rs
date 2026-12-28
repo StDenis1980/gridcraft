@@ -26,6 +26,7 @@ fn smooth_line_setting_round_trips() {
         error_bars: Default::default(),
         point_colors: Default::default(),
         line: Default::default(),
+        marker: Default::default(),
     };
     s.charts.push(Chart {
         id: 1,

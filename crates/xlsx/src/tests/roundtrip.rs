@@ -486,6 +486,7 @@ pub(super) fn sample() -> Workbook {
             error_bars: Default::default(),
             point_colors: Default::default(),
             line: Default::default(),
+            marker: Default::default(),
         }],
         legend: LegendPos::Bottom,
         data_labels: true,

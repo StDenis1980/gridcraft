@@ -230,6 +230,40 @@ pub(super) fn draw_markers(ctx: &mut Ctx, pts: impl Iterator<Item = [f32; 2]>, r
     }
 }
 
+/// A marker of the shape the series asks for, `size` points across (Excel's default is 5).
+pub(super) fn draw_shaped_markers(ctx: &mut Ctx, pts: impl Iterator<Item = [f32; 2]>, m: &gridcraft_model::SeriesMarker, color: Rgba) {
+    use gridcraft_model::MarkerSymbol as S;
+    let Some(sym) = m.symbol else { return };
+    let r = (f32::from(m.size.unwrap_or(5).clamp(2, 72)) * 4.0 / 3.0 / 2.0).max(1.0);
+    let mut seen = HashSet::new();
+    for [x, y] in pts {
+        if seen.len() >= MAX_MARKERS {
+            break;
+        }
+        if !seen.insert(((x * 0.5) as i32, (y * 0.5) as i32)) {
+            continue;
+        }
+        let outline = Some((WHITE, 0.75));
+        match sym {
+            S::None => {}
+            S::Circle => ctx.out.push(Prim::Circle { cx: x, cy: y, r, fill: Some(color), stroke: outline }),
+            S::Square => ctx.rect(x - r, y - r, 2.0 * r, 2.0 * r, color, outline),
+            S::Diamond => ctx.out.push(Prim::Polygon {
+                pts: vec![[x, y - r * 1.2], [x + r * 1.2, y], [x, y + r * 1.2], [x - r * 1.2, y]],
+                fill: color,
+                stroke: outline,
+            }),
+            S::Triangle => {
+                ctx.out.push(Prim::Polygon { pts: vec![[x, y - r * 1.2], [x + r * 1.2, y + r], [x - r * 1.2, y + r]], fill: color, stroke: outline })
+            }
+            S::X => {
+                ctx.line(vec![[x - r, y - r], [x + r, y + r]], color, 1.5);
+                ctx.line(vec![[x - r, y + r], [x + r, y - r]], color, 1.5);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod smooth_tests {
     use super::*;

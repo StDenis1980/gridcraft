@@ -11,7 +11,7 @@ use gridcraft_core::{CellRef, RangeRef, Value, category_levels};
 use gridcraft_formula::Expr;
 use gridcraft_model::{
     AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, ChartLines, Color, ErrorBarAmount, ErrorBarDirection, ErrorBars,
-    LegendPos, LineDash, Series, SeriesLine, Trendline, TrendlineKind, Workbook,
+    LegendPos, LineDash, MarkerSymbol, Series, SeriesLine, SeriesMarker, Trendline, TrendlineKind, Workbook,
 };
 
 use crate::drawing::{dml_color, srgb};
@@ -740,6 +740,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
             let values_el = sel.and_then(|e| e.child("val").or_else(|| e.child("yVal")));
             let ser_ln = sel.and_then(|e| e.path(&["spPr", "ln"]));
             let series = Series {
+                marker: read_marker(sel),
                 line: SeriesLine {
                     width: ser_ln
                         .and_then(|l| l.attr_f64("w"))
@@ -874,6 +875,40 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
     // Series of one family are one chart; series of other families make a combination chart.
     ch.set_drawn_kinds(&drawn, first_kind);
     (ch, caches)
+}
+
+const MARKER_SYMBOLS: [(MarkerSymbol, &str); 6] = [
+    (MarkerSymbol::None, "none"),
+    (MarkerSymbol::Circle, "circle"),
+    (MarkerSymbol::Square, "square"),
+    (MarkerSymbol::Diamond, "diamond"),
+    (MarkerSymbol::Triangle, "triangle"),
+    (MarkerSymbol::X, "x"),
+];
+
+/// A series' own marker shape and size. `none` is the chart type's doing (it writes one for kinds
+/// without markers), so only a drawn shape counts as the series' own.
+fn read_marker(ser: Option<&El>) -> SeriesMarker {
+    let m = ser.and_then(|e| e.child("marker"));
+    let symbol = m
+        .and_then(|m| m.child_val("symbol"))
+        .and_then(|v| MARKER_SYMBOLS.iter().find(|(_, n)| *n == v))
+        .map(|(s, _)| *s)
+        .filter(|s| *s != MarkerSymbol::None);
+    let size = m.and_then(|m| m.child_val("size")).and_then(|v| v.trim().parse::<u8>().ok()).filter(|s| (2..=72).contains(s));
+    SeriesMarker { symbol, size: symbol.and(size) }
+}
+
+/// `<c:marker>` for a series with a marker of its own, in the series' colour.
+fn marker_xml(m: &SeriesMarker, color: Option<&str>) -> String {
+    let Some(sym) = m.symbol else { return String::new() };
+    let name = MARKER_SYMBOLS.iter().find(|(s, _)| *s == sym).map_or("circle", |(_, n)| n);
+    if sym == MarkerSymbol::None {
+        return "<c:marker><c:symbol val=\"none\"/></c:marker>".into();
+    }
+    let fill = color
+        .map_or(String::new(), |c| format!("<c:spPr><a:solidFill>{c}</a:solidFill><a:ln w=\"9525\"><a:solidFill>{c}</a:solidFill></a:ln></c:spPr>"));
+    format!("<c:marker><c:symbol val=\"{name}\"/><c:size val=\"{}\"/>{fill}</c:marker>", m.size.unwrap_or(5).clamp(2, 72))
 }
 
 /// The high-low, drop, up/down and series lines any group of the plot area draws.
@@ -1239,10 +1274,8 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
             let _ = write!(x, "<c:spPr><a:ln w=\"{w}\" cap=\"rnd\"><a:solidFill>{c}</a:solidFill>{dash}<a:round/></a:ln></c:spPr>");
         }
         (Some(c), false) if g == (G::Scatter { lines: false }) => {
-            let _ = write!(
-                x,
-                "<c:spPr><a:ln w=\"19050\"><a:noFill/></a:ln></c:spPr><c:marker><c:symbol val=\"circle\"/><c:size val=\"5\"/><c:spPr><a:solidFill>{c}</a:solidFill></c:spPr></c:marker>"
-            );
+            let own = SeriesMarker { symbol: Some(s.marker.symbol.unwrap_or(MarkerSymbol::Circle)), size: s.marker.size };
+            let _ = write!(x, "<c:spPr><a:ln w=\"19050\"><a:noFill/></a:ln></c:spPr>{}", marker_xml(&own, Some(c)));
         }
         (Some(c), false) => {
             let _ = write!(x, "<c:spPr><a:solidFill>{c}</a:solidFill></c:spPr>");
@@ -1263,8 +1296,11 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
         (None, _) if g == (G::Scatter { lines: false }) || g == G::Stock => x.push_str("<c:spPr><a:ln w=\"19050\"><a:noFill/></a:ln></c:spPr>"),
         _ => {}
     }
+    let own_marker = marker_xml(&s.marker, color.as_deref());
+    let scatter_marker_done = g == (G::Scatter { lines: false }) && color.is_some();
     match g {
         G::Bar { .. } => x.push_str("<c:invertIfNegative val=\"0\"/>"),
+        G::Line { .. } | G::Scatter { .. } | G::Radar if !own_marker.is_empty() && !scatter_marker_done => x.push_str(&own_marker),
         G::Line { markers: false, .. } | G::Scatter { lines: true } | G::Stock => x.push_str("<c:marker><c:symbol val=\"none\"/></c:marker>"),
         G::Bubble => x.push_str("<c:invertIfNegative val=\"0\"/>"),
         _ => {}

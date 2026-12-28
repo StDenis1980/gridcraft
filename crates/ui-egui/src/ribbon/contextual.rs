@@ -110,6 +110,11 @@ fn table_style_strip(app: &mut SheetApp, ui: &mut Ui, tname: &str, current: &str
 
 pub(super) fn chart_design(app: &mut SheetApp, ui: &mut Ui) {
     let Some(id) = app.selected_chart() else { return };
+    let lines = app
+        .session
+        .active()
+        .and_then(|d| d.wb.active().and_then(|s| s.charts.iter().find(|c| c.id == id).map(|c| c.chart_lines)))
+        .unwrap_or_default();
     let ae = big_button(ui, Icon::Chart, "Add Chart\nElement", "Add Chart Element", true);
     for sequence in keytip_table::group_extension(app.keytips.prefix().unwrap_or_default(), &["chart.set"]) {
         keytip(app, ui, sequence, ae.rect.center_bottom());
@@ -131,6 +136,11 @@ pub(super) fn chart_design(app: &mut SheetApp, ui: &mut Ui) {
                 ("Data Table: None", "chart.addElement", json!({"chart": id, "element": "dataTable", "on": false})),
                 ("Gridlines: Show", "chart.set", json!({"chart": id, "gridlines": true})),
                 ("Gridlines: None", "chart.set", json!({"chart": id, "gridlines": false})),
+                ("-", "", json!(null)),
+                ("Lines: Drop Lines", "chart.addElement", json!({"chart": id, "element": "dropLines", "on": !lines.drop})),
+                ("Lines: High-Low Lines", "chart.addElement", json!({"chart": id, "element": "highLowLines", "on": !lines.high_low})),
+                ("Lines: Up/Down Bars", "chart.addElement", json!({"chart": id, "element": "upDownBars", "on": !lines.up_down_bars})),
+                ("Lines: Series Lines", "chart.addElement", json!({"chart": id, "element": "seriesLines", "on": !lines.series})),
             ],
         );
     });

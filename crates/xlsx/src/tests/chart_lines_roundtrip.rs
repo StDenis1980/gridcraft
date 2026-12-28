@@ -23,6 +23,7 @@ fn chart(id: u32, kind: ChartKind, lines: ChartLines) -> Chart {
         error_bars: Default::default(),
         point_colors: Default::default(),
         line: Default::default(),
+        marker: Default::default(),
     };
     Chart {
         id,
@@ -90,4 +91,18 @@ fn the_width_and_dash_of_a_series_line_are_kept() {
     assert!((series[0].line.width.unwrap() - 4.5).abs() < 0.01);
     assert_eq!(series[1].line.dash, LineDash::SysDot, "a styled line without a colour of its own is kept");
     assert!(series[1].color.is_none(), "and its colour stays automatic");
+}
+
+#[test]
+fn a_series_marker_of_its_own_is_kept_and_the_charts_default_is_not_taken_for_one() {
+    use gridcraft_model::{MarkerSymbol, SeriesMarker};
+    let mut c = chart(1, ChartKind::Line, ChartLines::default());
+    c.series[0].marker = SeriesMarker { symbol: Some(MarkerSymbol::Triangle), size: Some(9) };
+    let mut sheet = Sheet::new("Data");
+    sheet.charts = vec![c];
+    let wb = Workbook { sheets: vec![Arc::new(sheet)], ..Default::default() };
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    let series = &back.sheets[0].charts[0].series;
+    assert_eq!(series[0].marker, SeriesMarker { symbol: Some(MarkerSymbol::Triangle), size: Some(9) });
+    assert_eq!(series[1].marker, SeriesMarker::default(), "the `none` the writer adds to plain lines is not an override");
 }
