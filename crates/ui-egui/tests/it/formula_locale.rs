@@ -472,6 +472,22 @@ fn languages_of_spain_type_the_spanish_function_names() {
     }
 }
 
+/// Numbers and dates typed in the interface region (the workbook itself stays en-US) are read the
+/// way the interface writes them, not as en-US text.
+#[test]
+fn typed_numbers_and_dates_follow_the_interface_region_not_the_workbook() {
+    for code in ["es", "de"] {
+        let mut app = app();
+        app.run("app.language.set", json!({"language": code})).unwrap();
+        let value = |app: &SheetApp| app.session.active().unwrap().wb.active().unwrap().value(CellRef::new(0, 0));
+        assert!(enter(&mut app, "1.234,5"), "{code}");
+        assert_eq!(value(&app), Value::Number(1234.5), "{code}");
+        assert!(enter(&mut app, "31/12/2026"), "{code}");
+        // 31 can only be a day, so a month-first reading would leave text.
+        assert!(matches!(value(&app), Value::Number(n) if n > 40_000.0), "{code}: {:?}", value(&app));
+    }
+}
+
 /// "Use English function names" keeps the region's separators and stores English as before.
 #[test]
 fn english_function_names_option_keeps_the_separators() {
