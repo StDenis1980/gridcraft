@@ -173,6 +173,7 @@ fn chart(id: u32, kind: ChartKind, series: Vec<Series>, axes: AxisNumberFormats)
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
         chart_lines: Default::default(),
+        label_parts: Default::default(),
     }
 }
 

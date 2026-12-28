@@ -62,6 +62,7 @@ fn workbook(categories: &str, values: &str) -> Workbook {
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
         chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     Workbook { sheets: vec![Arc::new(s)], ..Workbook::default() }
 }

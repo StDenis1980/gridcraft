@@ -62,6 +62,7 @@ fn literal_category_with_separators_survives_save() {
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
         chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets = vec![Arc::new(s)];
     let bytes = write_xlsx(&wb).unwrap();

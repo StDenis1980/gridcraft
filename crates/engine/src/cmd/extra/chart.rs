@@ -43,7 +43,22 @@ pub(super) fn add_element(s: &mut Session, p: &Json) -> Result<Json> {
                     }
                 }
             }
-            "dataLabels" => c.data_labels = on,
+            "dataLabels" => {
+                c.data_labels = on;
+                // `showValue`, `showCategory`, `showSeries` and `showPercent` choose what the labels say.
+                let part = |key: &str, now: bool| bool_param(p, key).unwrap_or(now);
+                let now = c.label_parts;
+                let parts = gridcraft_model::DataLabelParts {
+                    value: part("showValue", now.value),
+                    category: part("showCategory", now.category),
+                    series: part("showSeries", now.series),
+                    percent: part("showPercent", now.percent),
+                };
+                if !(parts.value || parts.category || parts.series || parts.percent) {
+                    return Err(bad("chart.addElement", "data labels need at least one of value, category, series or percent"));
+                }
+                c.label_parts = parts;
+            }
             "dataTable" => crate::cmd::insert::update_data_table(c, p, Some(on))?,
             "gridlines" => c.gridlines = on,
             "axisTitles" => {

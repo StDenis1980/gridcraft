@@ -4,7 +4,7 @@ use super::lines::{decimate_area, draw_markers, draw_runs, draw_runs_dashed, dra
 use super::trend::{draw_trend_labels, draw_trendlines, max_backward, max_forward, max_forward_slots, supports_trendline};
 use super::{
     AXIS, Chart, ChartData, ChartKind, Ctx, Fmt, HAlign, LABEL_SIZE, MAX_LABELS, MAX_LINE_PTS, MAX_MARKERS, MAX_POINTS, MIN_BAR_PX, Prim, Rgba,
-    STOCK, Scale, SeriesData, TEXT, VAlign, WHITE, apply_scaling, axis_fmt, clean, label_fmt, nice_scale,
+    STOCK, Scale, SeriesData, TEXT, VAlign, WHITE, apply_scaling, axis_fmt, clean, label_fmt, label_text, nice_scale,
 };
 
 // ---------------------------------------------------------------- cartesian (column/bar/line/area/combo)
@@ -423,7 +423,7 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
                             && sp.is_some()
                             && let Some(v) = s.values.get(j).copied().flatten()
                         {
-                            area_labels.push((c, vpos(t, &sc) - 5.0, fmt.format(v, None)));
+                            area_labels.push((c, vpos(t, &sc) - 5.0, label_text(chart, &fmt.format(v, None), &cat_label(data, j), &s.name, None)));
                         }
                     }
                     if top.len() == 1 {
@@ -453,7 +453,7 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
                         sink.color = s.point_color_override(j).unwrap_or(s.color);
                         sink.bar(ctx, cull, c, lo, len);
                         if labels_on && let Some(v) = s.values.get(j).copied().flatten() {
-                            let t = fmt.format(v, None);
+                            let t = label_text(chart, &fmt.format(v, None), &cat_label(data, j), &s.name, None);
                             let stacked = fam != Fam::Col;
                             let mid = (pb + pt) / 2.0;
                             if horizontal {
@@ -482,7 +482,7 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
                 _ => {
                     let pts: Vec<Option<[f32; 2]>> = row.iter().enumerate().map(|(j, sp)| sp.map(|(_, t)| [center(j), vpos(t, &sc)])).collect();
                     let k = kinds.get(i).copied().unwrap_or(ChartKind::Line);
-                    draw_line_series(ctx, chart, s, &pts, (k, cw, plot), labels_on.then_some(&fmt));
+                    draw_line_series(ctx, (chart, data), s, &pts, (k, cw, plot), labels_on.then_some(&fmt));
                 }
             }
         }
@@ -522,7 +522,7 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
 /// One line series: its line (own width and dash), its markers and, with `labels`, its value labels.
 fn draw_line_series(
     ctx: &mut Ctx,
-    chart: &Chart,
+    (chart, data): (&Chart, &ChartData),
     s: &SeriesData,
     pts: &[Option<[f32; 2]>],
     (kind, cw, plot): (ChartKind, f32, Bx),
@@ -538,7 +538,14 @@ fn draw_line_series(
     if let Some(fmt) = labels {
         for (j, p) in pts.iter().enumerate() {
             if let (Some(p), Some(v)) = (p, s.values.get(j).copied().flatten()) {
-                ctx.text(p[0], p[1] - 5.0, &fmt.format(v, None), LABEL_SIZE, TEXT, (HAlign::Center, VAlign::Bottom));
+                ctx.text(
+                    p[0],
+                    p[1] - 5.0,
+                    &label_text(chart, &fmt.format(v, None), &cat_label(data, j), &s.name, None),
+                    LABEL_SIZE,
+                    TEXT,
+                    (HAlign::Center, VAlign::Bottom),
+                );
             }
         }
     }

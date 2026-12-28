@@ -138,6 +138,26 @@ fn label_fmt(s: &SeriesData) -> Fmt {
     Fmt::new(s.label_number_format.as_deref().unwrap_or(&s.number_format))
 }
 
+/// A data label: the parts the chart asks for, in Excel's order (series name, category name,
+/// value, percentage), separated by commas. `pct` is the share of the total, 0 to 1.
+fn label_text(chart: &Chart, value: &str, cat: &str, ser: &str, pct: Option<f64>) -> String {
+    let p = chart.label_parts;
+    let mut parts: Vec<String> = Vec::with_capacity(4);
+    if p.series {
+        parts.push(ser.to_string());
+    }
+    if p.category {
+        parts.push(cat.to_string());
+    }
+    if p.value {
+        parts.push(value.to_string());
+    }
+    if let (true, Some(f)) = (p.percent, pct) {
+        parts.push(format!("{:.0}%", f * 100.0));
+    }
+    parts.join(", ")
+}
+
 /// A value axis' format: typed on the axis, else the first series' source format.
 fn axis_fmt(typed: Option<&str>, data: &ChartData) -> Fmt {
     Fmt::new(typed.or_else(|| data.series.first().map(|s| s.number_format.as_str())).unwrap_or("General"))

@@ -316,6 +316,7 @@ pub fn build_chart(s: &Session, p: &Json) -> Result<(usize, Chart)> {
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
         chart_lines: Default::default(),
+        label_parts: Default::default(),
     };
     Ok((sheet, chart))
 }

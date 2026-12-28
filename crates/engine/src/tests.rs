@@ -5820,6 +5820,23 @@ fn chart_lines_between_points_are_switched_on_and_off_for_fitting_charts() {
 }
 
 #[test]
+fn data_labels_choose_their_parts() {
+    let mut s = s();
+    chart_data(&mut s);
+    s.execute("insert.chart", json!({"type": "pie", "range": "A1:B7"})).unwrap();
+    let chart = |s: &Session| s.doc().unwrap().wb.active().unwrap().charts[0].clone();
+    s.execute("chart.addElement", json!({"element": "dataLabels", "showCategory": true, "showPercent": true, "showValue": false})).unwrap();
+    let c = chart(&s);
+    assert!(c.data_labels && c.label_parts.category && c.label_parts.percent && !c.label_parts.value);
+    assert!(
+        s.execute("chart.addElement", json!({"element": "dataLabels", "showCategory": false, "showPercent": false})).is_err(),
+        "labels must say something"
+    );
+    s.execute("chart.addElement", json!({"element": "dataLabels", "on": false})).unwrap();
+    assert!(!chart(&s).data_labels);
+}
+
+#[test]
 fn a_series_line_is_formatted_without_losing_its_colour() {
     use gridcraft_model::LineDash;
     let mut s = s();
@@ -8712,6 +8729,7 @@ fn a_multi_level_pivot_chart_draws_one_label_per_point_after_saves() {
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
         chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     let labels = ["Ottawa", "Toronto", "Boston", "NYC"];
     for _ in 0..2 {

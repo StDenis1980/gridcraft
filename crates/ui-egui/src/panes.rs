@@ -271,6 +271,22 @@ fn format_chart(app: &mut SheetApp, ui: &mut Ui) {
         if ui.checkbox(&mut dl, "Data Labels").changed() {
             app.run_or_alert("chart.set", json!({"chart": id, "dataLabels": dl}));
         }
+        if chart.data_labels {
+            let parts = chart.label_parts;
+            let pie = matches!(chart.kind, gridcraft_chart::ChartKind::Pie | gridcraft_chart::ChartKind::Doughnut);
+            ui.indent("gridcraft.chart_label_parts", |ui| {
+                for (shown, label, key, mut on) in [
+                    (true, "Series Name", "showSeries", parts.series),
+                    (true, "Category Name", "showCategory", parts.category),
+                    (true, "Value", "showValue", parts.value),
+                    (pie, "Percentage", "showPercent", parts.percent),
+                ] {
+                    if shown && ui.checkbox(&mut on, label).changed() {
+                        app.run_or_alert("chart.addElement", json!({"chart": id, "element": "dataLabels", key: on}));
+                    }
+                }
+            });
+        }
         let mut gl = chart.gridlines;
         if ui.checkbox(&mut gl, "Gridlines").changed() {
             app.run_or_alert("chart.set", json!({"chart": id, "gridlines": gl}));

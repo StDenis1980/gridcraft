@@ -936,6 +936,22 @@ impl Default for ChartDataTable {
     }
 }
 
+/// What a chart's data labels show besides (or instead of) the value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DataLabelParts {
+    pub value: bool,
+    pub category: bool,
+    pub series: bool,
+    /// The slice's share of the total (pie and doughnut).
+    pub percent: bool,
+}
+
+impl Default for DataLabelParts {
+    fn default() -> Self {
+        Self { value: true, category: false, series: false, percent: false }
+    }
+}
+
 /// The extra lines a line, area, stock or stacked column chart can draw between its points.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChartLines {
@@ -990,6 +1006,9 @@ pub struct Chart {
     pub pivot_label_formats: Vec<(Vec<String>, String)>,
     #[serde(default)]
     pub chart_lines: ChartLines,
+    /// What the data labels show; only matters while `data_labels` is on.
+    #[serde(default)]
+    pub label_parts: DataLabelParts,
 }
 
 /// Whether a series of kind `b` can be drawn in a chart of kind `a` without making it a combo:
@@ -1777,6 +1796,7 @@ mod series_kind_tests {
             axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
             chart_lines: Default::default(),
+            label_parts: Default::default(),
         }
     }
 
@@ -1944,6 +1964,7 @@ mod tests {
             axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
             chart_lines: Default::default(),
+            label_parts: Default::default(),
         };
         let mut json = serde_json::to_value(&chart).expect("serialize chart");
         json.as_object_mut().expect("chart object").remove("hole_size");

@@ -1029,6 +1029,7 @@ mod tests {
                 axis_scaling: Default::default(),
                 pivot_label_formats: Vec::new(),
                 chart_lines: Default::default(),
+                label_parts: Default::default(),
             }),
             ObjKind::Image => s.images.push(Image { id, anchor, data: Arc::new(vec![]), mime: String::new(), alt: String::new() }),
             ObjKind::Shape | ObjKind::Equation => s.shapes.push(Shape {

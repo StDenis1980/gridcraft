@@ -557,6 +557,7 @@ fn place_charts(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
             axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
             chart_lines: Default::default(),
+            label_parts: Default::default(),
         });
     }
 }

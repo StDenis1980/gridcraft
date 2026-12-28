@@ -47,6 +47,7 @@ fn chart(id: u32, kind: ChartKind, lines: ChartLines) -> Chart {
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
         chart_lines: lines,
+        label_parts: Default::default(),
     }
 }
 
@@ -105,4 +106,23 @@ fn a_series_marker_of_its_own_is_kept_and_the_charts_default_is_not_taken_for_on
     let series = &back.sheets[0].charts[0].series;
     assert_eq!(series[0].marker, SeriesMarker { symbol: Some(MarkerSymbol::Triangle), size: Some(9) });
     assert_eq!(series[1].marker, SeriesMarker::default(), "the `none` the writer adds to plain lines is not an override");
+}
+
+#[test]
+fn what_the_data_labels_show_is_kept() {
+    use gridcraft_model::DataLabelParts;
+    let parts = DataLabelParts { value: false, category: true, series: false, percent: true };
+    let mut pie = chart(1, ChartKind::Pie, ChartLines::default());
+    pie.data_labels = true;
+    pie.label_parts = parts;
+    let mut plain = chart(2, ChartKind::Line, ChartLines::default());
+    plain.data_labels = true;
+    let mut sheet = Sheet::new("Data");
+    sheet.charts = vec![pie, plain];
+    let wb = Workbook { sheets: vec![Arc::new(sheet)], ..Default::default() };
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    let charts = &back.sheets[0].charts;
+    assert!(charts[0].data_labels);
+    assert_eq!(charts[0].label_parts, parts);
+    assert_eq!(charts[1].label_parts, DataLabelParts::default(), "value-only labels stay value-only");
 }

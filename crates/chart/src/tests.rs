@@ -65,6 +65,7 @@ fn chart(kind: ChartKind) -> Chart {
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
         chart_lines: Default::default(),
+        label_parts: Default::default(),
     }
 }
 
@@ -3081,4 +3082,29 @@ fn a_series_marker_takes_its_own_shape_and_can_be_hidden() {
     assert!(circles == 0 && polys == 0, "a square is a rectangle, and a plain line chart gets markers once asked");
     let (_, circles) = drawn(SeriesMarker { symbol: Some(MarkerSymbol::None), size: None }, ChartKind::LineMarkers);
     assert!(circles <= 1, "hidden: only the legend key is left");
+}
+
+#[test]
+fn data_labels_can_say_the_category_the_series_or_the_percentage() {
+    let texts = |c: &Chart, d: &ChartData| -> Vec<String> {
+        render(c, d, 640.0, 400.0, &ApproxMeasure)
+            .into_iter()
+            .filter_map(|p| match p {
+                Prim::Text { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect()
+    };
+    let d = sample(ChartKind::Pie);
+    let mut c = chart(ChartKind::Pie);
+    let plain = texts(&c, &d);
+    assert!(!plain.iter().any(|t| t.contains('%')), "a value label is not a percentage");
+    c.label_parts = gridcraft_model::DataLabelParts { value: false, category: true, series: false, percent: true };
+    let labelled = texts(&c, &d);
+    assert!(labelled.iter().any(|t| t.contains('%') && t.contains("Q")), "category and percentage together: {labelled:?}");
+
+    let d = sample(ChartKind::ColumnClustered);
+    let mut c = chart(ChartKind::ColumnClustered);
+    c.label_parts = gridcraft_model::DataLabelParts { value: true, category: false, series: true, percent: false };
+    assert!(texts(&c, &d).iter().any(|t| t.starts_with("North, ")), "series name before the value");
 }

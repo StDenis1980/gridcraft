@@ -10,8 +10,8 @@ use craft_drawingml::style::{ColorBase, ColorRef as DmlColor, Fill as DmlFill};
 use gridcraft_core::{CellRef, RangeRef, Value, category_levels};
 use gridcraft_formula::Expr;
 use gridcraft_model::{
-    AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, ChartLines, Color, ErrorBarAmount, ErrorBarDirection, ErrorBars,
-    LegendPos, LineDash, MarkerSymbol, Series, SeriesLine, SeriesMarker, Trendline, TrendlineKind, Workbook,
+    AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, ChartLines, Color, DataLabelParts, ErrorBarAmount,
+    ErrorBarDirection, ErrorBars, LegendPos, LineDash, MarkerSymbol, Series, SeriesLine, SeriesMarker, Trendline, TrendlineKind, Workbook,
 };
 
 use crate::drawing::{dml_color, srgb};
@@ -833,6 +833,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
         },
         None => dc.title,
     };
+    let label_parts = read_label_parts(plot);
     let mut ch = Chart {
         id: 0,
         kind: first_kind,
@@ -840,7 +841,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
         title,
         series,
         legend,
-        data_labels: dc.data_labels || series_labels,
+        data_labels: dc.data_labels || series_labels || label_parts != DataLabelParts::default(),
         data_table: dc.data_table.map(|t| ChartDataTable {
             show_keys: t.show_keys,
             horizontal_border: t.horizontal_border,
@@ -871,6 +872,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
         axis_scaling,
         pivot_label_formats: Vec::new(),
         chart_lines: read_chart_lines(plot),
+        label_parts,
     };
     // Series of one family are one chart; series of other families make a combination chart.
     ch.set_drawn_kinds(&drawn, first_kind);
@@ -909,6 +911,28 @@ fn marker_xml(m: &SeriesMarker, color: Option<&str>) -> String {
     let fill = color
         .map_or(String::new(), |c| format!("<c:spPr><a:solidFill>{c}</a:solidFill><a:ln w=\"9525\"><a:solidFill>{c}</a:solidFill></a:ln></c:spPr>"));
     format!("<c:marker><c:symbol val=\"{name}\"/><c:size val=\"{}\"/>{fill}</c:marker>", m.size.unwrap_or(5).clamp(2, 72))
+}
+
+/// What the data labels of the plot area show: a part counts when any group's or series' labels
+/// show it. Labels showing no value but another part drop the value.
+fn read_label_parts(plot: Option<&El>) -> DataLabelParts {
+    let Some(plot) = plot else { return DataLabelParts::default() };
+    let mut any = false;
+    let (mut value, mut category, mut series, mut percent) = (false, false, false, false);
+    for g in &plot.children {
+        let own = g.children.iter().filter(|c| c.name == "ser").filter_map(|s| s.child("dLbls"));
+        for d in g.child("dLbls").into_iter().chain(own) {
+            any = true;
+            value |= shows(d, "showVal");
+            category |= shows(d, "showCatName");
+            series |= shows(d, "showSerName");
+            percent |= shows(d, "showPercent");
+        }
+    }
+    if !any || !(category || series || percent) {
+        return DataLabelParts::default();
+    }
+    DataLabelParts { value, category, series, percent }
 }
 
 /// The high-low, drop, up/down and series lines any group of the plot area draws.
@@ -1244,7 +1268,7 @@ fn multi_level_cat(f: &str, values: &str, wb: &Workbook, si: usize) -> Option<St
 
 /// Series `s` in group `g`, drawn as kind `own`: a line or scatter series keeps its own markers
 /// or lines within its group.
-fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &Workbook, si: usize) -> String {
+fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: (bool, DataLabelParts), wb: &Workbook, si: usize) -> String {
     let g = match (g, group_for(own)) {
         (G::Line { grouping, .. }, G::Line { markers, .. }) => G::Line { grouping, markers },
         (G::Scatter { .. }, mine @ G::Scatter { .. }) => mine,
@@ -1317,7 +1341,7 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
     // A typed label format needs the series' own dLbls (after dPt, before trendline in every
     // series type written here).
     if let Some(f) = s.label_number_format.as_deref() {
-        x.push_str(&dlbls(labels, Some(f)));
+        x.push_str(&dlbls(labels.0, labels.1, Some(f)));
     }
     // Trendlines sit between dLbls and the data in CT_LineSer, CT_BarSer, CT_AreaSer,
     // CT_ScatterSer and CT_BubbleSer; pie and radar series have none.
@@ -1458,11 +1482,15 @@ fn num_fmt_xml(code: Option<&str>) -> String {
 }
 
 /// `<c:dLbls>`; a typed `fmt` comes first, as CT_DLbls orders it.
-fn dlbls(show: bool, fmt: Option<&str>) -> String {
+fn dlbls(show: bool, parts: DataLabelParts, fmt: Option<&str>) -> String {
+    let on = |p: bool| u8::from(show && p);
     format!(
-        "<c:dLbls>{}<c:showLegendKey val=\"0\"/><c:showVal val=\"{}\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"0\"/><c:showBubbleSize val=\"0\"/></c:dLbls>",
+        "<c:dLbls>{}<c:showLegendKey val=\"0\"/><c:showVal val=\"{}\"/><c:showCatName val=\"{}\"/><c:showSerName val=\"{}\"/><c:showPercent val=\"{}\"/><c:showBubbleSize val=\"0\"/></c:dLbls>",
         fmt.map(|f| num_fmt_xml(Some(f))).unwrap_or_default(),
-        show as u8
+        on(parts.value),
+        on(parts.category),
+        on(parts.series),
+        on(parts.percent)
     )
 }
 
@@ -1470,9 +1498,9 @@ fn dlbls(show: bool, fmt: Option<&str>) -> String {
 fn group_xml(g: G, series: &[(usize, &Series)], kinds: &[ChartKind], ch: &Chart, axes: (u32, u32), wb: &Workbook, si: usize) -> String {
     let sers: String = series
         .iter()
-        .map(|(i, s)| series_xml(s, *i, g, kinds.get(*i).copied().unwrap_or(ChartKind::ColumnClustered), ch.data_labels, wb, si))
+        .map(|(i, s)| series_xml(s, *i, g, kinds.get(*i).copied().unwrap_or(ChartKind::ColumnClustered), (ch.data_labels, ch.label_parts), wb, si))
         .collect();
-    let dl = dlbls(ch.data_labels, None);
+    let dl = dlbls(ch.data_labels, ch.label_parts, None);
     let ax = format!("<c:axId val=\"{}\"/><c:axId val=\"{}\"/>", axes.0, axes.1);
     let cl = ch.chart_lines;
     let hi_low = if cl.high_low { "<c:hiLowLines/>" } else { "" };
