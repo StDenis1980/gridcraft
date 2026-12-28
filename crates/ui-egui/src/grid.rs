@@ -29,6 +29,7 @@ pub type FillTrendsCache = ((u64, u64, usize, RangeRef, RangeRef), Vec<(&'static
 mod active_row;
 pub use active_row::active_row_band;
 mod cell_paint;
+mod cf_icons;
 mod cursor;
 pub(crate) mod editor;
 mod geo;
