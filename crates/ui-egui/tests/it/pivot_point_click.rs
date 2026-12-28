@@ -64,3 +64,17 @@ fn clicking_a_pivot_value_inserts_getpivotdata_and_a_plain_cell_a_reference() {
     click(&mut h, "B3");
     assert_eq!(typed(&h), "=B3", "a cell outside the report stays a reference");
 }
+
+#[test]
+fn the_option_turns_the_pivot_formula_off_and_is_in_the_settings_export() {
+    let mut h = harness();
+    let report = h.state().session.active().unwrap().wb.active().unwrap().pivots[0].last_range.unwrap();
+    let value_cell = CellRef::new(report.start.row + 1, report.start.col + 1);
+    h.state_mut().run_or_alert("options.getPivotData", json!({"on": false}));
+    h.state_mut().begin_edit(Some("=".into()), false);
+    h.run_steps(2);
+    click(&mut h, &value_cell.a1());
+    assert_eq!(typed(&h), format!("={}", value_cell.a1()), "off: the cell's address");
+    let bundle = gridcraft_ui_egui::settings_bundle::export(&h.state().ui, &h.state().session.prefs).unwrap();
+    assert!(bundle.contains("\"useGetPivotData\": false"), "the choice travels with the exported settings");
+}
