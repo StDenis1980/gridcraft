@@ -1401,6 +1401,147 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Text to Columns|Comma" => "Kablelis",
         "Display options for this worksheet" => "Šio darbalapio rodymo parinktys",
         "Show page breaks" => "Rodyti puslapių lūžius",
+        "100% Stacked Line" => "100 % sukrauta linija",
+        "100% Stacked Line with Markers" => "100 % sukrauta linija su žymekliais",
+        "2-Color Scale" => "2 spalvų skalė",
+        "3-Color Scale" => "3 spalvų skalė",
+        "A calculated field can't use Distinct Count." => "Apskaičiuotas laukas negali naudoti skirtingų reikšmių skaičiaus.",
+        "A clean-room, open-source, Rust-native spreadsheet. Part of ArtCraft." => {
+            "Atvirojo kodo skaičiuoklė, parašyta nuo nulio su Rust. ArtCraft dalis."
+        }
+        "Add or Remove Selection" => "Pridėti prie žymėjimo arba pašalinti iš jo",
+        "Assign Action…" => "Priskirti veiksmą…",
+        "Automation in this workbook. GridCraft runs its own scripts; a file's VBA project is preserved but not executed." => {
+            "Šios darbaknygės automatizavimas. GridCraft vykdo savo scenarijus; failo VBA projektas išsaugomas, bet nevykdomas."
+        }
+        "Button" => "Mygtukas",
+        "By Column" => "Pagal stulpelį",
+        "By Row" => "Pagal eilutę",
+        "Circular References: {cell}" => "Ciklinės nuorodos: {cell}",
+        "Clear recent files" => "Valyti naujausius failus",
+        "Click to copy" => "Spustelėkite, kad nukopijuotumėte",
+        "Collapse dialog" => "Sutraukti dialogo langą",
+        "Constraint Operator" => "Apribojimo operatorius",
+        "Cumulative %" => "Kaupiamasis %",
+        "Currency position" => "Valiutos vieta",
+        "Default currency" => "Numatytoji valiuta",
+        "Default zoom for new workbooks" => "Numatytasis naujų darbaknygių mastelis",
+        "Display options for this workbook" => "Šios darbaknygės rodymo parinktys",
+        "Distinct Count" => "Skirtingų reikšmių skaičius",
+        "Doughnut hole size" => "Žiedo skylės dydis",
+        "Draw a button that runs a macro or a command" => "Nupieškite mygtuką, kuris paleidžia makrokomandą arba komandą",
+        "Draw a slider that sets a whole number in a linked cell" => "Nupieškite slankiklį, kuris nustato sveikąjį skaičių susietame langelyje",
+        "Draw a spin button that steps a whole number in a linked cell" => {
+            "Nupieškite sukamąjį mygtuką, kuris keičia sveikąjį skaičių susietame langelyje"
+        }
+        "Edit Formatting Rule" => "Redaguoti formatavimo taisyklę",
+        "Edit Hyperlink" => "Redaguoti hipersaitą",
+        "Edit Hyperlink…" => "Redaguoti hipersaitą…",
+        "Edit Text" => "Redaguoti tekstą",
+        "Edit cells on double-click" => "Redaguoti langelius dukart spustelėjus",
+        "Edit the Rule Description" => "Redaguoti taisyklės aprašą",
+        "Equation" => "Lygtis",
+        "Error at character {position}: {message}" => "Klaida ties {position} ženklu: {message}",
+        "Expand dialog" => "Išplėsti dialogo langą",
+        "Extend Selection" => "Išplėsti žymėjimą",
+        "First slice angle" => "Pirmojo sektoriaus kampas",
+        "Format Control: {name}" => "Valdiklio formatas: {name}",
+        "Format Control…" => "Valdiklio formatas…",
+        "Format Style:" => "Formato stilius:",
+        "Format all cells based on their values" => "Formatuoti visus langelius pagal jų reikšmes",
+        "Format only cells that contain" => "Formatuoti tik langelius, kuriuose yra",
+        "Format only top or bottom ranked values" => "Formatuoti tik aukščiausiai arba žemiausiai įvertintas reikšmes",
+        "Format only unique or duplicate values" => "Formatuoti tik unikalias arba pasikartojančias reikšmes",
+        "Format only values that are above or below average" => "Formatuoti tik reikšmes, didesnes arba mažesnes už vidurkį",
+        "Formula" => "Formulė",
+        "Formula result =" => "Formulės rezultatas =",
+        "GRG Nonlinear: a local optimum of a smooth model, from the current values." => {
+            "Netiesinis GRG: lokalus glotnaus modelio optimumas pagal dabartines reikšmes."
+        }
+        "GridCraft is fully drivable by agents. Every menu item, button and gesture is a command:" => {
+            "Agentai gali visiškai valdyti GridCraft. Kiekvienas meniu elementas, mygtukas ir gestas yra komanda:"
+        }
+        "Height: {points} ({pixels} pixels)" => "Aukštis: {points} ({pixels} pikselių)",
+        "Highest value" => "Didžiausia reikšmė",
+        "Highlight the active cell's row" => "Paryškinti aktyvaus langelio eilutę",
+        "Insert Function…" => "Įterpti funkciją…",
+        "Insert New Equation..." => "Įterpti naują lygtį...",
+        "Locking cells or hiding formulas has no effect until you protect the worksheet (Review › Protect Sheet)." => {
+            "Langelių užrakinimas ar formulių slėpimas neturi poveikio, kol neapsaugosite darbalapio (Peržiūra › Apsaugoti lapą)."
+        }
+        "Lowest value" => "Mažiausia reikšmė",
+        "Macro “{name}” stopped: {message}" => "Makrokomanda „{name}“ sustojo: {message}",
+        "Maximize" => "Padidinti",
+        "Maximum" => "Maksimumas",
+        "Midpoint" => "Vidurio taškas",
+        "Minimize" => "Sumažinti",
+        "Minimum" => "Minimumas",
+        "More Rules…" => "Daugiau taisyklių…",
+        "Named ranges and recent references" => "Pavadinti diapazonai ir naujausios nuorodos",
+        "New Formatting Rule" => "Nauja formatavimo taisyklė",
+        "No functions match." => "Funkcijų nerasta.",
+        "Numerical Count" => "Skaičių kiekis",
+        "Open Hyperlink" => "Atidaryti hipersaitą",
+        "Or select a category:" => "Arba pasirinkite kategoriją:",
+        "Page numbers and ranges to print, such as 2-4, 7. Leave empty to print every page." => {
+            "Spausdintini puslapių numeriai ir diapazonai, pvz., 2-4, 7. Palikite tuščią, jei norite spausdinti visus puslapius."
+        }
+        "Pages" => "Puslapiai",
+        "Pareto" => "Pareto",
+        "Paste List" => "Įdėti sąrašą",
+        "Paste Names…" => "Įdėti pavadinimus…",
+        "Paste name" => "Įdėti pavadinimą",
+        "Percentile" => "Procentilis",
+        "Picture in cell" => "Paveikslėlis langelyje",
+        "Picture: {alt}" => "Paveikslėlis: {alt}",
+        "Print Selection" => "Spausdinti žymėjimą",
+        "Python Mode" => "Python režimas",
+        "Quick Analysis (Ctrl+Q)" => "Greitoji analizė (Ctrl+Q)",
+        "Ran macro “{name}” ({steps} step)" => "Paleista makrokomanda „{name}“ ({steps} žingsnis)",
+        "Ran macro “{name}” ({steps} steps)" => "Paleista makrokomanda „{name}“ ({steps} žingsniai)",
+        "Reading direction" => "Skaitymo kryptis",
+        "Recording stopped" => "Įrašymas sustabdytas",
+        "Remove Hyperlink" => "Šalinti hipersaitą",
+        "Resize formula bar" => "Keisti formulių juostos dydį",
+        "Restore Down" => "Atkurti mažesnį dydį",
+        "Return to the original worksheet to insert this picture, or cancel and choose another cell." => {
+            "Grįžkite į pradinį darbalapį, kad įterptumėte šį paveikslėlį, arba atšaukite ir pasirinkite kitą langelį."
+        }
+        "Save your settings, including keyboard shortcuts, to a file and load them after reinstalling. Passwords and sign-in data are never saved." => {
+            "Įrašykite savo nustatymus, įskaitant sparčiuosius klavišus, į failą ir įkelkite juos iš naujo įdiegę programą. Slaptažodžiai ir prisijungimo duomenys niekada neįrašomi."
+        }
+        "Saved macro “{name}” ({steps} step)" => "Išsaugota makrokomanda „{name}“ ({steps} žingsnis)",
+        "Saved macro “{name}” ({steps} steps)" => "Išsaugota makrokomanda „{name}“ ({steps} žingsniai)",
+        "Select a Rule Type" => "Pasirinkite taisyklės tipą",
+        "Show horizontal scroll bar" => "Rodyti horizontaliąją slinkties juostą",
+        "Show sheet tabs" => "Rodyti lapų korteles",
+        "Show vertical scroll bar" => "Rodyti vertikaliąją slinkties juostą",
+        "Simplex LP: for linear models; integer and binary constraints by branch and bound." => {
+            "Simplekso LP: tiesiniams modeliams; sveikieji ir dvejetainiai apribojimai taikant šakų ir ribų metodą."
+        }
+        "Slider" => "Slankiklis",
+        "Spin Button" => "Sukamasis mygtukas",
+        "Split tabs" => "Skaidyti korteles",
+        "Summarize by Distinct Count" => "Sumuoti pagal skirtingų reikšmių skaičių",
+        "There's a problem with this formula: “{formula}”. At character {position}, use “{separator}” between function arguments." => {
+            "Formulėje yra problema: „{formula}“. Ties {position} ženklu naudokite „{separator}“ tarp funkcijos argumentų."
+        }
+        "There's a problem with this formula: “{formula}”. Check the formula near character {position}." => {
+            "Formulėje yra problema: „{formula}“. Patikrinkite formulę šalia {position} ženklo."
+        }
+        "This function takes no arguments." => "Ši funkcija neturi argumentų.",
+        "This rule type isn't available yet." => "Šio tipo taisyklė dar nepasiekiama.",
+        "This workbook has a PivotTable with a Distinct Count value field. In the .xlsx file it is stored as a plain Count plus a marker that only GridCraft reads, so Excel's Refresh turns it into a plain count." => {
+            "Šioje darbaknygėje yra suvestinė su skirtingų reikšmių skaičiaus reikšmių lauku. .xlsx faile ji saugoma kaip paprastas skaičius su žymekliu, kurį skaito tik GridCraft, todėl „Excel“ komanda Atnaujinti paverčia ją paprastu skaičiumi."
+        }
+        "Use English function names" => "Naudoti angliškus funkcijų pavadinimus",
+        "Use a formula to determine which cells to format" => "Naudokite formulę, kad nustatytumėte, kuriuos langelius formatuoti",
+        "Visible sheets" => "Matomi lapai",
+        "Width: {chars} ({pixels} pixels)" => "Plotis: {chars} ({pixels} pikselių)",
+        "without {key}: another macro took it while recording" => "be {key}: kita makrokomanda perėmė jį įrašymo metu",
+        "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
+            "Prieinamos {count} variklio komandos. Žr. docs/mcp.md ir docs/control-protocol.md."
+        }
         _ => return None,
     })
 }
