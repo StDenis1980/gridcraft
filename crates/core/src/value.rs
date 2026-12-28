@@ -1,5 +1,6 @@
 //! Cell values and Excel's coercion and comparison rules.
 
+use std::cell::Cell;
 use std::cmp::Ordering;
 use std::fmt;
 use std::sync::Arc;
@@ -574,12 +575,23 @@ fn latin_accent(c: char) -> Option<(char, u8)> {
     LATIN_ACCENTS.binary_search_by_key(&c, |e| e.0).ok().map(|i| (LATIN_ACCENTS[i].1, LATIN_ACCENTS[i].2))
 }
 
+thread_local! {
+    static SPANISH_ORDER: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether text order treats ñ as its own letter after n, as Spanish does. Other languages
+/// sort it with n. The setting belongs to the calling thread, which is the one that sorts.
+pub fn set_spanish_order(on: bool) {
+    SPANISH_ORDER.with(|c| c.set(on));
+}
+
 /// The weight a character has at the first level. Characters sort by code point, except that an
 /// accented Latin letter weighs what its base letter does, and the Ukrainian and Russian letters
 /// that follow another in their alphabet (ґ after г, є after е, ё after е, і after и, ї after і)
 /// sit right after it instead of after я.
 fn primary_weight(c: char) -> u32 {
     let (base, extra) = match c {
+        '\u{00F1}' if SPANISH_ORDER.with(Cell::get) => ('n', 1),
         '\u{0491}' => ('\u{0433}', 1),
         '\u{0454}' => ('\u{0435}', 1),
         '\u{0451}' => ('\u{0435}', 2),
@@ -748,6 +760,18 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn spanish_order_puts_enye_after_n_and_other_languages_keep_it_with_n() {
+        use std::cmp::Ordering::Less;
+        assert_eq!(compare_text("ñu", "nube"), Less);
+        set_spanish_order(true);
+        assert_eq!(compare_text("nube", "ñu"), Less);
+        assert_eq!(compare_text("ñu", "oso"), Less);
+        set_spanish_order(false);
+        assert_eq!(compare_text("ñu", "nube"), Less);
+        assert_eq!(compare_text("ñu", "nz"), Less);
+    }
 
     #[test]
     fn display_of_an_array_shows_a_leading_error() {
