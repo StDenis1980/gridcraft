@@ -177,7 +177,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Edit Text" => "Редагувати текст",
         "Assign Action…" => "Призначити дію…",
         "Format Control…" => "Формат елемента керування…",
-        "Header & Footer" => "Верхній і нижній колонтитули",
+        "Header & Footer" => "Колонтитули",
         "Draw with ink" => "Малювання від руки",
         "Eraser" => "Гумка",
         "Ink to\nShape" => "Перетворити рукописний\nввід на фігуру",
