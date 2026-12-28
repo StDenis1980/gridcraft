@@ -51,6 +51,7 @@ fn new_workbook(s: &mut Session, p: &Json) -> Result<Json> {
         Some(name) => {
             let mut wb = crate::sample::build(name).ok_or_else(|| bad("file.new", format!("unknown sample `{name}`")))?;
             wb.region = s.region();
+            wb.set_default_paper();
             let title = crate::sample::title(name);
             s.add_document(DocState::new(wb, None, title, crate::Trust::Local))
         }

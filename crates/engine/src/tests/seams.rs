@@ -1345,3 +1345,25 @@ fn undo_and_redo_are_not_what_repeat_repeats() {
     s.execute("edit.repeat", json!({})).unwrap();
     assert_eq!(v(&s, "B2"), gridcraft_core::Value::Text("x".into()), "the typing repeats, undo does not");
 }
+
+// ---------------------------------------------------------------- default paper
+
+fn paper_of(s: &Session, sheet: usize) -> String {
+    s.doc().unwrap().wb.sheets[sheet].print.paper.clone()
+}
+
+#[test]
+fn new_workbooks_and_sheets_start_on_the_regions_paper() {
+    let mut s = Session::new();
+    s.prefs.region = "es-ES".into();
+    s.execute("file.new", json!({})).unwrap();
+    assert_eq!(paper_of(&s, 0), "A4");
+    s.execute("home.insertSheet", json!({})).unwrap();
+    assert_eq!(paper_of(&s, 1), "A4");
+    s.execute("file.new", json!({"sample": "sales"})).unwrap();
+    assert_eq!(paper_of(&s, 0), "A4");
+    let mut us = Session::new();
+    us.prefs.region = "en-US".into();
+    us.execute("file.new", json!({})).unwrap();
+    assert_eq!(paper_of(&us, 0), "Letter");
+}

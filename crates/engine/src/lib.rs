@@ -954,6 +954,7 @@ impl Session {
         let n = (1..).find(|n| !self.docs.iter().any(|d| d.title == format!("{book}{n}") && d.path.is_none())).unwrap_or(1);
         let mut wb = Workbook::new();
         wb.region = self.region();
+        wb.set_default_paper();
         wb.props.author = self.prefs.user_name.clone();
         // A new workbook uses the application preference; existing workbooks
         // retain the widths stored in their own sheets.
