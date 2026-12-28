@@ -700,6 +700,8 @@ pub struct Session {
     pub format_painter: Option<(Arc<Workbook>, usize, RangeRef, bool)>,
     /// Find state (last search).
     pub last_find: Option<Json>,
+    /// The last command that changed the workbook, with its params, for Edit › Repeat.
+    last_repeat: Option<(String, Json)>,
     /// View › Show › Ruler is off (rulers in Page Layout view; an application option).
     pub hide_ruler: bool,
     /// Journal position where Automate › Record Actions started.
@@ -1028,6 +1030,11 @@ impl Session {
         self.recording = self.recording.map(|r| r.min(self.journal.len()));
     }
 
+    /// Whether Edit › Repeat has a change to run again.
+    pub fn can_repeat(&self) -> bool {
+        self.last_repeat.is_some() && self.active().is_some()
+    }
+
     pub fn commands(&self) -> Vec<CommandInfo> {
         command_specs().iter().map(|c| c.info(self)).collect()
     }
@@ -1240,6 +1247,7 @@ impl Session {
         // it leaves the group its step and makes one of its own for what it changed after the end.
         // A command that opened and closed its own groups makes one step of its own, which
         // replaces the steps those groups made.
+        let mut repeat_note = false;
         let epoch_changed = self.group_epoch != group_epoch;
         let in_group_now = before.as_ref().is_some_and(|(uid, ..)| self.in_group(*uid));
         let was_open = start.is_some_and(|(was_open, _)| was_open);
@@ -1294,10 +1302,19 @@ impl Session {
                 }
                 push_entry(&mut d.undo, label, wb, &d.wb, sel);
                 d.redo.clear();
+                repeat_note = true;
             }
             // Inside a group the redo history waits for the group: `group_end` clears it when the
             // group becomes a step, and `group_rollback` puts it back as it was.
             d.revision += 1;
+        }
+        if repeat_note
+            && self.depth == 0
+            && !matches!(id, "edit.repeat" | "edit.undo" | "edit.redo")
+            && !id.starts_with("macro.")
+            && !id.starts_with("automate.")
+        {
+            self.last_repeat = Some((id.to_string(), params.clone()));
         }
         // The history limit applies once the outermost command has collapsed its steps, so the
         // lengths it compared stay true. Meanwhile the steps made inside it are bounded on their own.

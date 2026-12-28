@@ -110,6 +110,7 @@ edit.goToSpecial	reads_document
 edit.paste	changes_document,reads_document
 edit.pasteSpecial	changes_document,reads_document
 edit.redo	reads_document
+edit.repeat	reads_document
 edit.replace	changes_document,reads_document
 edit.selectAll	reads_document
 edit.undo	reads_document

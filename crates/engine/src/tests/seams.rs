@@ -1310,3 +1310,38 @@ fn new_from_template_without_a_file_asks_the_window() {
     s.execute("file.newFromTemplate", json!({})).unwrap();
     assert!(s.ui_requests.iter().any(|r| matches!(r, crate::UiRequest::Dialog(n, _) if n == "openTemplate")));
 }
+
+// ---------------------------------------------------------------- repeat
+
+fn bold_at(s: &Session, a1: &str) -> bool {
+    let d = s.doc().unwrap();
+    let at = gridcraft_core::CellRef::parse(a1).unwrap();
+    let sh = d.wb.active().unwrap();
+    d.wb.styles.get(sh.style_id(at)).font.bold
+}
+
+#[test]
+fn repeat_runs_the_last_change_again_on_the_new_selection() {
+    let mut s = s();
+    assert!(s.execute("edit.repeat", json!({})).is_err(), "nothing to repeat yet");
+    s.execute("home.bold", json!({"range": "A1:A2"})).unwrap();
+    s.execute("edit.goTo", json!({"reference": "C3"})).unwrap();
+    s.execute("edit.repeat", json!({})).unwrap();
+    assert!(bold_at(&s, "C3"), "the repeat went to the selection, not to A1:A2");
+    // The repeat is its own undo step, and moving about does not replace what is repeated.
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(!bold_at(&s, "C3"));
+    s.execute("edit.goTo", json!({"reference": "E5"})).unwrap();
+    s.execute("edit.repeat", json!({})).unwrap();
+    assert!(bold_at(&s, "E5"));
+}
+
+#[test]
+fn undo_and_redo_are_not_what_repeat_repeats() {
+    let mut s = s();
+    set(&mut s, "A1", "x");
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("edit.goTo", json!({"reference": "B2"})).unwrap();
+    s.execute("edit.repeat", json!({})).unwrap();
+    assert_eq!(v(&s, "B2"), gridcraft_core::Value::Text("x".into()), "the typing repeats, undo does not");
+}
