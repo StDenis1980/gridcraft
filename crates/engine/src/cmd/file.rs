@@ -12,6 +12,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(noundo "file.new", "New Workbook", ["File"], Some("Cmd+N"), "{sample?: \"budget\"|\"sales\"|\"grades\"}", always, new_workbook),
         cmd!(noundo "file.open", "Open…", ["File"], Some("Cmd+O"), "{path} | {name, base64}, plus {password} for a password-protected workbook, {modifyPassword} for one with a password to modify (or {readOnly: true} to open it without; Save then asks for a new file), and {csvAsText?: bool} to keep every csv/tsv/txt field as text, with no number or date conversion (xlsx, xlsm, xls import, xlsb and ods data import, csv, tsv, txt, json)", always, open),
+        cmd!(noundo "file.newFromTemplate", "New from Template…", ["File", "New"], None, "{path} | {name, base64}: a workbook opened as a new untitled one (`Budget.xltx` gives `Budget1`), so Save asks where to put it and never overwrites the template. With no params it asks the window for a template file", always, new_from_template),
         cmd!(noundo "file.save", "Save", ["File"], Some("Cmd+S"), "{path?} (xlsx by default; .csv/.tsv/.json/.html/.pdf by extension) → {path, bytes, warnings?: what the format could not keep}", has_doc, |s, p| losses::reported(s, "file.save", p, save)),
         cmd!(noundo "file.saveAs", "Save As…", ["File"], Some("Cmd+Shift+S"), "{path, password?} (.xlsx, .csv, .tsv, .json, .html, or .pdf: a PDF of the active sheet; `password` encrypts an .xlsx with it, and an empty one saves it without) → {path, bytes, warnings?: what the format could not keep}", has_doc, |s, p| losses::reported(s, "file.saveAs", p, save_as)),
         cmd!(noundo "file.encrypt", "Encrypt with Password", ["File", "Info", "Protect Workbook"], None, "{password, confirmPassword?} → {encrypted}: the password the workbook's .xlsx saves are encrypted with, as Excel's File › Info › Protect Workbook › Encrypt with Password; an empty password removes it. Takes effect on the next save", has_doc, encrypt),
@@ -59,7 +60,30 @@ fn new_workbook(s: &mut Session, p: &Json) -> Result<Json> {
 }
 
 /// Open a file or supplied bytes, then attach its document under the current session region.
+fn new_from_template(s: &mut Session, p: &Json) -> Result<Json> {
+    if str_param(p, "path").is_none() && str_param(p, "base64").is_none() {
+        s.ui_requests.push(crate::UiRequest::Dialog("openTemplate".into(), json!({})));
+        return ok();
+    }
+    let mut q = p.clone();
+    if let Some(o) = q.as_object_mut() {
+        o.insert("asNew".into(), json!(true));
+    }
+    open(s, &q)
+}
+
+/// `Budget1.xlsx` for a template `Budget.xltx`: the first number no open workbook uses.
+fn untitled_from(s: &Session, name: &str) -> String {
+    let stem = std::path::Path::new(name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book");
+    let ext = if name.to_ascii_lowercase().ends_with("xltm") { "xlsm" } else { "xlsx" };
+    (1..)
+        .map(|n| format!("{stem}{n}.{ext}"))
+        .find(|t| !s.documents().iter().any(|d| d.display_title() == *t))
+        .unwrap_or_else(|| format!("{stem}.{ext}"))
+}
+
 fn open(s: &mut Session, p: &Json) -> Result<Json> {
+    let as_new = bool_param(p, "asNew").unwrap_or(false);
     let (name, bytes, empty_placeholder) = if let Some(b) = str_param(p, "base64") {
         (
             str_param(p, "name").unwrap_or("Book.xlsx").to_string(),
@@ -68,7 +92,7 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
         )
     } else if let Some(path) = str_param(p, "path") {
         // Already open? Switch to it.
-        if let Some(i) = s.documents().iter().position(|d| d.path.as_deref() == Some(path)) {
+        if let Some(i) = s.documents().iter().position(|d| d.path.as_deref() == Some(path)).filter(|_| !as_new) {
             s.set_active(i);
             return Ok(json!({"index": i, "alreadyOpen": true}));
         }
@@ -102,25 +126,29 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     }
     // DATEVALUE and TIMEVALUE must use the session region on the first opening-time recalc.
     wb.region = s.region();
-    wb.source_dir = str_param(p, "path").and_then(crate::io::source_dir);
+    wb.source_dir = str_param(p, "path").and_then(crate::io::source_dir).filter(|_| !as_new);
     // What `CELL("filename")` reports (#1489). A workbook opened from bytes knows its name but
     // never a folder, so it reports `[name]Sheet` with none; an import reports the file it came
     // from, as Excel does, even though Save must still ask where to put the .xlsx.
-    wb.source_path = match str_param(p, "path") {
-        Some(path) => crate::io::source_path(path),
-        None => Some(std::path::PathBuf::from(&name)),
+    let title_new = as_new.then(|| untitled_from(s, &name));
+    wb.source_path = match (str_param(p, "path"), &title_new) {
+        (_, Some(t)) => Some(std::path::PathBuf::from(t)),
+        (Some(path), None) => crate::io::source_path(path),
+        (None, None) => Some(std::path::PathBuf::from(&name)),
     };
     let imported =
         matches!(crate::io::FileKind::from_path(&name), Some(crate::io::FileKind::Ods | crate::io::FileKind::Xlsb | crate::io::FileKind::Xls))
             || matches!(gridcraft_xlsx::sniff(&bytes), gridcraft_xlsx::Format::Ods | gridcraft_xlsx::Format::Xlsb | gridcraft_xlsx::Format::Xls);
-    let title = if imported {
+    let title = if let Some(t) = title_new {
+        t
+    } else if imported {
         format!("{} (imported).xlsx", std::path::Path::new(&name).file_stem().and_then(std::ffi::OsStr::to_str).unwrap_or("Book"))
     } else {
         std::path::Path::new(&name).file_name().and_then(std::ffi::OsStr::to_str).unwrap_or("Book").to_string()
     };
     // An import has no save target: ordinary Save must ask for a new destination. A workbook
     // decrypted with its password keeps its file: Save encrypts it again with that password.
-    let path = str_param(p, "path").filter(|_| !imported && !read_only).map(str::to_string);
+    let path = str_param(p, "path").filter(|_| !imported && !read_only && !as_new).map(str::to_string);
     // Replace an untouched blank Book1 like Excel does.
     if s.documents().len() == 1
         && s.active().is_some_and(|d| d.path.is_none() && !d.is_dirty() && d.undo.is_empty() && d.wb.sheets.iter().all(|sh| sh.cells.is_empty()))

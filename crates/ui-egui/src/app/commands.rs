@@ -575,6 +575,11 @@ impl SheetApp {
                     self.open_dialog("open", json!({}));
                 }
             }
+            "openTemplate" => {
+                if let Some(path) = self.services.pick_template.as_ref().and_then(|pick| pick()) {
+                    self.run_or_alert("file.newFromTemplate", json!({"path": path}));
+                }
+            }
             "saveAs" => {
                 let suggested = self.session.active().map(|d| d.display_title()).unwrap_or_else(|| "Book1".into());
                 if let Some(pick) = &self.services.pick_save {

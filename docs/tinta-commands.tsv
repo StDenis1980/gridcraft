@@ -121,6 +121,7 @@ file.exportCsv	reads_document,writes_disk
 file.exportHtml	reads_document,writes_disk
 file.exportPdf	reads_document,writes_disk
 file.new	reads_document
+file.newFromTemplate	reads_document
 file.open	reads_disk,reads_document
 file.options	reads_document
 file.print	print,reads_document,writes_disk

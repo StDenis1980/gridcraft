@@ -1286,3 +1286,27 @@ fn rollback_rebuilds_only_for_a_restored_snapshot_without_region_recalculation()
         }
     }
 }
+
+// ---------------------------------------------------------------- new from template
+
+#[test]
+fn a_template_opens_as_a_new_untitled_workbook_and_never_overwrites_itself() {
+    let mut s = s();
+    set(&mut s, "A1", "kept");
+    let bytes = crate::io::save_bytes(&s.doc().unwrap().wb, "Budget.xltx").unwrap();
+    let b64 = crate::io::base64_encode(&bytes);
+    let first = s.execute("file.newFromTemplate", json!({"name": "Budget.xltx", "base64": b64})).unwrap();
+    let second = s.execute("file.newFromTemplate", json!({"name": "Budget.xltx", "base64": b64})).unwrap();
+    assert_ne!(first["title"], second["title"], "each new workbook gets its own number");
+    let d = s.doc().unwrap();
+    assert!(d.path.is_none(), "Save must ask where to put it");
+    assert_eq!(d.wb.sheets[0].cells.len(), 1, "the template's cells come along");
+    assert!(d.display_title().starts_with("Budget") && d.display_title().ends_with(".xlsx"));
+}
+
+#[test]
+fn new_from_template_without_a_file_asks_the_window() {
+    let mut s = s();
+    s.execute("file.newFromTemplate", json!({})).unwrap();
+    assert!(s.ui_requests.iter().any(|r| matches!(r, crate::UiRequest::Dialog(n, _) if n == "openTemplate")));
+}

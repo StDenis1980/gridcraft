@@ -296,6 +296,13 @@ fn services() -> Services {
                 .pick_file()
                 .and_then(|p| p.to_str().map(str::to_string))
         })),
+        pick_template: Some(Box::new(|| {
+            rfd::FileDialog::new()
+                .add_filter("Excel Template", &["xltx", "xltm"])
+                .add_filter("Excel Workbook", &["xlsx", "xlsm"])
+                .pick_file()
+                .and_then(|p| p.to_str().map(str::to_string))
+        })),
         pick_text: Some(Box::new(|| {
             rfd::FileDialog::new()
                 .add_filter("Text files", &["csv", "tsv", "txt", "json"])
