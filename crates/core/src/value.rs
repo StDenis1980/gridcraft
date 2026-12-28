@@ -444,20 +444,176 @@ fn digit(c: char) -> Option<(u16, char)> {
     char::from_u32(u32::from(c) - zero + u32::from('0')).map(|d| (script, d))
 }
 
+/// Latin letters with one accent: the lowercase letter, its base letter and the accent's rank,
+/// the order of Unicode's default collation (acute, grave, breve, circumflex, caron, ring,
+/// diaeresis, double acute, tilde, dot above, cedilla, ogonek, macron). Excel sorts such a letter
+/// with its base letter and only breaks a tie by the accent: `alma`, `Álvaro`, `eva`.
+const LATIN_ACCENTS: &[(char, char, u8)] = &[
+    ('\u{00E0}', 'a', 2),
+    ('\u{00E1}', 'a', 1),
+    ('\u{00E2}', 'a', 4),
+    ('\u{00E3}', 'a', 9),
+    ('\u{00E4}', 'a', 7),
+    ('\u{00E5}', 'a', 6),
+    ('\u{00E7}', 'c', 11),
+    ('\u{00E8}', 'e', 2),
+    ('\u{00E9}', 'e', 1),
+    ('\u{00EA}', 'e', 4),
+    ('\u{00EB}', 'e', 7),
+    ('\u{00EC}', 'i', 2),
+    ('\u{00ED}', 'i', 1),
+    ('\u{00EE}', 'i', 4),
+    ('\u{00EF}', 'i', 7),
+    ('\u{00F1}', 'n', 9),
+    ('\u{00F2}', 'o', 2),
+    ('\u{00F3}', 'o', 1),
+    ('\u{00F4}', 'o', 4),
+    ('\u{00F5}', 'o', 9),
+    ('\u{00F6}', 'o', 7),
+    ('\u{00F9}', 'u', 2),
+    ('\u{00FA}', 'u', 1),
+    ('\u{00FB}', 'u', 4),
+    ('\u{00FC}', 'u', 7),
+    ('\u{00FD}', 'y', 1),
+    ('\u{00FF}', 'y', 7),
+    ('\u{0101}', 'a', 13),
+    ('\u{0103}', 'a', 3),
+    ('\u{0105}', 'a', 12),
+    ('\u{0107}', 'c', 1),
+    ('\u{0109}', 'c', 4),
+    ('\u{010B}', 'c', 10),
+    ('\u{010D}', 'c', 5),
+    ('\u{010F}', 'd', 5),
+    ('\u{0113}', 'e', 13),
+    ('\u{0115}', 'e', 3),
+    ('\u{0117}', 'e', 10),
+    ('\u{0119}', 'e', 12),
+    ('\u{011B}', 'e', 5),
+    ('\u{011D}', 'g', 4),
+    ('\u{011F}', 'g', 3),
+    ('\u{0121}', 'g', 10),
+    ('\u{0123}', 'g', 11),
+    ('\u{0125}', 'h', 4),
+    ('\u{0129}', 'i', 9),
+    ('\u{012B}', 'i', 13),
+    ('\u{012D}', 'i', 3),
+    ('\u{012F}', 'i', 12),
+    ('\u{0135}', 'j', 4),
+    ('\u{0137}', 'k', 11),
+    ('\u{013A}', 'l', 1),
+    ('\u{013C}', 'l', 11),
+    ('\u{013E}', 'l', 5),
+    ('\u{0144}', 'n', 1),
+    ('\u{0146}', 'n', 11),
+    ('\u{0148}', 'n', 5),
+    ('\u{014D}', 'o', 13),
+    ('\u{014F}', 'o', 3),
+    ('\u{0151}', 'o', 8),
+    ('\u{0155}', 'r', 1),
+    ('\u{0157}', 'r', 11),
+    ('\u{0159}', 'r', 5),
+    ('\u{015B}', 's', 1),
+    ('\u{015D}', 's', 4),
+    ('\u{015F}', 's', 11),
+    ('\u{0161}', 's', 5),
+    ('\u{0163}', 't', 11),
+    ('\u{0165}', 't', 5),
+    ('\u{0169}', 'u', 9),
+    ('\u{016B}', 'u', 13),
+    ('\u{016D}', 'u', 3),
+    ('\u{016F}', 'u', 6),
+    ('\u{0171}', 'u', 8),
+    ('\u{0173}', 'u', 12),
+    ('\u{0175}', 'w', 4),
+    ('\u{0177}', 'y', 4),
+    ('\u{017A}', 'z', 1),
+    ('\u{017C}', 'z', 10),
+    ('\u{017E}', 'z', 5),
+    ('\u{01CE}', 'a', 5),
+    ('\u{01D0}', 'i', 5),
+    ('\u{01D2}', 'o', 5),
+    ('\u{01D4}', 'u', 5),
+    ('\u{01E7}', 'g', 5),
+    ('\u{01E9}', 'k', 5),
+    ('\u{01EB}', 'o', 12),
+    ('\u{01F0}', 'j', 5),
+    ('\u{01F5}', 'g', 1),
+    ('\u{01F9}', 'n', 2),
+    ('\u{021F}', 'h', 5),
+    ('\u{0227}', 'a', 10),
+    ('\u{0229}', 'e', 11),
+    ('\u{022F}', 'o', 10),
+    ('\u{0233}', 'y', 13),
+];
+
+/// The rank of a combining accent (U+0300 block) in the order above, 0 when `c` is not one.
+fn combining_accent_rank(c: char) -> u8 {
+    match c {
+        '\u{0301}' => 1,
+        '\u{0300}' => 2,
+        '\u{0306}' => 3,
+        '\u{0302}' => 4,
+        '\u{030C}' => 5,
+        '\u{030A}' => 6,
+        '\u{0308}' => 7,
+        '\u{030B}' => 8,
+        '\u{0303}' => 9,
+        '\u{0307}' => 10,
+        '\u{0327}' => 11,
+        '\u{0328}' => 12,
+        '\u{0304}' => 13,
+        _ => 0,
+    }
+}
+
+/// A precomposed accented Latin letter: its base letter and accent rank.
+fn latin_accent(c: char) -> Option<(char, u8)> {
+    if c.is_ascii() {
+        return None;
+    }
+    LATIN_ACCENTS.binary_search_by_key(&c, |e| e.0).ok().map(|i| (LATIN_ACCENTS[i].1, LATIN_ACCENTS[i].2))
+}
+
+/// The weight a character has at the first level. Characters sort by code point, except that an
+/// accented Latin letter weighs what its base letter does, and the Ukrainian and Russian letters
+/// that follow another in their alphabet (ґ after г, є after е, ё after е, і after и, ї after і)
+/// sit right after it instead of after я.
+fn primary_weight(c: char) -> u32 {
+    let (base, extra) = match c {
+        '\u{0491}' => ('\u{0433}', 1),
+        '\u{0454}' => ('\u{0435}', 1),
+        '\u{0451}' => ('\u{0435}', 2),
+        '\u{0456}' => ('\u{0438}', 1),
+        '\u{0457}' => ('\u{0438}', 2),
+        _ => (latin_accent(c).map_or(c, |a| a.0), 0),
+    };
+    (u32::from(base) << 3) + extra
+}
+
 /// The characters that decide text order before any tie-break.
-fn primary_chars(s: &str) -> impl Iterator<Item = char> + '_ {
-    lowercase_chars(s).filter_map(|c| if ignorable(c) || arabic_mark_rank(c).is_some() { None } else { Some(digit(c).map_or(c, |(_, d)| d)) })
+fn primary_chars(s: &str) -> impl Iterator<Item = u32> + '_ {
+    lowercase_chars(s).filter_map(|c| {
+        if ignorable(c) || arabic_mark_rank(c).is_some() || combining_accent_rank(c) != 0 {
+            None
+        } else {
+            Some(primary_weight(digit(c).map_or(c, |(_, d)| d)))
+        }
+    })
 }
 
 /// The second level, for text whose primary characters are equal: per letter, its digit script and
 /// then its marks, the letters' lists closed by 0 so that an unmarked letter sorts first. Marks
 /// before the first letter form a list of their own.
+/// Where accent weights start in the second level, above every Arabic mark rank.
+const ACCENT_BASE: u16 = 1000;
+
 fn secondary_weights(s: &str) -> impl Iterator<Item = u16> + '_ {
     lowercase_chars(s)
         .filter(|&c| !ignorable(c))
-        .flat_map(|c| match arabic_mark_rank(c) {
-            Some(rank) => [Some(rank.saturating_add(1)), None],
-            None => [Some(0), Some(digit(c).map_or(0, |(script, _)| script))],
+        .flat_map(|c| match (arabic_mark_rank(c), combining_accent_rank(c)) {
+            (Some(rank), _) => [Some(rank.saturating_add(1)), None, None],
+            (None, accent) if accent != 0 => [Some(ACCENT_BASE + u16::from(accent)), None, None],
+            (None, _) => [Some(0), Some(digit(c).map_or(0, |(script, _)| script)), latin_accent(c).map(|a| ACCENT_BASE + u16::from(a.1))],
         })
         .flatten()
         .chain(std::iter::once(0))
@@ -571,6 +727,26 @@ pub fn cap_value(v: Value) -> Value {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn accents_and_ukrainian_letters_sort_where_their_alphabets_put_them() {
+        use super::compare_text;
+        use std::cmp::Ordering::{Greater, Less};
+        assert_eq!(compare_text("alma", "Álvaro"), Less);
+        assert_eq!(compare_text("Álvaro", "eva"), Less);
+        assert_eq!(compare_text("Óscar", "zoe"), Less);
+        assert_eq!(compare_text("a", "á"), Less, "the accent breaks a tie");
+        assert_ne!(compare_text("á", "b"), Greater, "a decomposed accent sorts with its letter too");
+        assert_eq!(compare_text("a\u{0301}", "b"), Less);
+        assert_eq!(compare_text("é", "e"), Greater);
+        assert_eq!(compare_text("Галина", "Ґанок"), Less);
+        assert_eq!(compare_text("Ґанок", "Дмитро"), Less);
+        assert_eq!(compare_text("Елла", "Єва"), Less);
+        assert_eq!(compare_text("Єва", "Жанна"), Less);
+        assert_eq!(compare_text("Ігор", "Їжак"), Less);
+        assert_eq!(compare_text("Їжак", "Йосип"), Less);
+        assert_eq!(compare_text("Ярослав", "Ігор"), Greater);
+    }
+
     use super::*;
 
     #[test]
