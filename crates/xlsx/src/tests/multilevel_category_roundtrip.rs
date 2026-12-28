@@ -43,6 +43,7 @@ fn workbook(categories: &str, values: &str) -> Workbook {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
         }],
         legend: LegendPos::Bottom,
         data_labels: false,

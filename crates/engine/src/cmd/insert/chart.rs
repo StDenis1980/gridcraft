@@ -114,6 +114,7 @@ pub fn series_from_range(sh: &Sheet, r: RangeRef, by_rows: bool) -> Vec<Series> 
                 innermost_categories: false,
                 error_bars: Default::default(),
                 point_colors: Default::default(),
+                line: Default::default(),
             });
         }
     } else {
@@ -135,6 +136,7 @@ pub fn series_from_range(sh: &Sheet, r: RangeRef, by_rows: bool) -> Vec<Series> 
                 innermost_categories: false,
                 error_bars: Default::default(),
                 point_colors: Default::default(),
+                line: Default::default(),
             });
         }
     }

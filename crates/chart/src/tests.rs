@@ -83,6 +83,7 @@ fn series(name: &str, values: &[f64], color: Rgba, kind: ChartKind) -> SeriesDat
         label_number_format: None,
         error_bars: Vec::new(),
         point_colors: Vec::new(),
+        line: Default::default(),
     }
 }
 
@@ -784,6 +785,7 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
         },
         Series {
             name: None,
@@ -801,6 +803,7 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
         },
         Series {
             name: Some("Literal".into()),
@@ -818,6 +821,7 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
         },
     ];
     let d = resolve(&wb, 0, &c);
@@ -863,6 +867,7 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
         },
         Series {
             name: None,
@@ -880,6 +885,7 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
         },
     ];
     let d = resolve(&wb, 0, &c);
@@ -902,6 +908,7 @@ fn resolve_from_workbook() {
         innermost_categories: false,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
     }];
     let d = resolve(&wb, 0, &c);
     assert_eq!(d.series[0].x.as_ref().map(|x| x.len()), Some(3));
@@ -925,6 +932,7 @@ fn resolve_from_workbook() {
         innermost_categories: false,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
     }];
     let d = resolve(&wb, 7, &c);
     assert_eq!(d.series.len(), 1);
@@ -1216,6 +1224,7 @@ fn fuzz_random_data_and_sizes() {
                 kind: ALL_KINDS[(r.next() % ALL_KINDS.len() as u64) as usize],
                 secondary: r.next().is_multiple_of(3),
                 smooth: r.next().is_multiple_of(4),
+                line: gridcraft_model::SeriesLine { width: Some((r.next() % 100) as f32 - 20.0), dash: gridcraft_model::LineDash::Dash },
                 point_colors: (0..r.next() % 3).map(|_| ((r.next() % 40) as usize, [1, 2, 3, 255])).collect(),
                 error_bars: (0..r.next() % 3)
                     .map(|_| crate::ErrorBarData {
@@ -1804,6 +1813,7 @@ fn named_category_blocks_keep_their_levels_and_scope() {
             innermost_categories: innermost,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
             ..Series::default()
         }];
         let expected = resolve(&wb, 0, &direct);
@@ -1881,6 +1891,7 @@ fn pie_points_follow_workbook_theme() {
         innermost_categories: false,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
     }];
     let d = resolve(&wb, 0, &c);
     let expected = vec![series_color(&wb.theme, 0), series_color(&wb.theme, 1)];
@@ -1961,6 +1972,7 @@ fn a_multi_level_category_block_draws_its_innermost_level() {
         innermost_categories: true,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
         ..Series::default()
     }];
     let data = resolve(&wb, 0, &c);
@@ -2370,6 +2382,7 @@ fn volatile_series_formulas_are_detected() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
             number_format: None,
         });
         c
@@ -2405,6 +2418,7 @@ fn volatile_defined_names_are_followed() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
             number_format: None,
         });
         c
@@ -3009,4 +3023,25 @@ fn series_lines_join_stacked_columns() {
     assert_sane(&joined, 640.0, 400.0);
     let lines = |p: &[Prim]| p.iter().filter(|p| matches!(p, Prim::Line { .. })).count();
     assert!(lines(&joined) >= lines(&plain) + 5 * d.series.len(), "one line between each pair of neighbouring columns per series");
+}
+
+#[test]
+fn a_series_line_takes_its_own_width_and_dash() {
+    let line_of = |width: Option<f32>, dash: gridcraft_model::LineDash| {
+        let mut d = sample(ChartKind::Line);
+        d.series[0].line = gridcraft_model::SeriesLine { width, dash };
+        let prims = render(&chart(ChartKind::Line), &d, 640.0, 400.0, &ApproxMeasure);
+        let color = d.series[0].color;
+        prims
+            .into_iter()
+            .find_map(|p| match p {
+                Prim::Line { color: c, width, dash, pts } if c == color && pts.len() > 2 => Some((width, dash)),
+                _ => None,
+            })
+            .expect("the series is drawn")
+    };
+    let (plain_w, plain_dash) = line_of(None, gridcraft_model::LineDash::Solid);
+    let (thick_w, thick_dash) = line_of(Some(6.0), gridcraft_model::LineDash::Dash);
+    assert!(thick_w > plain_w, "a wider line is drawn wider");
+    assert!(thick_dash && !plain_dash, "a dashed line is drawn dashed");
 }

@@ -711,6 +711,9 @@ pub struct Series {
     /// the slices of pie and doughnut charts; every other point keeps the series colour.
     #[serde(default)]
     pub point_colors: Vec<(u32, Color)>,
+    /// Width and dash of the series' line.
+    #[serde(default)]
+    pub line: SeriesLine,
 }
 
 /// Which sides of a point an error bar reaches (`c:errBarType`).
@@ -790,6 +793,14 @@ pub enum LineDash {
     SysDot,
     SysDashDot,
     SysDashDotDot,
+}
+
+/// The line of a line, radar or scatter-with-lines series (`c:spPr/a:ln`): its width and dash.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SeriesLine {
+    /// Width in points; `None` keeps the chart's own.
+    pub width: Option<f32>,
+    pub dash: LineDash,
 }
 
 /// A chart trendline (Add Chart Element ▸ Trendline, Format Trendline pane).

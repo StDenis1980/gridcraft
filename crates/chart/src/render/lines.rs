@@ -142,6 +142,11 @@ pub(super) fn decimate_area(top: Vec<[f32; 2]>, base: Vec<[f32; 2]>, max: usize)
 /// 100,000-point series of three-point runs into millions of points. Past the budget the
 /// remaining runs are drawn through their data points only.
 pub(super) fn draw_runs(ctx: &mut Ctx, pts: &[Option<[f32; 2]>], color: Rgba, width: f32, smooth: Option<Bx>) {
+    draw_runs_dashed(ctx, pts, color, width, false, smooth);
+}
+
+/// `draw_runs`, with the line dashed when `dashed`.
+pub(super) fn draw_runs_dashed(ctx: &mut Ctx, pts: &[Option<[f32; 2]>], color: Rgba, width: f32, dashed: bool, smooth: Option<Bx>) {
     let mut budget = MAX_LINE_PTS * 2;
     let mut run: Vec<[f32; 2]> = Vec::new();
     for p in pts.iter().chain(std::iter::once(&None)) {
@@ -158,7 +163,11 @@ pub(super) fn draw_runs(ctx: &mut Ctx, pts: &[Option<[f32; 2]>], color: Rgba, wi
                         }
                         None => r,
                     };
-                    ctx.line(r, color, width);
+                    if dashed && r.len() >= 2 {
+                        ctx.out.push(super::Prim::Line { pts: r, color, width, dash: true });
+                    } else {
+                        ctx.line(r, color, width);
+                    }
                 } else {
                     run.clear();
                 }

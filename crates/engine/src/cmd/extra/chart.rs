@@ -457,10 +457,56 @@ pub(super) fn format_series(s: &mut Session, p: &Json) -> Result<Json> {
             Ok(())
         });
     }
+    let width = match p.get("lineWidth") {
+        None | Some(Json::Null) => None,
+        Some(w) => {
+            Some(w.as_f64().filter(|w| (0.25..=100.0).contains(w)).ok_or_else(|| bad("lineWidth", "expected a width in points, 0.25 to 100"))? as f32)
+        }
+    };
+    let dash = match str_param(p, "lineDash") {
+        None => None,
+        Some(name) => Some(line_dash(name).ok_or_else(|| {
+            bad("lineDash", "expected solid, dot, dash, lgDash, dashDot, lgDashDot, lgDashDotDot, sysDash, sysDot, sysDashDot or sysDashDotDot")
+        })?),
+    };
+    let line_given = width.is_some() || dash.is_some();
+    if line_given && str_param(p, "color").is_some() && color.is_none() {
+        return Err(bad("color", "expected a #RRGGBB colour"));
+    }
     with_chart(s, p, |c| {
-        if let Some(se) = c.series.get_mut(idx) {
+        let se = c.series.get_mut(idx).ok_or_else(|| bad("series", "no such series"))?;
+        if line_given {
+            // Only what was named changes; the colour stays unless one is given.
+            if color.is_some() {
+                se.color = color;
+            }
+            if width.is_some() {
+                se.line.width = width;
+            }
+            if let Some(d) = dash {
+                se.line.dash = d;
+            }
+        } else {
             se.color = color;
         }
         Ok(())
+    })
+}
+
+fn line_dash(name: &str) -> Option<gridcraft_model::LineDash> {
+    use gridcraft_model::LineDash::*;
+    Some(match name {
+        "solid" => Solid,
+        "dot" => Dot,
+        "dash" => Dash,
+        "lgDash" => LgDash,
+        "dashDot" => DashDot,
+        "lgDashDot" => LgDashDot,
+        "lgDashDotDot" => LgDashDotDot,
+        "sysDash" => SysDash,
+        "sysDot" => SysDot,
+        "sysDashDot" => SysDashDot,
+        "sysDashDotDot" => SysDashDotDot,
+        _ => return None,
     })
 }

@@ -5820,6 +5820,23 @@ fn chart_lines_between_points_are_switched_on_and_off_for_fitting_charts() {
 }
 
 #[test]
+fn a_series_line_is_formatted_without_losing_its_colour() {
+    use gridcraft_model::LineDash;
+    let mut s = s();
+    chart_data(&mut s);
+    s.execute("insert.chart", json!({"type": "line", "range": "A1:E7"})).unwrap();
+    let series = |s: &Session| s.doc().unwrap().wb.active().unwrap().charts[0].series[0].clone();
+    s.execute("chart.formatSelection", json!({"series": 0, "color": "#112233"})).unwrap();
+    s.execute("chart.formatSelection", json!({"series": 0, "lineWidth": 5, "lineDash": "sysDot"})).unwrap();
+    let se = series(&s);
+    assert_eq!(se.line.dash, LineDash::SysDot);
+    assert_eq!(se.line.width, Some(5.0));
+    assert!(se.color.is_some(), "formatting the line keeps the colour");
+    assert!(s.execute("chart.formatSelection", json!({"series": 0, "lineDash": "wavy"})).is_err());
+    assert!(s.execute("chart.formatSelection", json!({"series": 0, "lineWidth": -1})).is_err());
+}
+
+#[test]
 fn chart_trendlines_are_added_saved_and_removed() {
     use gridcraft_model::TrendlineKind;
     let mut s = s();
@@ -8669,6 +8686,7 @@ fn a_multi_level_pivot_chart_draws_one_label_per_point_after_saves() {
             innermost_categories: true,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
             ..Series::default()
         }],
         legend: LegendPos::Bottom,

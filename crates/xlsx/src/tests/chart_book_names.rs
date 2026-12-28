@@ -51,6 +51,7 @@ fn series(name: &str, values: &str) -> Series {
         innermost_categories: false,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
     }
 }
 

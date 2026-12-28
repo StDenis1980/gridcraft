@@ -22,6 +22,7 @@ fn chart(id: u32, kind: ChartKind, lines: ChartLines) -> Chart {
         innermost_categories: false,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
     };
     Chart {
         id,
@@ -68,4 +69,25 @@ fn the_extra_lines_of_a_chart_are_kept() {
     assert_eq!(charts[1].chart_lines, stacked);
     assert_eq!(charts[2].chart_lines, drop_only);
     assert_eq!(charts[3].chart_lines, ChartLines::default(), "a chart without them stays without them");
+}
+
+#[test]
+fn the_width_and_dash_of_a_series_line_are_kept() {
+    use gridcraft_model::{Color, LineDash, SeriesLine};
+    let mut c = chart(1, ChartKind::Line, ChartLines::default());
+    for (i, s) in c.series.iter_mut().enumerate() {
+        s.color = Some(Color::Rgb(0x336699 + i as u32));
+    }
+    c.series[0].line = SeriesLine { width: Some(4.5), dash: LineDash::LgDash };
+    c.series[1].color = None;
+    c.series[1].line = SeriesLine { width: Some(1.0), dash: LineDash::SysDot };
+    let mut sheet = Sheet::new("Data");
+    sheet.charts = vec![c];
+    let wb = Workbook { sheets: vec![Arc::new(sheet)], ..Default::default() };
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    let series = &back.sheets[0].charts[0].series;
+    assert_eq!(series[0].line.dash, LineDash::LgDash);
+    assert!((series[0].line.width.unwrap() - 4.5).abs() < 0.01);
+    assert_eq!(series[1].line.dash, LineDash::SysDot, "a styled line without a colour of its own is kept");
+    assert!(series[1].color.is_none(), "and its colour stays automatic");
 }

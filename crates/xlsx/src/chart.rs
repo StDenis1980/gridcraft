@@ -11,7 +11,7 @@ use gridcraft_core::{CellRef, RangeRef, Value, category_levels};
 use gridcraft_formula::Expr;
 use gridcraft_model::{
     AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, ChartLines, Color, ErrorBarAmount, ErrorBarDirection, ErrorBars,
-    LegendPos, LineDash, Series, Trendline, TrendlineKind, Workbook,
+    LegendPos, LineDash, Series, SeriesLine, Trendline, TrendlineKind, Workbook,
 };
 
 use crate::drawing::{dml_color, srgb};
@@ -738,7 +738,19 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
                 .flat_map(|e| e.kids("trendline").take(16))
                 .filter(|e| e.child("trendlineType").and_then(|c| c.attr("val")).and_then(TrendlineType::from_xml).is_some());
             let values_el = sel.and_then(|e| e.child("val").or_else(|| e.child("yVal")));
+            let ser_ln = sel.and_then(|e| e.path(&["spPr", "ln"]));
             let series = Series {
+                line: SeriesLine {
+                    width: ser_ln
+                        .and_then(|l| l.attr_f64("w"))
+                        .map(|w| (w / EMU_PER_PT) as f32)
+                        .filter(|w| w.is_finite() && *w > 0.0 && *w <= 1584.0),
+                    dash: ser_ln
+                        .and_then(|l| l.child("prstDash"))
+                        .and_then(|d| d.attr("val"))
+                        .and_then(|v| DASHES.iter().find(|(_, n)| *n == v).map(|(d, _)| *d))
+                        .unwrap_or_default(),
+                },
                 name: s.refs.name.as_deref().map(chart_ref_from_file).or_else(|| (!s.name.is_empty()).then(|| literal_name_from_file(s.name))),
                 categories: s
                     .refs
@@ -1215,7 +1227,16 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
     let line_like = matches!(g, G::Line { .. } | G::Radar | G::Scatter { lines: true });
     match (&color, line_like) {
         (Some(c), true) => {
-            let _ = write!(x, "<c:spPr><a:ln w=\"28575\" cap=\"rnd\"><a:solidFill>{c}</a:solidFill><a:round/></a:ln></c:spPr>");
+            let w = s
+                .line
+                .width
+                .filter(|w| w.is_finite() && *w > 0.0)
+                .map_or(28575, |w| (f64::from(w) * EMU_PER_PT).round().clamp(1.0, 20_116_800.0) as i64);
+            let dash = DASHES
+                .iter()
+                .find(|(k, _)| *k == s.line.dash && *k != LineDash::Solid)
+                .map_or(String::new(), |(_, n)| format!("<a:prstDash val=\"{n}\"/>"));
+            let _ = write!(x, "<c:spPr><a:ln w=\"{w}\" cap=\"rnd\"><a:solidFill>{c}</a:solidFill>{dash}<a:round/></a:ln></c:spPr>");
         }
         (Some(c), false) if g == (G::Scatter { lines: false }) => {
             let _ = write!(
@@ -1225,6 +1246,19 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
         }
         (Some(c), false) => {
             let _ = write!(x, "<c:spPr><a:solidFill>{c}</a:solidFill></c:spPr>");
+        }
+        // A styled line of a series that has no colour of its own: the colour stays automatic.
+        (None, true) if s.line != SeriesLine::default() => {
+            let w = s
+                .line
+                .width
+                .filter(|w| w.is_finite() && *w > 0.0)
+                .map_or(28575, |w| (f64::from(w) * EMU_PER_PT).round().clamp(1.0, 20_116_800.0) as i64);
+            let dash = DASHES
+                .iter()
+                .find(|(k, _)| *k == s.line.dash && *k != LineDash::Solid)
+                .map_or(String::new(), |(_, n)| format!("<a:prstDash val=\"{n}\"/>"));
+            let _ = write!(x, "<c:spPr><a:ln w=\"{w}\" cap=\"rnd\">{dash}<a:round/></a:ln></c:spPr>");
         }
         (None, _) if g == (G::Scatter { lines: false }) || g == G::Stock => x.push_str("<c:spPr><a:ln w=\"19050\"><a:noFill/></a:ln></c:spPr>"),
         _ => {}

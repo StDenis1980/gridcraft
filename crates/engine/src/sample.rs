@@ -122,6 +122,7 @@ fn sales(s: &mut Session) -> bool {
                 innermost_categories: false,
                 error_bars: Default::default(),
                 point_colors: Default::default(),
+                line: Default::default(),
             }];
         }
     }

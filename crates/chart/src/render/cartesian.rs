@@ -1,6 +1,6 @@
 use super::frame::{Bx, CatAxis, Labels, ValAxis, frame, on, value_range};
 use super::legend::cat_label;
-use super::lines::{decimate_area, draw_markers, draw_runs};
+use super::lines::{decimate_area, draw_markers, draw_runs, draw_runs_dashed};
 use super::trend::{draw_trend_labels, draw_trendlines, max_backward, max_forward, max_forward_slots, supports_trendline};
 use super::{
     AXIS, Chart, ChartData, ChartKind, Ctx, Fmt, HAlign, LABEL_SIZE, MAX_LABELS, MAX_LINE_PTS, MAX_MARKERS, MAX_POINTS, MIN_BAR_PX, Prim, Rgba,
@@ -481,7 +481,8 @@ pub(super) fn cartesian(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx
                 }
                 _ => {
                     let pts: Vec<Option<[f32; 2]>> = row.iter().enumerate().map(|(j, sp)| sp.map(|(_, t)| [center(j), vpos(t, &sc)])).collect();
-                    draw_runs(ctx, &pts, s.color, line_style_width(chart.style), s.smooth.then_some(plot));
+                    let width = s.line.width.map_or_else(|| line_style_width(chart.style), |w| (w * 4.0 / 3.0).clamp(0.5, 20.0));
+                    draw_runs_dashed(ctx, &pts, s.color, width, s.line.dash != gridcraft_model::LineDash::Solid, s.smooth.then_some(plot));
                     let k = kinds.get(i).copied().unwrap_or(ChartKind::Line);
                     if has_markers(k) && cw >= 3.0 {
                         draw_markers(ctx, pts.iter().flatten().copied(), 3.5, s.color);

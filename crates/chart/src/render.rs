@@ -172,6 +172,7 @@ pub(crate) fn sanitize(d: &ChartData) -> ChartData {
                 number_format: s.number_format.clone(),
                 label_number_format: s.label_number_format.clone(),
                 point_colors: s.point_colors.iter().take(MAX_POINTS).copied().collect(),
+                line: s.line,
                 error_bars: s
                     .error_bars
                     .iter()

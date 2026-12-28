@@ -179,6 +179,8 @@ pub struct SeriesData {
     /// Fills of single points (index, colour) that differ from the series colour.
     #[serde(default)]
     pub point_colors: Vec<(usize, Rgba)>,
+    /// Width and dash of the series' line.
+    pub line: gridcraft_model::SeriesLine,
 }
 
 /// Error bars of a series with each point's reach computed (0 where a side is off or a custom
@@ -223,6 +225,7 @@ impl Default for SeriesData {
             label_number_format: None,
             error_bars: vec![],
             point_colors: vec![],
+            line: Default::default(),
         }
     }
 }
