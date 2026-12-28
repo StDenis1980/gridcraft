@@ -2,6 +2,7 @@ use super::{
     CfOperator, CfRule, CfValueKind, Color, CondFormat, Ctx, DataBarAxis, DataBarDirection, DataBarExt, El, ErrorStyle, MAX_COND_CELLS, RangeRef,
     Sheet, Style, Validation, ValidationKind, from_file, parse_sqref, read_color,
 };
+use gridcraft_model::icon_count;
 
 fn cf_op(s: Option<&str>) -> CfOperator {
     match s.unwrap_or("between") {
@@ -147,10 +148,20 @@ fn cf_rule(cx: &Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, style: Box<Sty
                 thresholds: cfvos(is),
                 reverse: is.flag("reverse", false),
                 show_value: is.flag("showValue", true),
+                custom: read_custom_icons(is),
             }
         }
         _ => return None,
     })
+}
+
+/// The custom icons of an Excel 2010 icon set (`x14:cfIcon` children): one `(set, icon number)`
+/// per icon of the set, or none when the count does not match, which leaves the set's own icons.
+fn read_custom_icons(is: &El) -> Vec<(String, u32)> {
+    let icons: Vec<(String, u32)> =
+        is.kids("cfIcon").filter_map(|i| Some((i.attr("iconSet")?.to_string(), i.attr_u32("iconId").unwrap_or(0)))).collect();
+    let k = icon_count(is.attr("iconSet").unwrap_or(""));
+    if icons.len() == k { icons } else { Vec::new() }
 }
 
 /// The x14 settings of a data bar: gradient, axis position, negative colour, borders, bar lengths
@@ -191,12 +202,7 @@ fn apply_x14_bar(cx: &mut Ctx<'_>, db: &El, gradient: &mut bool, negative: &mut 
 fn x14_only_rule(cx: &mut Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, style: Box<Style>) -> Option<CfRule> {
     match ty {
         "colorScale" => cf_rule(cx, r, ty, formulas, style),
-        "iconSet" => {
-            if r.child("iconSet").is_some_and(|i| i.kids("cfIcon").next().is_some()) {
-                cx.warn("Excel 2010 conditional format extension \"iconSet\" was partly skipped (its custom icons are not kept)");
-            }
-            cf_rule(cx, r, ty, formulas, style)
-        }
+        "iconSet" => cf_rule(cx, r, ty, formulas, style),
         "dataBar" => {
             let db = r.child("dataBar")?;
             let mut rule = cf_rule(cx, r, ty, formulas, style)?;
@@ -230,7 +236,7 @@ fn x14_only_rule(cx: &mut Ctx<'_>, r: &El, ty: &str, formulas: Vec<String>, styl
 /// top10, aboveAverage and timePeriod. The x14 extension a main-section data bar links to by
 /// `x14:id` adds no rule, only that bar's fill style, axis, negative colour, borders, bar lengths and
 /// direction. Rules found only here are read too: colour scales,
-/// data bars and icon sets (custom icons are skipped with a warning) and the text rules, which
+/// data bars and icon sets (with their custom icons) and the text rules, which
 /// become formula rules when their text is a formula.
 pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cells: &mut u64) {
     for cf in e.kids("conditionalFormatting") {
@@ -240,10 +246,11 @@ pub(super) fn read_x14_cf(cx: &mut Ctx<'_>, e: &El, sheet: &mut Sheet, kept_cell
             let ty = r.attr("type").unwrap_or("");
             let linked = r.attr("id").and_then(|id| cx.cf_ext_ids.iter().find(|(i, _)| i == id.trim())).map(|(_, n)| *n);
             if let Some(n) = linked {
-                match (sheet.cond_formats.get_mut(n), r.child("dataBar")) {
-                    (Some(CondFormat { rule: CfRule::DataBar { gradient, negative, axis, ext, .. }, .. }), Some(db)) => {
+                match (sheet.cond_formats.get_mut(n), r.child("dataBar"), r.child("iconSet")) {
+                    (Some(CondFormat { rule: CfRule::DataBar { gradient, negative, axis, ext, .. }, .. }), Some(db), _) => {
                         apply_x14_bar(cx, db, gradient, negative, axis, ext);
                     }
+                    (Some(CondFormat { rule: CfRule::IconSet { custom, .. }, .. }), _, Some(is)) => *custom = read_custom_icons(is),
                     _ => cx.warn(format!("Excel 2010 conditional format extension \"{ty}\" was skipped")),
                 }
                 continue;

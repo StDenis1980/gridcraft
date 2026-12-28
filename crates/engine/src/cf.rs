@@ -452,7 +452,7 @@ impl CfCache {
                     }
                     None
                 }
-                CfRule::IconSet { set, thresholds, reverse, show_value } => {
+                CfRule::IconSet { set, thresholds, reverse, show_value, custom } => {
                     if let Some(n) = v.as_f64() {
                         let k = icon_count(set);
                         // One threshold per icon, the first being the lower bound (as in the file);
@@ -472,7 +472,13 @@ impl CfCache {
                             idx = k - 1 - idx.min(k - 1);
                         }
                         if out.icon.is_none() {
-                            out.icon = Some((set.clone(), idx.min(k - 1)));
+                            let idx = idx.min(k - 1);
+                            // A custom icon names another icon, possibly from another set, or none at all.
+                            match custom.get(idx).filter(|_| custom.len() == k) {
+                                Some((other, _)) if other == "NoIcons" => {}
+                                Some((other, id)) => out.icon = Some((other.clone(), *id as usize)),
+                                None => out.icon = Some((set.clone(), idx)),
+                            }
                             out.hide_value |= !show_value;
                             any = true;
                         }

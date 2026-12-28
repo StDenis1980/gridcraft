@@ -304,6 +304,7 @@ fn cf_rule(rule: &Json, cmd: &str) -> Result<CfRule> {
             thresholds: vec![],
             reverse: rule.get("reverse").and_then(Json::as_bool).unwrap_or(false),
             show_value: true,
+            custom: vec![],
         }),
         other => Err(bad(cmd, format!("unknown rule type `{other}`"))),
     }

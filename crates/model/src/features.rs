@@ -303,6 +303,10 @@ pub enum CfRule {
         thresholds: Vec<CfValueKind>,
         reverse: bool,
         show_value: bool,
+        /// Custom icons of Excel 2010: for each of the set's icons, lowest first, the set and the
+        /// number of the icon to show instead (`NoIcons` for none). Empty for the set's own icons.
+        #[serde(default)]
+        custom: Vec<(String, u32)>,
     },
 }
 
