@@ -126,8 +126,9 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
   `insert.pivotChart`, `table.insertSlicer`; calculated items and Generate GetPivotData missing (calculated fields,
   values on rows and GETPIVOTDATA done). Show Details (double-click a value, subtotal or grand total cell) lists
   its source records on a new sheet. The "Enable show details" option (`pivot.options`
-  `enableShowDetails`, saved as `enableDrill`) turns it off; it has no PivotTable Options dialog
-  yet (command only). Refreshing a file's pivot keeps its sort-by-value, captions, item order and layout settings; Excel's order among items with equal sort values is not reproduced.
+  `enableShowDetails`, saved as `enableDrill`) turns it off; PivotTable Options (the ribbon button,
+  or `pivot.options` with no settings) opens a small dialog with it, the grand totals and the field
+  captions; the dialog has no name, layout, update or printing options yet. Refreshing a file's pivot keeps its sort-by-value, captions, item order and layout settings; Excel's order among items with equal sort values is not reproduced.
 - **Impact:** pivots are the analyst's main tool.
 - **Estimate:** 20–30 h for beta (25–40 h full).
 

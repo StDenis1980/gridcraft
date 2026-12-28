@@ -218,7 +218,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "PivotTable Options",
             ["PivotTable Analyze", "PivotTable"],
             None,
-            "{pivot?, enableShowDetails?: bool (Data › Enable show details: off, Show Details and double-clicking a value cell list no records)} → {enableShowDetails}",
+            "{pivot?, enableShowDetails?: bool (Data › Enable show details: off, Show Details and double-clicking a value cell list no records), grandTotalsRows?: bool, grandTotalsCols?: bool, showHeaders?: bool (Layout & Format; as in `pivot.layout`)} → the settings {pivot, enableShowDetails, grandTotalsRows, grandTotalsCols, showHeaders}. With none of them it only reads them, and asks the window for the PivotTable Options dialog.",
             has_doc,
             options
         ),

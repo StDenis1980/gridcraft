@@ -319,27 +319,58 @@ pub(super) fn show_details(s: &mut Session, p: &Json) -> Result<Json> {
 /// The message Show Details gives while Enable show details is off.
 const SHOW_DETAILS_OFF: &str = "Show Details is turned off for this PivotTable.";
 
-/// PivotTable Options: Enable show details (Data). Changes only the option; the report is not
-/// refreshed. Without params it returns the current setting.
+/// PivotTable Options: Layout & Format (grand totals, field headers) and Data (Enable show
+/// details). The layout keys are `pivot.layout`'s; the report is refreshed only when one of them
+/// changes. Without any option it returns the current settings and asks the window for the
+/// PivotTable Options dialog.
 pub(super) fn options(s: &mut Session, p: &Json) -> Result<Json> {
+    const LAYOUT_KEYS: [&str; 3] = ["grandTotalsRows", "grandTotalsCols", "showHeaders"];
     let (si, pi) = find_pivot(s, p)?;
     let enable = bool_param(p, "enableShowDetails");
     if p.get("enableShowDetails").is_some_and(|v| !v.is_null()) && enable.is_none() {
         return Err(bad("pivot.options", "`enableShowDetails` must be true or false"));
     }
+    for k in LAYOUT_KEYS {
+        if p.get(k).is_some_and(|v| !v.is_null() && !v.is_boolean()) {
+            return Err(bad("pivot.options", format!("`{k}` must be true or false")));
+        }
+    }
     let current = |s: &Session| -> Result<Json> {
         let pt = s.doc()?.wb.sheet(si).and_then(|sh| sh.pivots.get(pi)).ok_or_else(|| other("There's no such PivotTable."))?;
-        Ok(json!({"enableShowDetails": pt.enable_show_details}))
+        Ok(json!({
+            "pivot": pt.name,
+            "enableShowDetails": pt.enable_show_details,
+            "grandTotalsRows": pt.grand_totals_rows,
+            "grandTotalsCols": pt.grand_totals_cols,
+            "showHeaders": pt.show_headers,
+        }))
     };
-    let Some(on) = enable else { return current(s) };
-    if current(s)?["enableShowDetails"] == json!(on) {
-        return current(s);
+    let wanted_layout = LAYOUT_KEYS.iter().any(|k| bool_param(p, k).is_some());
+    if enable.is_none() && !wanted_layout {
+        let now = current(s)?;
+        s.ui_requests.push(crate::UiRequest::Dialog("pivotOptions".into(), now.clone()));
+        return Ok(now);
     }
-    edit(s, |cx| {
-        let pt = cx.sheet_mut(si)?.pivots.get_mut(pi).ok_or_else(|| other("There's no such PivotTable."))?;
-        pt.enable_show_details = on;
-        Ok(json!({"enableShowDetails": on}))
-    })
+    if wanted_layout {
+        let mut q = serde_json::Map::new();
+        q.insert("pivot".into(), current(s)?["pivot"].clone());
+        for k in LAYOUT_KEYS {
+            if let Some(v) = bool_param(p, k) {
+                q.insert(k.into(), json!(v));
+            }
+        }
+        super::layout::layout(s, &Json::Object(q))?;
+    }
+    if let Some(on) = enable
+        && current(s)?["enableShowDetails"] != json!(on)
+    {
+        edit(s, |cx| {
+            let pt = cx.sheet_mut(si)?.pivots.get_mut(pi).ok_or_else(|| other("There's no such PivotTable."))?;
+            pt.enable_show_details = on;
+            Ok(json!({}))
+        })?;
+    }
+    current(s)
 }
 
 pub(super) fn summarize_table(s: &mut Session, p: &Json) -> Result<Json> {

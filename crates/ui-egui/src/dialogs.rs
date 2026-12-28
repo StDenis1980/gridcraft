@@ -119,6 +119,30 @@ struct RefPick {
     applies_to: String,
 }
 
+/// PivotTable Options. The request carries the PivotTable's name and its current settings; OK
+/// sends them all back to `pivot.options`, which sets the ones that changed.
+fn pivot_options_form(params: &Json) -> Dialog {
+    use Field::Check;
+    let mut defaults = json!({"enableShowDetails": true, "grandTotalsRows": true, "grandTotalsCols": true, "showHeaders": true});
+    for key in ["pivot", "enableShowDetails", "grandTotalsRows", "grandTotalsCols", "showHeaders"] {
+        if let Some(v) = params.get(key).filter(|v| !v.is_null()) {
+            defaults[key] = v.clone();
+        }
+    }
+    Dialog::form(
+        "pivotOptions",
+        "PivotTable Options",
+        "pivot.options",
+        vec![
+            Check { key: "grandTotalsRows", label: "Show grand totals for rows" },
+            Check { key: "grandTotalsCols", label: "Show grand totals for columns" },
+            Check { key: "showHeaders", label: "Display field captions and filter drop-downs" },
+            Check { key: "enableShowDetails", label: "Enable show details" },
+        ],
+        defaults,
+    )
+}
+
 impl Dialog {
     pub fn name(&self) -> &str {
         &self.name
@@ -927,6 +951,7 @@ impl Dialog {
                     json!({"summaryBelow": below, "summaryRight": right}),
                 )
             }
+            "pivotOptions" => pivot_options_form(&params),
             "zoom" => {
                 // The current zoom is pre-selected (Custom when it matches no preset). Fit
                 // selection needs the grid's size, so it is captured here for `view.zoomToSelection`.

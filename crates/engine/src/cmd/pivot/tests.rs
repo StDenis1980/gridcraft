@@ -2360,6 +2360,28 @@ fn enable_show_details_off_stops_show_details() {
     assert_eq!(s.execute("pivot.showDetails", json!({"cell": "B5"})).unwrap()["records"], 2);
 }
 
+/// PivotTable Options sets grand totals and field headers together with Enable show details, in
+/// one undo step; with nothing to set it only reads them and asks the window for its dialog.
+#[test]
+fn pivot_options_set_the_layout_options_and_open_the_dialog_when_empty() {
+    let mut s = sales();
+    s.execute("insert.pivotTable", json!({"rows": ["Region"], "columns": ["Product"], "values": ["Sales"]})).unwrap();
+    s.take_ui_requests();
+    let now = s.execute("pivot.options", json!({})).unwrap();
+    assert_eq!((now["grandTotalsRows"].clone(), now["grandTotalsCols"].clone(), now["showHeaders"].clone()), (json!(true), json!(true), json!(true)));
+    assert!(s.take_ui_requests().iter().any(|r| matches!(r, crate::UiRequest::Dialog(n, p) if n == "pivotOptions" && p["pivot"] == now["pivot"])));
+    let before = s.doc().unwrap().revision;
+    let r = s.execute("pivot.options", json!({"grandTotalsRows": false, "grandTotalsCols": false, "enableShowDetails": false})).unwrap();
+    assert_eq!(
+        (r["grandTotalsRows"].clone(), r["grandTotalsCols"].clone(), r["enableShowDetails"].clone()),
+        (json!(false), json!(false), json!(false))
+    );
+    assert!(!pt(&s).grand_totals_rows && !pt(&s).grand_totals_cols && !pt(&s).enable_show_details);
+    assert!(s.take_ui_requests().is_empty(), "setting options opens no dialog");
+    assert!(s.doc().unwrap().revision > before);
+    assert!(s.execute("pivot.options", json!({"showHeaders": "yes"})).is_err());
+}
+
 #[test]
 fn enable_show_details_off_is_reported_before_an_out_of_date_report() {
     let mut s = sales();
