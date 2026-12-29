@@ -53,6 +53,8 @@ pub struct AssistUi {
     consent_for: Option<Ask>,
     /// Focus the prompt on the next frame.
     focus: bool,
+    /// The selection the prompt's chip was made for.
+    chip_for: String,
 }
 
 impl AssistUi {
@@ -104,6 +106,9 @@ pub fn toggle(app: &mut SheetApp) -> bool {
     }
     app.assist.open = !app.assist.open;
     app.assist.focus = app.assist.open;
+    if app.assist.open {
+        app.assist.panel.prompt.focus();
+    }
     true
 }
 
@@ -117,6 +122,18 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
     let lang = i18n::current(&ctx);
     let tr = move |s: &str| lang.tr(s).to_string();
     let look = look(&tr, &t);
+
+    // The selection is the context chip: what the person sees is what is sent (the cells
+    // themselves are read by the assistant's tools).
+    if let Some(d) = app.session.active() {
+        let sheet = d.wb.active().map(|s| s.name.clone()).unwrap_or_default();
+        let place = format!("{sheet}!{}", d.selection.a1());
+        if place != app.assist.chip_for {
+            let label = look.t1("Selection: {}", &place);
+            app.assist.panel.prompt.chips = vec![craft_assist::Chip { label, text: format!("The selected cells are {place}.") }];
+            app.assist.chip_for = place;
+        }
+    }
 
     // Poll the running request; small edits the person chose to apply at once land here.
     let mut update = None;
@@ -139,7 +156,7 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
 
     let mut action = None;
     let mut consent = None;
-    egui::Panel::right("assist_panel").default_size(320.0).resizable(true).frame(egui::Frame::NONE.fill(t.ribbon).inner_margin(10)).show(ui, |ui| {
+    egui::Panel::right("assist_panel").default_size(360.0).resizable(true).frame(egui::Frame::NONE.fill(t.ribbon).inner_margin(10)).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(look.t("Assistant")).font(theme::ui_bold(15.0)));
             ui.label(egui::RichText::new(look.t("experimental")).small().color(t.text_dim));
@@ -222,7 +239,8 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
 }
 
 fn start(app: &mut SheetApp, look: &Look<'_>, ask: Ask) {
-    app.assist.panel.push_ask(&ask);
+    // The panel recorded the request itself; the next frame makes the selection chip again.
+    app.assist.chip_for.clear();
     let prefix = look.t("Assistant");
     let Some(driver) = app.assist.driver.as_mut() else { return };
     let assistant = app.assist.assistant.get_or_insert_with(|| make_assistant(AssistSettings::default()));

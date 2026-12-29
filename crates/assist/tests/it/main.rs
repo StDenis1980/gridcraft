@@ -146,3 +146,13 @@ mod window {
         assert_eq!(with.run("ui.assistant", json!({})).unwrap()["open"], json!(false), "the same command closes it");
     }
 }
+
+#[test]
+fn a_window_or_doc_id_from_the_model_does_not_miss_the_copy() {
+    let mut s = session();
+    let mut draft = Open(&mut s).draft().unwrap();
+    let r = draft.call("read_range", &json!({"range": "A1:A2", "window": 0, "doc": 0}));
+    assert!(r["isError"].is_null() || r["isError"] == json!(false), "{r}");
+    let defs = draft.list();
+    assert!(defs.iter().all(|d| d["inputSchema"]["properties"].get("window").is_none()), "the copy's ids are not offered");
+}

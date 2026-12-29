@@ -141,6 +141,14 @@ impl Tools for Draft {
 
     fn list(&mut self) -> Vec<Value> {
         let mut defs = tool_definitions();
+        // One workbook, one window: the copy's ids are not the open window's, so the model is not
+        // offered them (and a `window`/`doc` it sends anyway is dropped in `call`).
+        for d in &mut defs {
+            if let Some(props) = d["inputSchema"]["properties"].as_object_mut() {
+                props.remove("window");
+                props.remove("doc");
+            }
+        }
         defs.push(tool(
             "read_selection",
             "Read selection",
@@ -156,7 +164,14 @@ impl Tools for Draft {
         match name {
             "read_selection" => self.read_selection(),
             n if HIDDEN_TOOLS.contains(&n) => text_result("This action is not available to the assistant.", true),
-            n => call_tool(&mut self.backend, n, args).to_value(),
+            n => {
+                let mut args = args.clone();
+                if let Some(o) = args.as_object_mut() {
+                    o.remove("window");
+                    o.remove("doc");
+                }
+                call_tool(&mut self.backend, n, &args).to_value()
+            }
         }
     }
 }
