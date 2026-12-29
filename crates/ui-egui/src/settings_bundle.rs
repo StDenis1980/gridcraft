@@ -160,6 +160,7 @@ mod tests {
             "statusBar",
             "systemTheme",
             "tintaLook",
+            "useGetPivotData",
         ];
         let reviewed_prefs = [
             "accountingSymbolPosition",

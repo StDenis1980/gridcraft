@@ -173,6 +173,9 @@ pub struct UiState {
     /// (File ▸ Options ▸ Formulas). Only the names: the separators still follow the language's
     /// region. A preference: files always store the English names.
     pub english_function_names: bool,
+    /// Clicking a PivotTable value while typing a formula inserts a GETPIVOTDATA call instead of
+    /// the cell's address (File ▸ Options ▸ Formulas); on, as in Excel.
+    pub use_get_pivot_data: bool,
     /// Interface size in percent on top of the desktop's scale (100 = Auto), applied as egui's
     /// zoom factor so the ribbon, menus, dialogs and grid grow together. Kept within
     /// [`INTERFACE_SCALE_MIN`]..=[`INTERFACE_SCALE_MAX`]; a malformed saved value reads as 100.
@@ -216,6 +219,7 @@ impl Default for UiState {
             keytip_invoke_next: None,
             language: i18n::Language::En,
             english_function_names: false,
+            use_get_pivot_data: true,
             interface_scale: 100,
         }
     }

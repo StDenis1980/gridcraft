@@ -312,6 +312,11 @@ pub fn handle(app: &mut SheetApp, ctx: &egui::Context, method: &str, p: &Json) -
                 ("options.highlightActiveRow", "Highlight the active cell's row", "{on?: bool} (toggles without it) → {on}"),
                 ("options.englishFunctionNames", "Use English function names", "{on?: bool} (toggles without it) → {on}"),
                 (
+                    "options.getPivotData",
+                    "Use GetPivotData functions for PivotTable references",
+                    "{on?: bool} (toggles without it) → {on}; off: clicking a PivotTable cell in a formula inserts its address",
+                ),
+                (
                     "options.agents",
                     "Agents",
                     "{controlPort?: int, readRoot?: string, writeRoot?: string, whenAppClosed?: launch|headless|error} saves those settings → {settings, status, allowed, mcpFlag}",

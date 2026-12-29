@@ -935,6 +935,17 @@ impl Workbook {
         self.sheet(self.active_sheet())
     }
     /// A fresh sheet name `SheetN` not in use.
+    /// Puts every sheet that is still on the built-in Letter on the region's paper (a new or
+    /// sample workbook; a file's own paper is never touched).
+    pub fn set_default_paper(&mut self) {
+        let paper = crate::paper::default_for_region(self.region.tag);
+        for sh in &mut self.sheets {
+            if sh.print.paper == "Letter" {
+                std::sync::Arc::make_mut(sh).print.paper = paper.into();
+            }
+        }
+    }
+
     pub fn next_sheet_name(&self) -> String {
         (1..).map(|n| format!("Sheet{n}")).find(|n| self.sheet_index(n).is_none()).unwrap_or_else(|| "Sheet".into())
     }

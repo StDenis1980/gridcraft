@@ -349,6 +349,10 @@ impl SheetApp {
                 self.ui.english_function_names = p.get("on").and_then(Json::as_bool).unwrap_or(!self.ui.english_function_names);
                 Ok(json!({"on": self.ui.english_function_names}))
             }
+            "options.getPivotData" => {
+                self.ui.use_get_pivot_data = p.get("on").and_then(Json::as_bool).unwrap_or(!self.ui.use_get_pivot_data);
+                Ok(json!({"on": self.ui.use_get_pivot_data}))
+            }
             "view.interfaceScale" => {
                 // `{"percent": 125}` or `{"percent": "auto"}`; out-of-range values are clamped.
                 let percent = match p.get("percent") {
@@ -569,6 +573,11 @@ impl SheetApp {
                     }
                 } else {
                     self.open_dialog("open", json!({}));
+                }
+            }
+            "openTemplate" => {
+                if let Some(path) = self.services.pick_template.as_ref().and_then(|pick| pick()) {
+                    self.run_or_alert("file.newFromTemplate", json!({"path": path}));
                 }
             }
             "saveAs" => {

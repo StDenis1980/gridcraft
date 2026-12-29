@@ -1319,6 +1319,33 @@ fn calculated_field_errors() {
 }
 
 #[test]
+fn the_generated_getpivotdata_formula_reads_back_the_cell_it_was_made_for() {
+    let mut s = sales();
+    s.execute("insert.pivotTable", json!({"rows": ["Region"], "columns": ["Product"], "values": ["Sales"]})).unwrap();
+    let report = pt(&s).last_range.unwrap();
+    let (mut made, mut refused) = (0, 0);
+    for row in report.start.row..=report.end.row {
+        for col in report.start.col..=report.end.col {
+            let at = gridcraft_core::CellRef::new(row, col);
+            let shown = val(&s, &at.a1());
+            match s.execute("pivot.getPivotDataFormula", json!({"cell": at.a1()})) {
+                Ok(r) => {
+                    let f = r["formula"].as_str().unwrap().to_string();
+                    assert!(f.starts_with("GETPIVOTDATA(") && !f.starts_with('='), "{f}");
+                    s.execute("cell.set", json!({"cell": "H20", "input": format!("={f}")})).unwrap();
+                    assert_eq!(val(&s, "H20"), shown, "{f} for {}", at.a1());
+                    made += 1;
+                }
+                Err(_) => refused += 1,
+            }
+        }
+    }
+    assert!(made >= 9, "every value, subtotal and the grand total gets one ({made})");
+    assert!(refused >= 4, "headers and labels get none ({refused})");
+    assert!(s.execute("pivot.getPivotDataFormula", json!({"cell": "J30"})).is_err(), "outside the report");
+}
+
+#[test]
 fn getpivotdata_reads_the_report() {
     let mut s = sales();
     s.execute("insert.pivotTable", json!({"rows": ["Region"], "columns": ["Product"], "values": ["Sales"]})).unwrap();
@@ -2358,6 +2385,28 @@ fn enable_show_details_off_stops_show_details() {
     s.execute("edit.undo", json!({})).unwrap();
     assert!(pt(&s).enable_show_details);
     assert_eq!(s.execute("pivot.showDetails", json!({"cell": "B5"})).unwrap()["records"], 2);
+}
+
+/// PivotTable Options sets grand totals and field headers together with Enable show details, in
+/// one undo step; with nothing to set it only reads them and asks the window for its dialog.
+#[test]
+fn pivot_options_set_the_layout_options_and_open_the_dialog_when_empty() {
+    let mut s = sales();
+    s.execute("insert.pivotTable", json!({"rows": ["Region"], "columns": ["Product"], "values": ["Sales"]})).unwrap();
+    s.take_ui_requests();
+    let now = s.execute("pivot.options", json!({})).unwrap();
+    assert_eq!((now["grandTotalsRows"].clone(), now["grandTotalsCols"].clone(), now["showHeaders"].clone()), (json!(true), json!(true), json!(true)));
+    assert!(s.take_ui_requests().iter().any(|r| matches!(r, crate::UiRequest::Dialog(n, p) if n == "pivotOptions" && p["pivot"] == now["pivot"])));
+    let before = s.doc().unwrap().revision;
+    let r = s.execute("pivot.options", json!({"grandTotalsRows": false, "grandTotalsCols": false, "enableShowDetails": false})).unwrap();
+    assert_eq!(
+        (r["grandTotalsRows"].clone(), r["grandTotalsCols"].clone(), r["enableShowDetails"].clone()),
+        (json!(false), json!(false), json!(false))
+    );
+    assert!(!pt(&s).grand_totals_rows && !pt(&s).grand_totals_cols && !pt(&s).enable_show_details);
+    assert!(s.take_ui_requests().is_empty(), "setting options opens no dialog");
+    assert!(s.doc().unwrap().revision > before);
+    assert!(s.execute("pivot.options", json!({"showHeaders": "yes"})).is_err());
 }
 
 #[test]

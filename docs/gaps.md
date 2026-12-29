@@ -123,11 +123,12 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
 
 ### 8. PivotTables: no slicers, calculated items, PivotCharts; unverified in Excel (F)
 - **Evidence:** `parity-checklist.md` missing `insert.slicer`, `insert.timeline`,
-  `insert.pivotChart`, `table.insertSlicer`; calculated items and Generate GetPivotData missing (calculated fields,
+  `insert.pivotChart`, `table.insertSlicer`; calculated items missing (clicking a value, subtotal or grand total cell of a PivotTable while typing a formula inserts its GETPIVOTDATA call (File › Options › Formulas › "Use GetPivotData functions for PivotTable references" turns it off; `options.getPivotData`; the choice is in the settings export), and `pivot.getPivotDataFormula` returns it; calculated fields,
   values on rows and GETPIVOTDATA done). Show Details (double-click a value, subtotal or grand total cell) lists
   its source records on a new sheet. The "Enable show details" option (`pivot.options`
-  `enableShowDetails`, saved as `enableDrill`) turns it off; it has no PivotTable Options dialog
-  yet (command only). Refreshing a file's pivot keeps its sort-by-value, captions, item order and layout settings; Excel's order among items with equal sort values is not reproduced.
+  `enableShowDetails`, saved as `enableDrill`) turns it off; PivotTable Options (the ribbon button,
+  or `pivot.options` with no settings) opens a small dialog with it, the grand totals and the field
+  captions; the dialog has no name, layout, update or printing options yet. Refreshing a file's pivot keeps its sort-by-value, captions, item order and layout settings; Excel's order among items with equal sort values is not reproduced.
 - **Impact:** pivots are the analyst's main tool.
 - **Estimate:** 20–30 h for beta (25–40 h full).
 
@@ -173,7 +174,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
   Margins are dragged on the rulers (#792). Normal view shows dashed page breaks after Page Break Preview or with File › Options › Show page breaks (#2474). Remaining: pictures in headers/footers, Different First Page / Odd & Even pages. Desktop now submits directly through craft-print with printer choice, copies, duplex and grayscale; browser printing stays available. Print Selection landed (File › Print › Settings); Set Print Area is in Page Layout. Page ranges (Pages … to …) are in File › Print and Export › Create PDF (#3016). Driver tray/options UI remains. **Estimate:** 5–10 h.
 
 ### 15. Remaining functions and an oracle suite (F)
-- 9 missing, 9 stubs; no Excel-computed oracle corpus; #137, #138. **Estimate:** 15–25 h.
+- 9 missing, 8 stubs; no Excel-computed oracle corpus; #137, #138. **Estimate:** 15–25 h.
   [function-parity.md](function-parity.md)
 
 ### 16. Collaboration and review (F)
@@ -192,7 +193,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
   [ui-parity.md](ui-parity.md#accessibility)
 
 ### 19. XLSB/ODS beyond values; minor formats (FF)
-- XLSB and ODS import values only, no write; no `.prn`, `.dif` or XML Spreadsheet 2003; `.slk` imports values, formulas, number formats and widths. CSV writes displayed values. `.xltx`/`.xltm` save with their template content types, but “new from template” is missing.
+- XLSB and ODS import values only, no write; no `.prn` or `.dif`; XML Spreadsheet 2003 (`.xml`) imports values, merges, column widths, number formats, bold and fills (formulas stay as their results); `.slk` imports values, formulas, number formats and widths. CSV writes displayed values. `.xltx`/`.xltm` save with their template content types; File › New › Browse for a template (`file.newFromTemplate`) opens one as a new untitled workbook (`Budget1.xlsx`) that Save never writes back to the template.
   **Estimate:** 15–23 h.
 
 ### 20. Multiple windows; pen pressure (H)

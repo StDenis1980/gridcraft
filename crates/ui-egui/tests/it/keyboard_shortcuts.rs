@@ -702,3 +702,12 @@ fn ctrl_tab_walks_the_sheets_like_browser_tabs() {
     key(&mut h, Key::Tab, Modifiers::NONE);
     assert_eq!(active(&h), 0);
 }
+
+#[test]
+fn f4_repeats_the_last_change_on_the_new_selection_outside_editing() {
+    let mut h = harness(book("A1"));
+    h.state_mut().run("home.bold", json!({"range": "A1"})).unwrap();
+    key(&mut h, Key::ArrowRight, Modifiers::NONE);
+    key(&mut h, Key::F4, Modifiers::NONE);
+    assert!(style(&h, "B1").font.bold, "F4 made the cell the selection moved to bold");
+}

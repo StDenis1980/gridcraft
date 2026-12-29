@@ -122,6 +122,10 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                         app.run_or_alert(id, json!({}));
                     }
                 }
+                let repeat = app.session.can_repeat();
+                if ui.add_enabled(repeat, egui::Button::new(app.ui.language.tr("Repeat"))).clicked() {
+                    app.run_or_alert("edit.repeat", json!({}));
+                }
                 if ui.button("Print…").clicked() {
                     app.print_now(json!({}));
                 }

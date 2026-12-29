@@ -78,6 +78,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!(noundo "edit.goTo", "Go To…", ["Home", "Editing", "Find & Select"], Some("Ctrl+G"), "{reference: \"B5\" | \"Sheet2!A1:C3\" | name | \"Sheet2!Name\" | \"B14:C22,F19:G30\" | \"Price, Type\", record?: bool} (record: keep a reference without names among the recent ones) or {list: true} → {names, recent}", has_doc, go_to),
         cmd!(noundo "edit.goToSpecial", "Go To Special…", ["Home", "Editing", "Find & Select"], None, "{kind: blanks|constants|formulas|comments|lastCell|currentRegion|currentArray|visible|conditionalFormats|dataValidation|errors|numbers|text, valueTypes?: [numbers|text|logicals|errors]} (valueTypes applies to constants and formulas. Omit it or list all four for all results. An empty array matches nothing. Null counts as omitted.)", has_doc, go_to_special),
         cmd!(noundo "edit.undo", "Undo", ["Edit"], Some("Cmd+Z"), "{steps?: 1}", can_undo, undo),
+        cmd!(noundo "edit.repeat", "Repeat", ["Edit"], None, "{} runs the last command that changed the workbook again on the current selection (a `range` or `cell` it was given becomes the selection)", can_repeat, repeat),
         cmd!(noundo "edit.redo", "Redo", ["Edit"], Some("Cmd+Y"), "{steps?: 1}", can_redo, redo),
         cmd!(noundo "edit.copy", "Copy", ["Home", "Clipboard"], Some("Cmd+C"), "{range?, html?: bool} → {range, text, html?} (html: a styled HTML table, only when requested and small enough)", has_doc, copy),
         cmd!(query "edit.copyMarkdown", "Copy as Markdown Table", ["Home", "Clipboard"], None, "{range?} → {range, text} (one range, first visible row is the header)", has_doc, copy_markdown),
@@ -191,6 +192,27 @@ fn coalesce(cells: &[CellRef]) -> Vec<RangeRef> {
 }
 
 // ---------------------------------------------------------------- history
+
+fn can_repeat(s: &Session) -> std::result::Result<(), String> {
+    has_doc(s)?;
+    s.last_repeat.as_ref().map(|_| ()).ok_or_else(|| "Nothing to repeat.".to_string())
+}
+
+/// Edit › Repeat: the last command that changed the workbook, again, on what is selected now.
+fn repeat(s: &mut Session, _p: &Json) -> Result<Json> {
+    let (id, mut params) = s.last_repeat.clone().ok_or_else(|| EngineError::Disabled("edit.repeat".into(), "Nothing to repeat.".into()))?;
+    let sel = s.doc()?.selection.clone();
+    if let Some(o) = params.as_object_mut() {
+        if o.get("range").is_some_and(Json::is_string) {
+            let areas: Vec<String> = sel.ranges.iter().map(|r| r.a1()).collect();
+            o.insert("range".into(), json!(areas.join(",")));
+        }
+        if o.get("cell").is_some_and(Json::is_string) {
+            o.insert("cell".into(), json!(sel.active.a1()));
+        }
+    }
+    s.execute(&id, params)
+}
 
 /// Restore prior content and selection while keeping the active formula region and save-point identity.
 fn undo(s: &mut Session, p: &Json) -> Result<Json> {
