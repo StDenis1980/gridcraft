@@ -154,7 +154,9 @@ fn region_lists(region: &gridcraft_core::Region) -> Vec<Vec<String>> {
         return Vec::new();
     }
     let owned = |names: &[&str]| names.iter().map(|n| (*n).to_string()).collect::<Vec<String>>();
-    vec![owned(&region.months), owned(&region.months_abbr), owned(&region.weekdays), owned(&region.weekdays_abbr)]
+    // The order of the built-in English lists: abbreviated days, days, abbreviated months, months,
+    // so `mar` is Tuesday in Spanish before it is March, as `Tue` and `Mar` are.
+    vec![owned(&region.weekdays_abbr), owned(&region.weekdays), owned(&region.months_abbr), owned(&region.months)]
 }
 
 /// Built-in custom lists.

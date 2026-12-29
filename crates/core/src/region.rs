@@ -947,26 +947,81 @@ impl Region {
     /// a Spanish workbook (`dd/mm/aaaa`, `#.##0,00`), as the canonical code the formatter reads
     /// (`dd/mm/yyyy`, `#,##0.00`). Quoted text, `[…]` parts and escaped characters stay as typed.
     /// English and the languages whose codes are the canonical ones come back unchanged.
-    pub fn canonical_format_code<'a>(&self, code: &'a str) -> std::borrow::Cow<'a, str> {
+    pub fn canonical_format_code<'a>(&self, code: &str) -> std::borrow::Cow<'a, str> {
         let lang = self.tag.split('-').next().unwrap_or("");
-        // (typed letter, canonical letter) pairs for the day and year codes that differ.
-        let letters: &[(char, char)] = match lang {
-            "es" | "ca" | "gl" | "pt" => &[('a', 'y'), ('A', 'Y')],
-            "fr" => &[('j', 'd'), ('J', 'D'), ('a', 'y'), ('A', 'Y')],
-            "it" => &[('g', 'd'), ('G', 'D'), ('a', 'y'), ('A', 'Y')],
-            "de" => &[('T', 'd'), ('t', 'd'), ('J', 'y'), ('j', 'y')],
-            _ => &[],
+        // The letters this language types for a day code (d, dd, ddd, dddd) and a year code (yy, yyyy).
+        let (day, year): (&[char], &[char]) = match lang {
+            "es" | "ca" | "gl" | "pt" => (&[], &['a', 'A']),
+            "fr" => (&['j', 'J'], &['a', 'A']),
+            "it" => (&['g', 'G'], &['a', 'A']),
+            "de" => (&['t', 'T'], &['j', 'J']),
+            _ => (&[], &[]),
         };
         let swap_numbers = self.decimal == ',';
-        if letters.is_empty() && !swap_numbers {
-            return code.into();
+        if day.is_empty() && year.is_empty() && !swap_numbers {
+            return code.to_string().into();
         }
-        let mut mapped = String::with_capacity(code.len());
-        let mut protected = Vec::with_capacity(code.len());
-        let (mut quoted, mut bracketed, mut skip) = (false, false, false);
-        for c in code.chars() {
-            let keep = quoted || bracketed || skip;
-            protected.push(keep);
+        let chars: Vec<char> = code.chars().collect();
+        let protected = protected_marks(&chars);
+        let mut mapped: Vec<char> = chars.clone();
+        // Only a whole word made of one repeated letter is a date code, so `General`, `AM/PM` and
+        // `A/P` keep their letters.
+        let mut i = 0;
+        while i < chars.len() {
+            if protected[i] || !chars[i].is_alphabetic() {
+                i += 1;
+                continue;
+            }
+            let mut j = i;
+            while j < chars.len() && !protected[j] && chars[j].is_alphabetic() {
+                j += 1;
+            }
+            let len = j - i;
+            let c = chars[i];
+            if chars[i..j].iter().all(|x| *x == c) {
+                if day.contains(&c) && len <= 4 {
+                    mapped[i..j].fill('d');
+                } else if year.contains(&c) && (len == 2 || len == 4) {
+                    mapped[i..j].fill('y');
+                }
+            }
+            i = j;
+        }
+        let is_date = mapped.iter().zip(&protected).any(|(c, keep)| !keep && matches!(c, 'd' | 'D' | 'y' | 'Y' | 'h' | 'H' | 's' | 'S'));
+        if swap_numbers && !is_date {
+            let group_dot = self.group == '.';
+            let group_space = is_space_like(self.group);
+            for k in 0..mapped.len() {
+                if protected[k] {
+                    continue;
+                }
+                let between_digits =
+                    k > 0 && matches!(mapped[k - 1], '#' | '0' | '?') && mapped.get(k + 1).is_some_and(|n| matches!(n, '#' | '0' | '?'));
+                mapped[k] = match mapped[k] {
+                    ',' => '.',
+                    '.' if group_dot => ',',
+                    c if group_space && is_space_like(c) && between_digits => ',',
+                    c => c,
+                };
+            }
+        }
+        mapped.into_iter().collect::<String>().into()
+    }
+
+    /// True when the short time uses a 12-hour clock.
+    pub fn is_12_hour(&self) -> bool {
+        self.short_time.contains("AM/PM")
+    }
+}
+
+/// Which characters of a format code are quoted text, `[…]` parts, escapes or the markers
+/// themselves, which a translation of the code must leave as typed.
+fn protected_marks(chars: &[char]) -> Vec<bool> {
+    let (mut quoted, mut bracketed, mut skip) = (false, false, false);
+    chars
+        .iter()
+        .map(|&c| {
+            let keep = quoted || bracketed || skip || matches!(c, '"' | '[' | ']' | '\\' | '_' | '*');
             if skip {
                 skip = false;
             } else if quoted {
@@ -981,30 +1036,9 @@ impl Region {
                     _ => {}
                 }
             }
-            let markup = matches!(c, '"' | '[' | ']' | '\\' | '_' | '*');
-            mapped.push(if keep || markup { c } else { letters.iter().find(|l| l.0 == c).map_or(c, |l| l.1) });
-        }
-        let is_date = mapped.chars().zip(&protected).any(|(c, keep)| !keep && matches!(c, 'd' | 'D' | 'y' | 'Y' | 'h' | 'H' | 's' | 'S'));
-        if !swap_numbers || is_date {
-            return mapped.into();
-        }
-        let group_dot = self.group == '.';
-        mapped
-            .chars()
-            .zip(&protected)
-            .map(|(c, keep)| match c {
-                ',' if !keep => '.',
-                '.' if !keep && group_dot => ',',
-                c => c,
-            })
-            .collect::<String>()
-            .into()
-    }
-
-    /// True when the short time uses a 12-hour clock.
-    pub fn is_12_hour(&self) -> bool {
-        self.short_time.contains("AM/PM")
-    }
+            keep
+        })
+        .collect()
 }
 
 fn is_space_like(c: char) -> bool {
@@ -1029,6 +1063,17 @@ mod tests {
         assert_eq!(lookup("de-DE").canonical_format_code("TT.MM.JJJJ"), "dd.MM.yyyy");
         assert_eq!(lookup("fr-FR").canonical_format_code("jj/mm/aaaa"), "dd/mm/yyyy");
         assert_eq!(lookup("en-US").canonical_format_code("dd/mm/aaaa"), "dd/mm/aaaa");
+        // Words and AM/PM are not date codes.
+        for code in ["es-ES", "ca-ES", "it-IT", "fr-FR", "pt-PT"] {
+            let r = lookup(code);
+            assert_eq!(r.canonical_format_code("General"), "General", "{code}");
+            assert_eq!(r.canonical_format_code("hh:mm AM/PM"), "hh:mm AM/PM", "{code}");
+            assert_eq!(r.canonical_format_code("h:mm A/P"), "h:mm A/P", "{code}");
+        }
+        assert_eq!(lookup("it-IT").canonical_format_code("gg/mm/aaaa"), "dd/mm/yyyy");
+        assert_eq!(lookup("fr-FR").canonical_format_code("jjj jj/mm/aa"), "ddd dd/mm/yy");
+        assert_eq!(lookup("fr-FR").canonical_format_code("# ##0,00"), "#,##0.00");
+        assert_eq!(lookup("uk-UA").canonical_format_code("# ##0,00"), "#,##0.00");
     }
 
     #[test]

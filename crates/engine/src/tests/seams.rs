@@ -1402,3 +1402,22 @@ fn text_function_reads_and_writes_in_the_regions_notation() {
     let shown = |r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display();
     assert_eq!((shown(0).as_str(), shown(1).as_str(), shown(2).as_str()), ("09/12/2025", "1.234,50", "diciembre"));
 }
+
+/// Words and AM/PM in a TEXT format keep their letters in languages whose year code is `a`.
+#[test]
+fn text_function_keeps_general_and_am_pm_in_spanish_and_italian() {
+    for region in ["es-ES", "it-IT"] {
+        let mut s = Session::new();
+        s.prefs.region = region.into();
+        s.execute("file.new", json!({})).unwrap();
+        set(&mut s, "A1", r#"=TEXT(12.5,"General")"#);
+        set(&mut s, "A2", r#"=TEXT(0.75,"hh:mm AM/PM")"#);
+        set(&mut s, "A3", "mar");
+        s.execute("edit.fillSeries", json!({"range": "A3:A4", "type": "autofill"})).unwrap();
+        let wb = &s.doc().unwrap().wb;
+        let shown = |r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display();
+        assert_eq!(shown(0), "12,5", "{region}");
+        assert!(shown(1).starts_with("06:00") && !shown(1).contains("YM"), "{region}: {}", shown(1));
+        assert_ne!(shown(3).to_lowercase(), "abr", "{region}: `mar` continues the weekdays before the months");
+    }
+}
