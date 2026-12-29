@@ -1367,3 +1367,24 @@ fn new_workbooks_and_sheets_start_on_the_regions_paper() {
     us.execute("file.new", json!({})).unwrap();
     assert_eq!(paper_of(&us, 0), "Letter");
 }
+
+/// AutoFill continues the month and weekday names of the workbook's region, with the capital the
+/// source was typed with.
+#[test]
+fn autofill_continues_regional_weekday_and_month_names() {
+    for (region, first, expected) in [
+        ("es-ES", "Lunes", ["Martes", "Miércoles"]),
+        ("es-ES", "enero", ["febrero", "marzo"]),
+        ("uk-UA", "Січень", ["Лютий", "Березень"]),
+        ("en-US", "Monday", ["Tuesday", "Wednesday"]),
+    ] {
+        let mut s = Session::new();
+        s.prefs.region = region.into();
+        s.execute("file.new", json!({})).unwrap();
+        set(&mut s, "A1", first);
+        s.execute("edit.fillSeries", json!({"range": "A1:A3", "type": "autofill"})).unwrap();
+        let wb = &s.doc().unwrap().wb;
+        let got: Vec<String> = (1..=2).map(|r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display()).collect();
+        assert_eq!(got, expected, "{region} {first}");
+    }
+}
