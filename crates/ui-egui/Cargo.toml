@@ -58,6 +58,10 @@ craft-update = { workspace = true }
 # control server, and the Agents page of File › Options.
 craft-automation = { workspace = true, features = ["agents", "ui"] }
 craft-control = { workspace = true, features = ["agents"] }
+# The built-in assistant's panel and settings; the adapter that edits a copy of the workbook is
+# `gridcraft-assist`, which the app hands in (this crate sits below it).
+craft-assist = { workspace = true, features = ["keyring"] }
+craft-assist-ui = { workspace = true }
 # The desktop's preferred language for the first-run interface language.
 sys-locale = { workspace = true }
 

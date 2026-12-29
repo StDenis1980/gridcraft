@@ -148,6 +148,8 @@ fn save_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
         app.toggle_autosave();
     }
     #[cfg(not(target_arch = "wasm32"))]
+    crate::assist::options_section(app, ui);
+    #[cfg(not(target_arch = "wasm32"))]
     agents_options(app, ui, lang);
 }
 

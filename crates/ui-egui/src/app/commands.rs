@@ -401,6 +401,14 @@ impl SheetApp {
                 self.tinta_share.request();
                 Ok(json!({"url": crate::tinta_share::URL}))
             }
+            "ui.assistant" => {
+                // Tinta Office: the built-in assistant's panel (experimental, off until turned on in Options).
+                #[cfg(not(target_arch = "wasm32"))]
+                if crate::assist::toggle(self) {
+                    return Some(Ok(json!({"open": self.assist.open})));
+                }
+                return Some(Err("The built-in assistant is not in this build".into()));
+            }
             "ui.whatsNew" => {
                 // Tinta Office: the What's new window (it opens on the next frame).
                 if !crate::tinta_whats_new::request() {

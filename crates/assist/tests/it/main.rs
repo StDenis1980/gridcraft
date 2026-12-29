@@ -117,3 +117,32 @@ fn a_scripted_request_proposes_a_formula_and_accepting_applies_it() {
     let b1 = doc.wb.active().unwrap().value(gridcraft_engine::core::CellRef::new(0, 1));
     assert!(format!("{b1:?}").contains("42"), "{b1:?}");
 }
+
+mod window {
+    use gridcraft_assist::Driver;
+    use gridcraft_engine::Session;
+    use gridcraft_ui_egui::SheetApp;
+    use serde_json::json;
+
+    fn app() -> SheetApp {
+        let mut session = Session::new();
+        session.new_workbook();
+        SheetApp::new(session, Default::default())
+    }
+
+    #[test]
+    fn the_panel_opens_only_where_the_app_has_an_assistant() {
+        let mut without = app();
+        assert!(without.run("ui.assistant", json!({})).is_err(), "no driver: the command says so");
+        assert!(!without.assist.open);
+
+        let mut with = app();
+        with.assist.driver = Some(Box::new(Driver::default()));
+        assert_eq!(with.run("ui.assistant", json!({})).unwrap()["open"], json!(true));
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| with.ui(ui));
+        out.textures_delta.clear();
+        assert!(with.assist.open, "the panel survives a frame while the assistant is off");
+        assert_eq!(with.run("ui.assistant", json!({})).unwrap()["open"], json!(false), "the same command closes it");
+    }
+}

@@ -17,6 +17,8 @@ pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agents;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod assist;
 pub mod backstage;
 mod border_preview;
 mod capture;
@@ -302,6 +304,9 @@ pub struct SheetApp {
     pub tinta_feedback: tinta_feedback::Feedback,
     /// Tinta Office: File › Share Tinta Office copies the website's link ([`tinta_share`]).
     pub tinta_share: tinta_share::Share,
+    /// The built-in assistant's panel and state ([`assist`]); the app sets its driver.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub assist: assist::AssistUi,
     /// The File tab's Backstage view, when open (UI-only; replaces the ribbon, grid and tabs).
     pub backstage: Option<backstage::Backstage>,
     pub message: Option<(String, String)>,

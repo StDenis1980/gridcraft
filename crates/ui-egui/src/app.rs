@@ -47,6 +47,8 @@ impl SheetApp {
             print_feedback_seen: None,
             tinta_feedback: Default::default(),
             tinta_share: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            assist: Default::default(),
             synthetic: Default::default(),
             ctrl_wheel: false,
             synthetic_pending: false,
@@ -298,6 +300,8 @@ impl SheetApp {
             }
             tabs::sheet_tabs(self, ui);
             pivot_pane::show(self, ui);
+            #[cfg(not(target_arch = "wasm32"))]
+            crate::assist::show(self, ui);
             panes::show(self, ui);
             egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.grid_bg)).show(ui, |ui| {
                 let g0 = now_ms();

@@ -17,13 +17,14 @@
 
 use std::sync::Arc;
 
-use craft_assist::{Change, Policy, Workspace};
+use craft_assist::{AssistError, Change, Policy, Workspace};
 use craft_mcp_server::{Effect, Tools, object, string, text_result, tool};
 use gridcraft_engine::automation::{Automation, CommandAllowlist};
 use gridcraft_engine::draft::{Adopted, diff};
 use gridcraft_engine::model::Workbook;
 use gridcraft_engine::{Session, command_specs};
 use gridcraft_mcp::{Headless, call_tool, tool_definitions};
+use gridcraft_ui_egui::assist::AssistDriver;
 use serde_json::{Value, json};
 
 /// Most cells `read_selection` returns; a bigger selection asks the model to read in parts.
@@ -183,5 +184,69 @@ impl Workspace for Open<'_> {
             Ok(Adopted::Applied | Adopted::Unchanged) => Ok(()),
             Err(e) => Err(e.to_string()),
         }
+    }
+}
+
+/// The window's [`AssistDriver`]: one request at a time, over the open workbook.
+#[derive(Default)]
+pub struct Driver {
+    session: Option<craft_assist::Session<Draft>>,
+}
+
+impl AssistDriver for Driver {
+    fn start(
+        &mut self,
+        session: &mut Session,
+        assistant: &craft_assist::Assistant,
+        ask: &craft_assist::Ask,
+        undo_prefix: &str,
+    ) -> Result<(), AssistError> {
+        let app = craft_assist::AppInfo { name: gridcraft_engine::brand::NAME.to_string(), language: "the interface language".to_string() };
+        self.session = Some(craft_assist::Session::start(assistant, &mut Open(session), app, policy(), ask, undo_prefix)?);
+        Ok(())
+    }
+
+    fn poll(&mut self, session: &mut Session) -> craft_assist::Update {
+        match self.session.as_mut() {
+            Some(s) => s.poll(&mut Open(session), &|changes| changes.len() <= 1),
+            None => craft_assist::Update::Working,
+        }
+    }
+
+    fn status(&self) -> Option<&craft_assist::Status> {
+        self.session.as_ref().map(|s| s.status())
+    }
+
+    fn proposal(&self) -> Option<(&str, &[Change])> {
+        self.session.as_ref().and_then(|s| s.proposal()).map(|p| (p.reply.as_str(), p.changes.as_slice()))
+    }
+
+    fn answer(&mut self, allow: bool) {
+        if let Some(s) = self.session.as_mut() {
+            s.answer(allow);
+        }
+    }
+
+    fn stop(&mut self) {
+        if let Some(s) = self.session.as_mut() {
+            s.stop();
+        }
+    }
+
+    fn accept(&mut self, session: &mut Session) -> Result<(), AssistError> {
+        match self.session.as_mut() {
+            Some(s) => s.accept(&mut Open(session)),
+            None => Ok(()),
+        }
+    }
+
+    fn reject(&mut self) {
+        if let Some(s) = self.session.as_mut() {
+            s.reject();
+        }
+    }
+
+    fn refine(&mut self, prompt: &str) -> bool {
+        self.session.as_mut().is_some_and(|s| s.refine(prompt))
     }
 }

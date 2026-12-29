@@ -220,6 +220,8 @@ fn lookup_platform_letters(ctx: LookupContext) -> Option<Shortcut> {
         L if ctrl && mac => Shortcut::Dialog("defineName", json!({})),
         // Ctrl+Shift+U (Control+Shift+U in Excel for Mac) expands or collapses the formula bar.
         U if ctrl && s => run("view.expandFormulaBar"),
+        // Tinta Office: the built-in assistant (experimental).
+        I if cmd && s => run("ui.assistant"),
         U if ctrl && mac && !s => Shortcut::Edit,
         L if cmd => run("insert.table"),
         E if cmd && mac && !s => run("home.alignCenter"),
