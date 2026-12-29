@@ -943,6 +943,64 @@ impl Region {
         self.months.get(i).copied().unwrap_or("")
     }
 
+    /// A number format typed in this region's own notation, such as the second argument of TEXT in
+    /// a Spanish workbook (`dd/mm/aaaa`, `#.##0,00`), as the canonical code the formatter reads
+    /// (`dd/mm/yyyy`, `#,##0.00`). Quoted text, `[…]` parts and escaped characters stay as typed.
+    /// English and the languages whose codes are the canonical ones come back unchanged.
+    pub fn canonical_format_code<'a>(&self, code: &'a str) -> std::borrow::Cow<'a, str> {
+        let lang = self.tag.split('-').next().unwrap_or("");
+        // (typed letter, canonical letter) pairs for the day and year codes that differ.
+        let letters: &[(char, char)] = match lang {
+            "es" | "ca" | "gl" | "pt" => &[('a', 'y'), ('A', 'Y')],
+            "fr" => &[('j', 'd'), ('J', 'D'), ('a', 'y'), ('A', 'Y')],
+            "it" => &[('g', 'd'), ('G', 'D'), ('a', 'y'), ('A', 'Y')],
+            "de" => &[('T', 'd'), ('t', 'd'), ('J', 'y'), ('j', 'y')],
+            _ => &[],
+        };
+        let swap_numbers = self.decimal == ',';
+        if letters.is_empty() && !swap_numbers {
+            return code.into();
+        }
+        let mut mapped = String::with_capacity(code.len());
+        let mut protected = Vec::with_capacity(code.len());
+        let (mut quoted, mut bracketed, mut skip) = (false, false, false);
+        for c in code.chars() {
+            let keep = quoted || bracketed || skip;
+            protected.push(keep);
+            if skip {
+                skip = false;
+            } else if quoted {
+                quoted = c != '"';
+            } else if bracketed {
+                bracketed = c != ']';
+            } else {
+                match c {
+                    '"' => quoted = true,
+                    '[' => bracketed = true,
+                    '\\' | '_' | '*' => skip = true,
+                    _ => {}
+                }
+            }
+            let markup = matches!(c, '"' | '[' | ']' | '\\' | '_' | '*');
+            mapped.push(if keep || markup { c } else { letters.iter().find(|l| l.0 == c).map_or(c, |l| l.1) });
+        }
+        let is_date = mapped.chars().zip(&protected).any(|(c, keep)| !keep && matches!(c, 'd' | 'D' | 'y' | 'Y' | 'h' | 'H' | 's' | 'S'));
+        if !swap_numbers || is_date {
+            return mapped.into();
+        }
+        let group_dot = self.group == '.';
+        mapped
+            .chars()
+            .zip(&protected)
+            .map(|(c, keep)| match c {
+                ',' if !keep => '.',
+                '.' if !keep && group_dot => ',',
+                c => c,
+            })
+            .collect::<String>()
+            .into()
+    }
+
     /// True when the short time uses a 12-hour clock.
     pub fn is_12_hour(&self) -> bool {
         self.short_time.contains("AM/PM")
@@ -960,6 +1018,18 @@ fn is_apostrophe_like(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn format_codes_typed_in_a_region_become_canonical() {
+        let es = lookup("es-ES");
+        assert_eq!(es.canonical_format_code("dd/mm/aaaa"), "dd/mm/yyyy");
+        assert_eq!(es.canonical_format_code("#.##0,00"), "#,##0.00");
+        assert_eq!(es.canonical_format_code("0,0\"a\" \"aaaa\""), "0.0\"a\" \"aaaa\"");
+        assert_eq!(es.canonical_format_code("[$-409]dd/mm/aaaa"), "[$-409]dd/mm/yyyy");
+        assert_eq!(lookup("de-DE").canonical_format_code("TT.MM.JJJJ"), "dd.MM.yyyy");
+        assert_eq!(lookup("fr-FR").canonical_format_code("jj/mm/aaaa"), "dd/mm/yyyy");
+        assert_eq!(lookup("en-US").canonical_format_code("dd/mm/aaaa"), "dd/mm/aaaa");
+    }
 
     #[test]
     fn lookup_accepts_system_and_browser_tags() {

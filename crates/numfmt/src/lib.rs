@@ -676,6 +676,12 @@ impl NumberFormat {
 const MAX_CELL_TEXT_CHARS: usize = 32_767;
 
 pub fn text_function(v: &Value, code: &str, sys: DateSystem) -> Result<String, CellError> {
+    text_function_in(v, code, sys, &EN_US)
+}
+
+/// [`text_function`] with the result written in `region`: its separators, month and day names.
+/// `code` is the canonical format code (see `Region::canonical_format_code`).
+pub fn text_function_in(v: &Value, code: &str, sys: DateSystem, region: &Region) -> Result<String, CellError> {
     if code.is_empty() {
         return Ok(String::new());
     }
@@ -702,7 +708,7 @@ pub fn text_function(v: &Value, code: &str, sys: DateSystem) -> Result<String, C
     if !n.is_finite() {
         return Err(CellError::Num);
     }
-    let (f, overflow) = fmt.format_number(n, sys, &EN_US, false);
+    let (f, overflow) = fmt.format_number(n, sys, region, false);
     if overflow { Err(CellError::Value) } else { Ok(f.text) }
 }
 

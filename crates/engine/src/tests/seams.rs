@@ -1388,3 +1388,17 @@ fn autofill_continues_regional_weekday_and_month_names() {
         assert_eq!(got, expected, "{region} {first}");
     }
 }
+
+/// TEXT reads its format in the workbook's region, as Excel does, and writes the result there.
+#[test]
+fn text_function_reads_and_writes_in_the_regions_notation() {
+    let mut s = Session::new();
+    s.prefs.region = "es-ES".into();
+    s.execute("file.new", json!({})).unwrap();
+    set(&mut s, "A1", r#"=TEXT(DATE(2025,12,9),"dd/mm/aaaa")"#);
+    set(&mut s, "A2", r##"=TEXT(1234.5,"#.##0,00")"##);
+    set(&mut s, "A3", r#"=TEXT(DATE(2025,12,9),"mmmm")"#);
+    let wb = &s.doc().unwrap().wb;
+    let shown = |r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display();
+    assert_eq!((shown(0).as_str(), shown(1).as_str(), shown(2).as_str()), ("09/12/2025", "1.234,50", "diciembre"));
+}
