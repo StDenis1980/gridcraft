@@ -142,6 +142,11 @@ pub(super) fn decimate_area(top: Vec<[f32; 2]>, base: Vec<[f32; 2]>, max: usize)
 /// 100,000-point series of three-point runs into millions of points. Past the budget the
 /// remaining runs are drawn through their data points only.
 pub(super) fn draw_runs(ctx: &mut Ctx, pts: &[Option<[f32; 2]>], color: Rgba, width: f32, smooth: Option<Bx>) {
+    draw_runs_dashed(ctx, pts, color, width, false, smooth);
+}
+
+/// `draw_runs`, with the line dashed when `dashed`.
+pub(super) fn draw_runs_dashed(ctx: &mut Ctx, pts: &[Option<[f32; 2]>], color: Rgba, width: f32, dashed: bool, smooth: Option<Bx>) {
     let mut budget = MAX_LINE_PTS * 2;
     let mut run: Vec<[f32; 2]> = Vec::new();
     for p in pts.iter().chain(std::iter::once(&None)) {
@@ -158,7 +163,11 @@ pub(super) fn draw_runs(ctx: &mut Ctx, pts: &[Option<[f32; 2]>], color: Rgba, wi
                         }
                         None => r,
                     };
-                    ctx.line(r, color, width);
+                    if dashed && r.len() >= 2 {
+                        ctx.out.push(super::Prim::Line { pts: r, color, width, dash: true });
+                    } else {
+                        ctx.line(r, color, width);
+                    }
                 } else {
                     run.clear();
                 }
@@ -217,6 +226,40 @@ pub(super) fn draw_markers(ctx: &mut Ctx, pts: impl Iterator<Item = [f32; 2]>, r
         }
         if seen.insert(((p[0] * 0.5) as i32, (p[1] * 0.5) as i32)) {
             ctx.out.push(Prim::Circle { cx: p[0], cy: p[1], r, fill: Some(color), stroke: Some((WHITE, 0.75)) });
+        }
+    }
+}
+
+/// A marker of the shape the series asks for, `size` points across (Excel's default is 5).
+pub(super) fn draw_shaped_markers(ctx: &mut Ctx, pts: impl Iterator<Item = [f32; 2]>, m: &gridcraft_model::SeriesMarker, color: Rgba) {
+    use gridcraft_model::MarkerSymbol as S;
+    let Some(sym) = m.symbol else { return };
+    let r = (f32::from(m.size.unwrap_or(5).clamp(2, 72)) * 4.0 / 3.0 / 2.0).max(1.0);
+    let mut seen = HashSet::new();
+    for [x, y] in pts {
+        if seen.len() >= MAX_MARKERS {
+            break;
+        }
+        if !seen.insert(((x * 0.5) as i32, (y * 0.5) as i32)) {
+            continue;
+        }
+        let outline = Some((WHITE, 0.75));
+        match sym {
+            S::None => {}
+            S::Circle => ctx.out.push(Prim::Circle { cx: x, cy: y, r, fill: Some(color), stroke: outline }),
+            S::Square => ctx.rect(x - r, y - r, 2.0 * r, 2.0 * r, color, outline),
+            S::Diamond => ctx.out.push(Prim::Polygon {
+                pts: vec![[x, y - r * 1.2], [x + r * 1.2, y], [x, y + r * 1.2], [x - r * 1.2, y]],
+                fill: color,
+                stroke: outline,
+            }),
+            S::Triangle => {
+                ctx.out.push(Prim::Polygon { pts: vec![[x, y - r * 1.2], [x + r * 1.2, y + r], [x - r * 1.2, y + r]], fill: color, stroke: outline })
+            }
+            S::X => {
+                ctx.line(vec![[x - r, y - r], [x + r, y + r]], color, 1.5);
+                ctx.line(vec![[x - r, y + r], [x + r, y - r]], color, 1.5);
+            }
         }
     }
 }

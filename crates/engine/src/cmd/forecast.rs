@@ -457,6 +457,8 @@ fn forecast_sheet(s: &mut Session, p: &Json) -> Result<Json> {
                 innermost_categories: false,
                 error_bars: Default::default(),
                 point_colors: Default::default(),
+                line: Default::default(),
+                marker: Default::default(),
             })
             .collect();
         sheet.charts.push(Chart {
@@ -480,6 +482,8 @@ fn forecast_sheet(s: &mut Session, p: &Json) -> Result<Json> {
             axis_number_formats: Default::default(),
             axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
+            chart_lines: Default::default(),
+            label_parts: Default::default(),
         });
         cx.wb.sheets.insert(at, Arc::new(sheet));
         for nm in cx.wb.names_mut().iter_mut() {

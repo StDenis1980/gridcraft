@@ -5,7 +5,7 @@ use super::legend::{cat_label, pareto_line_color, point_color};
 use super::lines::decimate;
 use super::{
     AXIS, Chart, ChartData, Ctx, DOWN, Fmt, GRID, HAlign, LABEL_SIZE, MAX_LABELS, MAX_LINE_PTS, MAX_MARKERS, MAX_SERIES, MAX_WEDGES, Prim,
-    QuartileMethod, Rgba, STOCK, Scale, SeriesData, TAU, TEXT, UP, VAlign, WHITE, axis_fmt, clean, label_fmt, nice_scale,
+    QuartileMethod, Rgba, STOCK, Scale, SeriesData, TAU, TEXT, UP, VAlign, WHITE, axis_fmt, clean, label_fmt, label_text, nice_scale,
 };
 
 // ---------------------------------------------------------------- per-pixel merging
@@ -521,7 +521,12 @@ pub(super) fn pie(ctx: &mut Ctx, chart: &Chart, data: &ChartData, area: Bx, inne
             let fill = point_color(data, j);
             wedge(ctx, &ring, a as f32, sweep as f32, fill);
             if (chart.data_labels || names) && vals.len() <= MAX_LABELS {
-                let t = if names { cat_label(data, j).into_owned() } else { f.format(s.values.get(j).copied().flatten().unwrap_or(0.0), None) };
+                let t = if names {
+                    cat_label(data, j).into_owned()
+                } else {
+                    let v = s.values.get(j).copied().flatten().unwrap_or(0.0);
+                    label_text(chart, &f.format(v, None), &cat_label(data, j), &s.name, Some(*vals.get(j).unwrap_or(&0.0) / total))
+                };
                 let mid = (a + sweep / 2.0) as f32;
                 let rr = if ri > 0.0 { (r + ri) / 2.0 } else { r * 0.65 };
                 let room = sweep as f32 * rr;

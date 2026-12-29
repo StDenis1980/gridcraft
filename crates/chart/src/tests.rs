@@ -64,6 +64,8 @@ fn chart(kind: ChartKind) -> Chart {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     }
 }
 
@@ -82,6 +84,8 @@ fn series(name: &str, values: &[f64], color: Rgba, kind: ChartKind) -> SeriesDat
         label_number_format: None,
         error_bars: Vec::new(),
         point_colors: Vec::new(),
+        line: Default::default(),
+        marker: Default::default(),
     }
 }
 
@@ -783,6 +787,8 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         },
         Series {
             name: None,
@@ -800,6 +806,8 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         },
         Series {
             name: Some("Literal".into()),
@@ -817,6 +825,8 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         },
     ];
     let d = resolve(&wb, 0, &c);
@@ -862,6 +872,8 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         },
         Series {
             name: None,
@@ -879,6 +891,8 @@ fn resolve_from_workbook() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         },
     ];
     let d = resolve(&wb, 0, &c);
@@ -901,6 +915,8 @@ fn resolve_from_workbook() {
         innermost_categories: false,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
+        marker: Default::default(),
     }];
     let d = resolve(&wb, 0, &c);
     assert_eq!(d.series[0].x.as_ref().map(|x| x.len()), Some(3));
@@ -924,6 +940,8 @@ fn resolve_from_workbook() {
         innermost_categories: false,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
+        marker: Default::default(),
     }];
     let d = resolve(&wb, 7, &c);
     assert_eq!(d.series.len(), 1);
@@ -1215,6 +1233,8 @@ fn fuzz_random_data_and_sizes() {
                 kind: ALL_KINDS[(r.next() % ALL_KINDS.len() as u64) as usize],
                 secondary: r.next().is_multiple_of(3),
                 smooth: r.next().is_multiple_of(4),
+                line: gridcraft_model::SeriesLine { width: Some((r.next() % 100) as f32 - 20.0), dash: gridcraft_model::LineDash::Dash },
+                marker: gridcraft_model::SeriesMarker { symbol: Some(gridcraft_model::MarkerSymbol::X), size: Some((r.next() % 90) as u8) },
                 point_colors: (0..r.next() % 3).map(|_| ((r.next() % 40) as usize, [1, 2, 3, 255])).collect(),
                 error_bars: (0..r.next() % 3)
                     .map(|_| crate::ErrorBarData {
@@ -1803,6 +1823,8 @@ fn named_category_blocks_keep_their_levels_and_scope() {
             innermost_categories: innermost,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
             ..Series::default()
         }];
         let expected = resolve(&wb, 0, &direct);
@@ -1880,6 +1902,8 @@ fn pie_points_follow_workbook_theme() {
         innermost_categories: false,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
+        marker: Default::default(),
     }];
     let d = resolve(&wb, 0, &c);
     let expected = vec![series_color(&wb.theme, 0), series_color(&wb.theme, 1)];
@@ -1960,6 +1984,8 @@ fn a_multi_level_category_block_draws_its_innermost_level() {
         innermost_categories: true,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
+        marker: Default::default(),
         ..Series::default()
     }];
     let data = resolve(&wb, 0, &c);
@@ -2369,6 +2395,8 @@ fn volatile_series_formulas_are_detected() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
             number_format: None,
         });
         c
@@ -2404,6 +2432,8 @@ fn volatile_defined_names_are_followed() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
             number_format: None,
         });
         c
@@ -2972,4 +3002,109 @@ fn a_point_with_its_own_fill_changes_only_that_column_and_slice() {
     assert_eq!(before.len(), after.len());
     assert_eq!(after[1], red);
     assert!(before.iter().zip(&after).enumerate().all(|(i, (a, b))| i == 1 || a == b), "other slices keep theirs");
+}
+
+fn vertical_lines(prims: &[Prim]) -> usize {
+    prims.iter().filter(|p| matches!(p, Prim::Line { pts, .. } if pts.len() == 2 && pts[0][0] == pts[1][0] && pts[0][1] != pts[1][1])).count()
+}
+
+#[test]
+fn drop_lines_high_low_lines_and_up_down_bars_add_shapes_to_a_line_chart() {
+    let d = sample(ChartKind::Line);
+    let plain = render(&chart(ChartKind::Line), &d, 640.0, 400.0, &ApproxMeasure);
+    let mut c = chart(ChartKind::Line);
+    c.chart_lines.drop = true;
+    let dropped = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert_sane(&dropped, 640.0, 400.0);
+    assert!(vertical_lines(&dropped) >= vertical_lines(&plain) + 6 * d.series.len(), "a drop line per point");
+    let mut c = chart(ChartKind::Line);
+    c.chart_lines.high_low = true;
+    let hl = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert!(vertical_lines(&hl) >= vertical_lines(&plain) + 6, "a high-low line per category");
+    let mut c = chart(ChartKind::Line);
+    c.chart_lines.up_down_bars = true;
+    let bars = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    let rects = |p: &[Prim]| p.iter().filter(|p| matches!(p, Prim::Rect { .. })).count();
+    assert!(rects(&bars) >= rects(&plain) + 6, "an up or down bar per category");
+}
+
+#[test]
+fn series_lines_join_stacked_columns() {
+    let d = sample(ChartKind::ColumnStacked);
+    let plain = render(&chart(ChartKind::ColumnStacked), &d, 640.0, 400.0, &ApproxMeasure);
+    let mut c = chart(ChartKind::ColumnStacked);
+    c.chart_lines.series = true;
+    let joined = render(&c, &d, 640.0, 400.0, &ApproxMeasure);
+    assert_sane(&joined, 640.0, 400.0);
+    let lines = |p: &[Prim]| p.iter().filter(|p| matches!(p, Prim::Line { .. })).count();
+    assert!(lines(&joined) >= lines(&plain) + 5 * d.series.len(), "one line between each pair of neighbouring columns per series");
+}
+
+#[test]
+fn a_series_line_takes_its_own_width_and_dash() {
+    let line_of = |width: Option<f32>, dash: gridcraft_model::LineDash| {
+        let mut d = sample(ChartKind::Line);
+        d.series[0].line = gridcraft_model::SeriesLine { width, dash };
+        let prims = render(&chart(ChartKind::Line), &d, 640.0, 400.0, &ApproxMeasure);
+        let color = d.series[0].color;
+        prims
+            .into_iter()
+            .find_map(|p| match p {
+                Prim::Line { color: c, width, dash, pts } if c == color && pts.len() > 2 => Some((width, dash)),
+                _ => None,
+            })
+            .expect("the series is drawn")
+    };
+    let (plain_w, plain_dash) = line_of(None, gridcraft_model::LineDash::Solid);
+    let (thick_w, thick_dash) = line_of(Some(6.0), gridcraft_model::LineDash::Dash);
+    assert!(thick_w > plain_w, "a wider line is drawn wider");
+    assert!(thick_dash && !plain_dash, "a dashed line is drawn dashed");
+}
+
+#[test]
+fn a_series_marker_takes_its_own_shape_and_can_be_hidden() {
+    use gridcraft_model::{MarkerSymbol, SeriesMarker};
+    let drawn = |marker: SeriesMarker, kind: ChartKind| {
+        let mut d = sample(kind);
+        d.series[0].marker = marker;
+        let color = d.series[0].color;
+        let prims = render(&chart(kind), &d, 640.0, 400.0, &ApproxMeasure);
+        let polys = prims.iter().filter(|p| matches!(p, Prim::Polygon { fill, .. } if *fill == color)).count();
+        let circles = prims.iter().filter(|p| matches!(p, Prim::Circle { fill: Some(f), .. } if *f == color)).count();
+        (polys, circles)
+    };
+    let (polys, circles) = drawn(SeriesMarker::default(), ChartKind::LineMarkers);
+    assert_eq!(polys, 0);
+    assert!(circles >= 6, "the chart type's circles");
+    let (polys, circles) = drawn(SeriesMarker { symbol: Some(MarkerSymbol::Diamond), size: Some(10) }, ChartKind::LineMarkers);
+    assert!(polys >= 6 && circles < 6, "a diamond per point instead of circles");
+    let (polys, circles) = drawn(SeriesMarker { symbol: Some(MarkerSymbol::Square), size: None }, ChartKind::Line);
+    assert!(circles == 0 && polys == 0, "a square is a rectangle, and a plain line chart gets markers once asked");
+    let (_, circles) = drawn(SeriesMarker { symbol: Some(MarkerSymbol::None), size: None }, ChartKind::LineMarkers);
+    assert!(circles <= 1, "hidden: only the legend key is left");
+}
+
+#[test]
+fn data_labels_can_say_the_category_the_series_or_the_percentage() {
+    let texts = |c: &Chart, d: &ChartData| -> Vec<String> {
+        render(c, d, 640.0, 400.0, &ApproxMeasure)
+            .into_iter()
+            .filter_map(|p| match p {
+                Prim::Text { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect()
+    };
+    let d = sample(ChartKind::Pie);
+    let mut c = chart(ChartKind::Pie);
+    let plain = texts(&c, &d);
+    assert!(!plain.iter().any(|t| t.contains('%')), "a value label is not a percentage");
+    c.label_parts = gridcraft_model::DataLabelParts { value: false, category: true, series: false, percent: true };
+    let labelled = texts(&c, &d);
+    assert!(labelled.iter().any(|t| t.contains('%') && t.contains("Q")), "category and percentage together: {labelled:?}");
+
+    let d = sample(ChartKind::ColumnClustered);
+    let mut c = chart(ChartKind::ColumnClustered);
+    c.label_parts = gridcraft_model::DataLabelParts { value: true, category: false, series: true, percent: false };
+    assert!(texts(&c, &d).iter().any(|t| t.starts_with("North, ")), "series name before the value");
 }

@@ -749,6 +749,8 @@ fn chartex_parts_as_excel_expects_them() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets = vec![std::sync::Arc::new(sheet)];
     let bytes = crate::write_xlsx(&wb).unwrap();
@@ -811,6 +813,8 @@ fn doughnut_writes_every_series_as_a_ring_with_hole_and_angle() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets = vec![std::sync::Arc::new(sheet)];
     let bytes = crate::write_xlsx(&wb).unwrap();
@@ -857,6 +861,8 @@ fn pareto_chartex_parts() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets = vec![std::sync::Arc::new(sheet)];
     let bytes = crate::write_xlsx(&wb).unwrap();
@@ -914,6 +920,8 @@ fn pareto_multi_series_keeps_one_hidden_column_per_extra_series() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets = vec![std::sync::Arc::new(sheet)];
     let bytes = crate::write_xlsx(&wb).unwrap();

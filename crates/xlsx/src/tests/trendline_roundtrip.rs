@@ -55,6 +55,8 @@ fn chart(id: u32, kind: ChartKind, trendlines: Vec<Trendline>) -> Chart {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         }],
         legend: LegendPos::Bottom,
         data_labels: false,
@@ -71,6 +73,8 @@ fn chart(id: u32, kind: ChartKind, trendlines: Vec<Trendline>) -> Chart {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     }
 }
 

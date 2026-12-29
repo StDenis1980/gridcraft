@@ -5799,6 +5799,67 @@ fn switch_row_column_on_a_chart_read_from_a_file() {
 }
 
 #[test]
+fn chart_lines_between_points_are_switched_on_and_off_for_fitting_charts() {
+    let mut s = s();
+    chart_data(&mut s);
+    s.execute("insert.chart", json!({"type": "line", "range": "A1:E7"})).unwrap();
+    let lines = |s: &Session| s.doc().unwrap().wb.active().unwrap().charts[0].chart_lines;
+    for (el, get) in [
+        ("highLowLines", (|l: gridcraft_model::ChartLines| l.high_low) as fn(_) -> bool),
+        ("dropLines", |l| l.drop),
+        ("upDownBars", |l| l.up_down_bars),
+    ] {
+        s.execute("chart.addElement", json!({"element": el})).unwrap();
+        assert!(get(lines(&s)), "{el} on");
+        s.execute("chart.addElement", json!({"element": el, "on": false})).unwrap();
+        assert!(!get(lines(&s)), "{el} off");
+    }
+    assert!(s.execute("chart.addElement", json!({"element": "seriesLines"})).is_err(), "series lines need stacked columns");
+    s.execute("insert.chart", json!({"type": "pie", "range": "A1:E7"})).unwrap();
+    assert!(s.execute("chart.addElement", json!({"element": "dropLines"})).is_err(), "pie has no drop lines");
+}
+
+#[test]
+fn data_labels_choose_their_parts() {
+    let mut s = s();
+    chart_data(&mut s);
+    s.execute("insert.chart", json!({"type": "pie", "range": "A1:B7"})).unwrap();
+    let chart = |s: &Session| s.doc().unwrap().wb.active().unwrap().charts[0].clone();
+    s.execute("chart.addElement", json!({"element": "dataLabels", "showCategory": true, "showPercent": true, "showValue": false})).unwrap();
+    let c = chart(&s);
+    assert!(c.data_labels && c.label_parts.category && c.label_parts.percent && !c.label_parts.value);
+    assert!(
+        s.execute("chart.addElement", json!({"element": "dataLabels", "showCategory": false, "showPercent": false})).is_err(),
+        "labels must say something"
+    );
+    s.execute("chart.addElement", json!({"element": "dataLabels", "on": false})).unwrap();
+    assert!(!chart(&s).data_labels);
+}
+
+#[test]
+fn a_series_line_is_formatted_without_losing_its_colour() {
+    use gridcraft_model::LineDash;
+    let mut s = s();
+    chart_data(&mut s);
+    s.execute("insert.chart", json!({"type": "line", "range": "A1:E7"})).unwrap();
+    let series = |s: &Session| s.doc().unwrap().wb.active().unwrap().charts[0].series[0].clone();
+    s.execute("chart.formatSelection", json!({"series": 0, "color": "#112233"})).unwrap();
+    s.execute("chart.formatSelection", json!({"series": 0, "lineWidth": 5, "lineDash": "sysDot"})).unwrap();
+    let se = series(&s);
+    assert_eq!(se.line.dash, LineDash::SysDot);
+    assert_eq!(se.line.width, Some(5.0));
+    assert!(se.color.is_some(), "formatting the line keeps the colour");
+    s.execute("chart.formatSelection", json!({"series": 0, "marker": "triangle", "markerSize": 8})).unwrap();
+    assert_eq!(series(&s).marker.symbol, Some(gridcraft_model::MarkerSymbol::Triangle));
+    assert_eq!(series(&s).marker.size, Some(8));
+    s.execute("chart.formatSelection", json!({"series": 0, "marker": "auto"})).unwrap();
+    assert_eq!(series(&s).marker.symbol, None);
+    assert!(s.execute("chart.formatSelection", json!({"series": 0, "markerSize": 1})).is_err());
+    assert!(s.execute("chart.formatSelection", json!({"series": 0, "lineDash": "wavy"})).is_err());
+    assert!(s.execute("chart.formatSelection", json!({"series": 0, "lineWidth": -1})).is_err());
+}
+
+#[test]
 fn chart_trendlines_are_added_saved_and_removed() {
     use gridcraft_model::TrendlineKind;
     let mut s = s();
@@ -8648,6 +8709,8 @@ fn a_multi_level_pivot_chart_draws_one_label_per_point_after_saves() {
             innermost_categories: true,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
             ..Series::default()
         }],
         legend: LegendPos::Bottom,
@@ -8665,6 +8728,8 @@ fn a_multi_level_pivot_chart_draws_one_label_per_point_after_saves() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     let labels = ["Ottawa", "Toronto", "Boston", "NYC"];
     for _ in 0..2 {

@@ -93,6 +93,8 @@ fn chart_series_items<'a>(sheet: &str, origin: CellRef, out: &'a Output) -> Vec<
                     innermost_categories: false,
                     error_bars: Default::default(),
                     point_colors: Default::default(),
+                    line: Default::default(),
+                    marker: Default::default(),
                     label_number_format: None,
                 },
                 items.as_slice(),

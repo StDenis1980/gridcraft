@@ -43,6 +43,8 @@ fn workbook(categories: &str, values: &str) -> Workbook {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         }],
         legend: LegendPos::Bottom,
         data_labels: false,
@@ -59,6 +61,8 @@ fn workbook(categories: &str, values: &str) -> Workbook {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     Workbook { sheets: vec![Arc::new(s)], ..Workbook::default() }
 }

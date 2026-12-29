@@ -485,6 +485,8 @@ pub(super) fn sample() -> Workbook {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         }],
         legend: LegendPos::Bottom,
         data_labels: true,
@@ -501,6 +503,8 @@ pub(super) fn sample() -> Workbook {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     };
     for kind in [
         ChartKind::ColumnClustered,
@@ -2964,6 +2968,8 @@ fn issue_778_xlsx_xml_import_save_reopen_roundtrip() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets[0] = Arc::new(s);
 

@@ -711,6 +711,8 @@ pub fn resolve(wb: &Workbook, sheet: usize, chart: &Chart) -> ChartData {
                 _ => ref_format(wb, sheet, &s.values),
             },
             label_number_format: s.label_number_format.clone(),
+            line: s.line,
+            marker: s.marker,
             point_colors: s
                 .point_colors
                 .iter()

@@ -2075,7 +2075,9 @@ fn an_edited_kept_chart_is_written_from_the_model() {
         let u = Unpacked::new(&out);
         u.assert_valid();
         let written = u.text(&written_chart(&u));
-        assert!(!written.contains("prstDash") && !written.contains("Notes!"), "{what}: {written}");
+        // The series' own dash is part of the model now, so it is written once; the source's
+        // other dashes (axis, gridlines, ...) are not.
+        assert!(written.matches("prstDash").count() <= 1 && !written.contains("Notes!"), "{what}: {written}");
         assert!(u.find(CHART_STYLE.as_bytes()).is_empty() && u.find(CHART_SHAPES.as_bytes()).is_empty(), "{what}");
         let (wb2, _) = read_xlsx(&out).unwrap();
         let back = &wb2.sheet(0).unwrap().charts[0];

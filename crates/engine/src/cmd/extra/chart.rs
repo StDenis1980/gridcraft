@@ -43,7 +43,22 @@ pub(super) fn add_element(s: &mut Session, p: &Json) -> Result<Json> {
                     }
                 }
             }
-            "dataLabels" => c.data_labels = on,
+            "dataLabels" => {
+                c.data_labels = on;
+                // `showValue`, `showCategory`, `showSeries` and `showPercent` choose what the labels say.
+                let part = |key: &str, now: bool| bool_param(p, key).unwrap_or(now);
+                let now = c.label_parts;
+                let parts = gridcraft_model::DataLabelParts {
+                    value: part("showValue", now.value),
+                    category: part("showCategory", now.category),
+                    series: part("showSeries", now.series),
+                    percent: part("showPercent", now.percent),
+                };
+                if !(parts.value || parts.category || parts.series || parts.percent) {
+                    return Err(bad("chart.addElement", "data labels need at least one of value, category, series or percent"));
+                }
+                c.label_parts = parts;
+            }
             "dataTable" => crate::cmd::insert::update_data_table(c, p, Some(on))?,
             "gridlines" => c.gridlines = on,
             "axisTitles" => {
@@ -121,6 +136,37 @@ pub(super) fn add_element(s: &mut Session, p: &Json) -> Result<Json> {
                             "error bars need a 2-D column, bar, line, area, scatter or bubble series"
                         },
                     ));
+                }
+            }
+            // The lines between points: `on` false removes them.
+            "highLowLines" | "dropLines" | "upDownBars" | "seriesLines" => {
+                let kinds = c.series_kinds();
+                let any = |f: fn(ChartKind) -> bool| kinds.iter().copied().any(f);
+                let is_line = |k: ChartKind| {
+                    matches!(
+                        k,
+                        ChartKind::Line
+                            | ChartKind::LineMarkers
+                            | ChartKind::LineStacked
+                            | ChartKind::LineStacked100
+                            | ChartKind::LineStacked100Markers
+                    )
+                };
+                let is_area = |k: ChartKind| matches!(k, ChartKind::Area | ChartKind::AreaStacked | ChartKind::AreaStacked100);
+                let is_stacked_col = |k: ChartKind| matches!(k, ChartKind::ColumnStacked | ChartKind::ColumnStacked100);
+                let (fits, need) = match el.as_str() {
+                    "highLowLines" | "upDownBars" => (any(is_line) && c.series.len() >= 2, "need a line chart with two or more series"),
+                    "dropLines" => (any(is_line) || any(is_area), "need a line or area chart"),
+                    _ => (any(is_stacked_col), "need a stacked column chart"),
+                };
+                if on && !fits {
+                    return Err(bad("chart.addElement", format!("{el} {need}")));
+                }
+                match el.as_str() {
+                    "highLowLines" => c.chart_lines.high_low = on,
+                    "dropLines" => c.chart_lines.drop = on,
+                    "upDownBars" => c.chart_lines.up_down_bars = on,
+                    _ => c.chart_lines.series = on,
                 }
             }
             other => return Err(bad("chart.addElement", format!("unknown element `{other}`"))),
@@ -426,10 +472,85 @@ pub(super) fn format_series(s: &mut Session, p: &Json) -> Result<Json> {
             Ok(())
         });
     }
+    let width = match p.get("lineWidth") {
+        None | Some(Json::Null) => None,
+        Some(w) => {
+            Some(w.as_f64().filter(|w| (0.25..=100.0).contains(w)).ok_or_else(|| bad("lineWidth", "expected a width in points, 0.25 to 100"))? as f32)
+        }
+    };
+    let dash = match str_param(p, "lineDash") {
+        None => None,
+        Some(name) => Some(line_dash(name).ok_or_else(|| {
+            bad("lineDash", "expected solid, dot, dash, lgDash, dashDot, lgDashDot, lgDashDotDot, sysDash, sysDot, sysDashDot or sysDashDotDot")
+        })?),
+    };
+    let marker = match str_param(p, "marker") {
+        None => None,
+        Some(name) => Some(marker_symbol(name).ok_or_else(|| bad("marker", "expected auto, none, circle, square, diamond, triangle or x"))?),
+    };
+    let marker_size = match p.get("markerSize") {
+        None | Some(Json::Null) => None,
+        Some(v) => Some(v.as_u64().filter(|n| (2..=72).contains(n)).ok_or_else(|| bad("markerSize", "expected a size in points, 2 to 72"))? as u8),
+    };
+    let line_given = width.is_some() || dash.is_some() || marker.is_some() || marker_size.is_some();
+    if line_given && str_param(p, "color").is_some() && color.is_none() {
+        return Err(bad("color", "expected a #RRGGBB colour"));
+    }
     with_chart(s, p, |c| {
-        if let Some(se) = c.series.get_mut(idx) {
+        let se = c.series.get_mut(idx).ok_or_else(|| bad("series", "no such series"))?;
+        if line_given {
+            // Only what was named changes; the colour stays unless one is given.
+            if color.is_some() {
+                se.color = color;
+            }
+            if width.is_some() {
+                se.line.width = width;
+            }
+            if let Some(d) = dash {
+                se.line.dash = d;
+            }
+            if let Some(m) = marker {
+                se.marker.symbol = m;
+            }
+            if marker_size.is_some() {
+                se.marker.size = marker_size;
+            }
+        } else {
             se.color = color;
         }
         Ok(())
+    })
+}
+
+/// `Some(None)` is `auto`: the chart type's own marker.
+fn marker_symbol(name: &str) -> Option<Option<gridcraft_model::MarkerSymbol>> {
+    use gridcraft_model::MarkerSymbol as M;
+    Some(Some(match name {
+        "auto" => return Some(None),
+        "none" => M::None,
+        "circle" => M::Circle,
+        "square" => M::Square,
+        "diamond" => M::Diamond,
+        "triangle" => M::Triangle,
+        "x" => M::X,
+        _ => return None,
+    }))
+}
+
+fn line_dash(name: &str) -> Option<gridcraft_model::LineDash> {
+    use gridcraft_model::LineDash::*;
+    Some(match name {
+        "solid" => Solid,
+        "dot" => Dot,
+        "dash" => Dash,
+        "lgDash" => LgDash,
+        "dashDot" => DashDot,
+        "lgDashDot" => LgDashDot,
+        "lgDashDotDot" => LgDashDotDot,
+        "sysDash" => SysDash,
+        "sysDot" => SysDot,
+        "sysDashDot" => SysDashDot,
+        "sysDashDotDot" => SysDashDotDot,
+        _ => return None,
     })
 }

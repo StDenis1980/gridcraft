@@ -36,6 +36,8 @@ fn literal_category_with_separators_survives_save() {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         })
         .collect();
     s.charts.push(Chart {
@@ -59,6 +61,8 @@ fn literal_category_with_separators_survives_save() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets = vec![Arc::new(s)];
     let bytes = write_xlsx(&wb).unwrap();
