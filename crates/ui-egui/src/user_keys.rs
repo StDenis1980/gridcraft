@@ -102,6 +102,7 @@ pub(crate) const ACTIONS: &[Action] = &[
     a("home.insertSheet", "Insert sheet", "Sheets", "Shift+F11", Do::Cmd("home.insertSheet")),
     a("view.collapseRibbon", "Collapse the ribbon", "View", "Mod+F1", Do::Cmd("view.collapseRibbon")),
     a("view.expandFormulaBar", "Expand the formula bar", "View", "Mod+Shift+U", Do::Cmd("view.expandFormulaBar")),
+    a("assistant.toggle", "Assistant", "View", "Mod+Shift+I", Do::Cmd("ui.assistant")),
 ];
 
 /// Keys that cannot change, with the reason shown in the window.
