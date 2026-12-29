@@ -2758,3 +2758,72 @@ fn source_follows_a_renamed_sheet() {
     assert_eq!(pts.len(), 1);
     assert_eq!(crate::pivot::resolve_source(&back, &pts[0].source, si).map(|(i, _)| i), Ok(back.sheet_index("My Data").unwrap()));
 }
+
+fn make_pivot(s: &mut Session) {
+    s.execute(
+        "insert.pivotTable",
+        json!({"source": "Sheet1!$A$1:$E$13", "destination": "Sheet1!$H$3", "rows": ["Region"], "columns": ["Product"], "values": ["Sales", {"field": "Units", "func": "average"}]}),
+    )
+    .unwrap();
+}
+
+fn eval(s: &mut Session, cell: &str, formula: &str) -> Value {
+    s.execute("cell.set", json!({"cell": cell, "input": formula})).unwrap();
+    val(s, cell)
+}
+
+#[test]
+fn a_new_pivot_table_gets_the_regions_captions_and_getpivotdata_finds_them() {
+    let mut s = sales();
+    s.prefs.region = "es-ES".into();
+    s.set_region("es-ES").unwrap();
+    make_pivot(&mut s);
+    let p = pt(&s);
+    assert_eq!(p.values.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["Suma de Sales", "Promedio de Units"]);
+    assert_eq!(p.grand_total_caption.as_deref(), Some("Total general"));
+    assert_eq!(p.row_header_caption.as_deref(), Some("Etiquetas de fila"));
+    let r = p.last_range.unwrap();
+    let shown: Vec<String> = (r.start.row..=r.end.row)
+        .flat_map(|row| (r.start.col..=r.end.col).map(move |c| (row, c)))
+        .map(|(row, c)| val(&s, &CellRef::new(row, c).a1()).display())
+        .collect();
+    assert_eq!(p.data_caption.as_deref(), Some("Valores"));
+    for word in ["Etiquetas de fila", "Etiquetas de columna", "Total general"] {
+        assert!(shown.iter().any(|t| t == word), "{word} is shown: {shown:?}");
+    }
+    assert_eq!(eval(&mut s, "A20", r#"=GETPIVOTDATA("Suma de Sales",$H$3)"#), Value::Number(TOTAL));
+    // Every formula the click inserts reads back the cell it was made for.
+    let mut made = 0;
+    for row in r.start.row..=r.end.row {
+        for col in r.start.col..=r.end.col {
+            let at = CellRef::new(row, col);
+            let shown = val(&s, &at.a1());
+            if let Ok(j) = s.execute("pivot.getPivotDataFormula", json!({"cell": at.a1()})) {
+                let f = j["formula"].as_str().unwrap().to_string();
+                assert_eq!(eval(&mut s, "A21", &format!("={f}")), shown, "{f} for {}", at.a1());
+                made += 1;
+            }
+        }
+    }
+    assert!(made > 6, "formulas were made for the value cells");
+    // Changing the function renames an automatic caption in the same language.
+    s.execute("pivot.valueSettings", json!({"index": 1, "func": "max"})).unwrap();
+    assert_eq!(pt(&s).values[1].name, "Máx de Units");
+}
+
+#[test]
+fn a_pivot_table_made_in_english_keeps_its_names_when_the_region_changes() {
+    let mut s = sales();
+    make_pivot(&mut s);
+    assert_eq!(pt(&s).values[0].name, "Sum of Sales");
+    s.prefs.region = "es-ES".into();
+    s.set_region("es-ES").unwrap();
+    s.execute("pivot.refresh", json!({})).ok();
+    let p = pt(&s);
+    assert_eq!(p.values[0].name, "Sum of Sales");
+    assert!(p.grand_total_caption.is_none() && p.row_header_caption.is_none());
+    assert_eq!(eval(&mut s, "A20", r#"=GETPIVOTDATA("Sum of Sales",$H$3)"#), Value::Number(TOTAL));
+    // An automatic English name still follows the function, now in the region's language.
+    s.execute("pivot.valueSettings", json!({"index": 0, "func": "count"})).unwrap();
+    assert_eq!(pt(&s).values[0].name, "Cuenta de Sales");
+}
