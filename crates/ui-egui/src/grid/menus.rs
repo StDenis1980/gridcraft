@@ -210,6 +210,14 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
                 items.insert(i + 1, ("-", ""));
                 items.insert(i + 2, ("Show Details", "pivot.showDetails"));
             }
+            if cell_in_pivot(app)
+                && let Some(i) = items.iter().position(|(_, id)| *id == "data.sortDescending")
+            {
+                let at = items.iter().position(|(_, id)| *id == "pivot.showDetails").map_or(i + 1, |d| d + 1);
+                items.insert(at, ("-", ""));
+                items.insert(at + 1, ("Refresh", "pivot.refresh"));
+                items.insert(at + 2, ("PivotTable Options…", "pivot.options"));
+            }
             let lang = crate::i18n::current(ui.ctx());
             for (label, id) in items {
                 if label == "-" {
@@ -278,6 +286,13 @@ pub(super) fn context_menu(app: &mut SheetApp, ui: &mut egui::Ui) {
     {
         app.grid.context_menu = None;
     }
+}
+
+/// Whether the active cell lies in a PivotTable report, where the cell menu offers Refresh and
+/// PivotTable Options.
+fn cell_in_pivot(app: &SheetApp) -> bool {
+    let Some(d) = app.session.active() else { return false };
+    d.wb.active().is_some_and(|sh| sh.pivots.iter().any(|pt| pt.last_range.is_some_and(|r| r.contains(d.selection.active))))
 }
 
 /// Whether the cell menu offers Show Details (Excel's right-click › Show Details): the active cell
