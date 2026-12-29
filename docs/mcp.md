@@ -12,6 +12,15 @@ Where tool calls go:
 | Headless | `gridcraft-cli mcp --headless [--in book.xlsx \| --sample budget]` | An in-process engine session, no window. `--in` and `--sample` always run headless. It can be [confined](#confining-an-agent) to folders and commands. |
 | Remote (deprecated) | `gridcraft-cli mcp --connect 7979` | A running app started with `gridcraft --control 7979`, reached with the same challenge handshake (see [`control-protocol.md`](control-protocol.md)). Prints a deprecation line on stderr; it will be removed in a later release. |
 
+## Connect Claude or Cursor from the app
+
+File › Options › **Connect an AI assistant** lists the assistants found on this computer.
+**Connect…** shows which file changes and what is added, saves a copy of the file beside it
+(`<name>.tinta-backup`, once), and writes the `tinta-calculo` entry with the agent folder
+(`Documents/ArtCraft/Agents/GridCraft`) as both roots. Restart the assistant afterwards. **Copy
+settings** and **Copy command for Claude Code** give the same entry as text. The buttons are off
+while agents drive the window. Not offered in a Flatpak or without `gridcraft-cli` beside the app.
+
 ## Agents in the open window
 
 One switch serves every Craft app: **ArtCraft Launcher › Settings › AI agents › Let AI agents use
