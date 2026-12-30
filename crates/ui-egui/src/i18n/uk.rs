@@ -944,6 +944,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Kth Smallest (blank for none):" => "K-те найменше (пусто — без нього):",
         "Bin Range (blank for automatic bins):" => "Діапазон кишень (пусто — автоматичні кишені):",
         "Pareto (sorted histogram)" => "Парето (відсортована гістограма)",
+        "Chart Output" => "Діаграма результату",
         "Cumulative Percentage" => "Інтегральний відсоток",
         "Alpha:" => "Альфа:",
         "Input Y Range:" => "Вхідний діапазон Y:",
