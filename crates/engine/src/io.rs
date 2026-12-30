@@ -30,6 +30,8 @@ pub enum FileKind {
     Html,
     /// SYLK symbolic link text (import only).
     Sylk,
+    /// Excel's XML Spreadsheet 2003 (import only).
+    SpreadsheetMl,
 }
 
 impl FileKind {
@@ -45,6 +47,7 @@ impl FileKind {
             ext if craft_gridcraft_format::is_extension(ext) => FileKind::Json,
             "html" | "htm" => FileKind::Html,
             "slk" => FileKind::Sylk,
+            "xml" => FileKind::SpreadsheetMl,
             _ => return None,
         })
     }
@@ -414,6 +417,11 @@ fn read_plain(name: &str, bytes: &[u8], csv_as_text: bool, xls_password: Option<
             normalize_json_calculation_settings(name, &mut wb.calc, &mut warnings);
             Ok((wb, warnings))
         }
+        Some(FileKind::SpreadsheetMl) => {
+            let (wb, report) = gridcraft_xlsx::read_spreadsheetml(bytes)
+                .map_err(|_| EngineError::Other(format!("We can't open '{name}': it isn't an Excel XML Spreadsheet 2003 workbook.")))?;
+            Ok((wb, report.warnings))
+        }
         Some(FileKind::Sylk) => {
             let (mut wb, warnings) = sylk::read(name, bytes)?;
             rename_first_sheet(&mut wb, name);
@@ -643,6 +651,9 @@ pub fn save_bytes_as(wb: &Workbook, path: &str, kind: FileKind) -> Result<Vec<u8
         }
         FileKind::Xlsb => Err(EngineError::Other("XLSB is supported for data import only. Save as .xlsx or another supported export format.".into())),
         FileKind::Ods => Err(EngineError::Other("ODS is supported for data import only. Save as .xlsx or another supported export format.".into())),
+        FileKind::SpreadsheetMl => Err(EngineError::Other(
+            "XML Spreadsheet 2003 (.xml) is supported for import only. Save as .xlsx or another supported export format.".into(),
+        )),
         FileKind::Sylk => {
             Err(EngineError::Other("SYLK (.slk) is supported for import only. Save as .xlsx or another supported export format.".into()))
         }

@@ -436,6 +436,13 @@ fn new_tiles(app: &mut SheetApp, ui: &mut Ui, out: &mut Outcome) {
             }
         }
     });
+    if app.services.pick_template.is_some() {
+        ui.add_space(8.0);
+        if ui.button(lang.tr("Browse for a template…")).clicked() {
+            app.open_dialog("openTemplate", json!({}));
+            out.close = true;
+        }
+    }
 }
 
 /// File name and folder of a recent path, split as text.

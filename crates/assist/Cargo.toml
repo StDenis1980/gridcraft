@@ -1,0 +1,27 @@
+[package]
+name = "gridcraft-assist"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The built-in assistant's adapter for GridCraft: a copy of the open workbook, the tools it may use on it, and accepting its edits as one undo step"
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-assist = { workspace = true }
+craft-mcp-server = { workspace = true }
+gridcraft-engine = { workspace = true }
+gridcraft-mcp = { workspace = true }
+gridcraft-ui-egui = { workspace = true }
+egui = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+craft-assist = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

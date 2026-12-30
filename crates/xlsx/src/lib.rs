@@ -38,6 +38,7 @@ mod richdata;
 mod sheet_read;
 mod sheet_write;
 mod slicers;
+mod spreadsheetml;
 mod styles;
 mod table_styles;
 mod tables;
@@ -66,6 +67,7 @@ pub use pivot_model::{
     ModelPivotRelationship, ModelPivotScalar, ModelPivotSpec, ModelPivotTable, ModelPivotValue, attach_model_pivot, read_kept_model_pivots,
     read_model_pivots, write_model_pivot,
 };
+pub use spreadsheetml::{is_spreadsheetml, read_spreadsheetml};
 pub use xls::{XlsOpenError, read_xls, read_xls_with, read_xls_with_password};
 pub use xlsb::read_xlsb;
 

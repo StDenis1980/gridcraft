@@ -287,12 +287,19 @@ fn services() -> Services {
         })),
         pick_open: Some(Box::new(|| {
             rfd::FileDialog::new()
-                .add_filter("Spreadsheets", &["xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv", "txt", "slk", "json"])
+                .add_filter("Spreadsheets", &["xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv", "txt", "slk", "xml", "json"])
                 .add_filter("Excel Workbook", &["xlsx", "xlsm"])
                 .add_filter("Excel 97-2003 Workbook (import)", &["xls"])
                 .add_filter("Excel Binary Workbook (data import)", &["xlsb"])
                 .add_filter("OpenDocument Spreadsheet (data import)", &["ods"])
                 .add_filter("CSV", &["csv"])
+                .pick_file()
+                .and_then(|p| p.to_str().map(str::to_string))
+        })),
+        pick_template: Some(Box::new(|| {
+            rfd::FileDialog::new()
+                .add_filter("Excel Template", &["xltx", "xltm"])
+                .add_filter("Excel Workbook", &["xlsx", "xlsm"])
                 .pick_file()
                 .and_then(|p| p.to_str().map(str::to_string))
         })),
@@ -717,6 +724,8 @@ fn main() -> eframe::Result<()> {
         tinta_report::install(dir, log_dir().map(|d| d.join(logging::LOG_FILE)), "release");
     }
     let mut app = SheetApp::new(Session::new(), services());
+    // Tinta Office: the built-in assistant (experimental; off until turned on in File › Options).
+    app.assist.driver = Some(Box::new(gridcraft_assist::Driver::default()));
     app.watch_desktop_theme();
     // Load the saved region and then the explicit override before a sample, blank workbook
     // or command-line file can perform its first recalculation.

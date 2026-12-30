@@ -148,6 +148,8 @@ fn save_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
         app.toggle_autosave();
     }
     #[cfg(not(target_arch = "wasm32"))]
+    crate::assist::options_section(app, ui);
+    #[cfg(not(target_arch = "wasm32"))]
     super::connect::connect_section(app, ui, lang);
     #[cfg(not(target_arch = "wasm32"))]
     agents_options(app, ui, lang);
@@ -174,6 +176,11 @@ fn worksheet_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
 }
 
 fn formulas_page(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gridcraft_engine::model::CalcSettings) {
+    let mut get_pivot_data = app.ui.use_get_pivot_data;
+    if ui.checkbox(&mut get_pivot_data, lang.tr("Use GetPivotData functions for PivotTable references")).changed() {
+        app.run_or_alert("options.getPivotData", json!({"on": get_pivot_data}));
+    }
+    ui.add_space(8.0);
     ui.label(lang.tr("Workbook calculation"));
     calc_options(app, ui, lang, calc);
     ui.add_space(6.0);

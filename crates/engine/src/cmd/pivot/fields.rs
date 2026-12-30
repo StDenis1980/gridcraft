@@ -137,8 +137,8 @@ fn unique_value_name(pt: &PivotTable, base: &str, except: Option<usize>) -> Stri
     (2..10_000).map(|k| format!("{base}{k}")).find(|n| !taken(n)).unwrap_or_else(|| base.to_string())
 }
 
-fn auto_name(f: PivotFunc, field: &str) -> String {
-    format!("{} of {field}", pv::func_caption(f))
+fn auto_name(region: &gridcraft_core::Region, f: PivotFunc, field: &str) -> String {
+    pv::value_name(region, f, field)
 }
 
 /// A calculated field is evaluated on the report's totals, not per source record, so there is
@@ -153,10 +153,12 @@ pub(super) struct AreaPlacement<'a> {
     pub func: Option<PivotFunc>,
     pub name: Option<&'a str>,
     pub position: Option<usize>,
+    /// The workbook's region, which names an automatic value field.
+    pub region: &'static gridcraft_core::Region,
 }
 
 pub(super) fn add_to_area(pt: &mut PivotTable, src: &pv::Source, placement: AreaPlacement<'_>) -> Result<()> {
-    let AreaPlacement { cmd, field, area, func, name, position } = placement;
+    let AreaPlacement { cmd, field, area, func, name, position, region } = placement;
     let is_calc = src.col(field).is_none() && calc_field(pt, field).is_some();
     if is_calc && area != "values" {
         return Err(other("A calculated field can only be placed in the Values area."));
@@ -189,7 +191,7 @@ pub(super) fn add_to_area(pt: &mut PivotTable, src: &pv::Source, placement: Area
                     }
                     n.to_string()
                 }
-                _ => auto_name(f, &field),
+                _ => auto_name(region, f, &field),
             };
             let nm = unique_value_name(pt, &base, None);
             let v = PivotValue { source_col: field, func: f, name: nm, show_as: PivotShowAs::Normal, number_format: None };
@@ -356,8 +358,8 @@ pub(super) fn add_field(s: &mut Session, p: &Json) -> Result<Json> {
     };
     let name = str_param(p, "name").map(str::to_string);
     let pos = position_param(p);
-    update(s, p, |pt, src, _| {
-        add_to_area(pt, src, AreaPlacement { cmd: C, field: &field, area, func, name: name.as_deref(), position: pos })?;
+    update(s, p, |pt, src, wb| {
+        add_to_area(pt, src, AreaPlacement { cmd: C, field: &field, area, func, name: name.as_deref(), position: pos, region: wb.region })?;
         set_drop_values_position(C, pt, p, area)?;
         Ok(json!({"field": canonical_any(C, pt, src, &field)?, "area": area}))
     })
@@ -387,7 +389,7 @@ pub(super) fn calculated_field(s: &mut Session, p: &Json) -> Result<Json> {
     if !delete && formula.is_none() {
         return Err(bad(C, "missing `formula`"));
     }
-    update(s, p, |pt, src, _| {
+    update(s, p, |pt, src, wb| {
         let existing = pt.calculated_fields.iter().position(|c| c.name.eq_ignore_ascii_case(&name));
         if delete {
             let i = existing.ok_or_else(|| bad(C, format!("no calculated field `{name}`")))?;
@@ -422,7 +424,11 @@ pub(super) fn calculated_field(s: &mut Session, p: &Json) -> Result<Json> {
             return Err(bad(C, format!("`{canon}` refers to itself through its formula")));
         }
         if existing.is_none() && to_values && !pt.values.iter().any(|v| v.source_col.eq_ignore_ascii_case(&canon)) {
-            add_to_area(pt, src, AreaPlacement { cmd: C, field: &canon, area: "values", func: Some(PivotFunc::Sum), name: None, position: None })?;
+            add_to_area(
+                pt,
+                src,
+                AreaPlacement { cmd: C, field: &canon, area: "values", func: Some(PivotFunc::Sum), name: None, position: None, region: wb.region },
+            )?;
         }
         Ok(json!({
             "name": canon,
@@ -465,7 +471,7 @@ pub(super) fn move_field(s: &mut Session, p: &Json) -> Result<Json> {
     let from = area_param(C, str_param(p, "from"))?;
     let to = area_param(C, str_param(p, "to"))?;
     let pos = position_param(p);
-    update(s, p, |pt, src, _| {
+    update(s, p, |pt, src, wb| {
         let field = stored_name(pt, &field, from);
         if is_values_field(src, &field) {
             if p.get("valuesPosition").is_some() {
@@ -516,7 +522,7 @@ pub(super) fn move_field(s: &mut Session, p: &Json) -> Result<Json> {
         let kept = pt.rows.iter().chain(pt.columns.iter()).find(|f| f.source_col.eq_ignore_ascii_case(&field)).cloned();
         let hidden = pt.filters.iter().find(|f| f.source_col.eq_ignore_ascii_case(&field)).cloned();
         let src_field = remove_from_area(C, pt, &field, from)?;
-        add_to_area(pt, src, AreaPlacement { cmd: C, field: &src_field, area: to, func: None, name: None, position: pos })?;
+        add_to_area(pt, src, AreaPlacement { cmd: C, field: &src_field, area: to, func: None, name: None, position: pos, region: wb.region })?;
         if matches!(to, "rows" | "columns") {
             let list = if to == "rows" { &mut pt.rows } else { &mut pt.columns };
             if let (Some(k), Some(slot)) = (kept, list.iter_mut().find(|f| f.source_col.eq_ignore_ascii_case(&src_field))) {
@@ -547,7 +553,7 @@ pub(super) fn value_settings(s: &mut Session, p: &Json) -> Result<Json> {
     };
     let name = str_param(p, "name").map(str::to_string);
     let fmt = p.get("numberFormat").cloned();
-    update(s, p, |pt, src, _| {
+    update(s, p, |pt, src, wb| {
         let field = field.as_deref().map(|f| stored_name(pt, f, "values"));
         let i = match (index, &field) {
             (Some(i), _) => i,
@@ -578,8 +584,9 @@ pub(super) fn value_settings(s: &mut Session, p: &Json) -> Result<Json> {
                 cur.name.eq_ignore_ascii_case(base) || cur.name.strip_prefix(base).is_some_and(|r| r.chars().all(|c| c.is_ascii_digit()))
             };
             let legacy = cur.func == PivotFunc::CountNumbers && is_auto(&format!("Count Numbers of {}", cur.source_col));
-            if is_auto(&auto_name(cur.func, &cur.source_col)) || legacy {
-                v.name = unique_value_name(pt, &auto_name(f, &cur.source_col), Some(i));
+            // The automatic name of either language: English from older files, the region's from new ones.
+            if pv::value_names(wb.region, cur.func, &cur.source_col).iter().any(|n| is_auto(n)) || legacy {
+                v.name = unique_value_name(pt, &auto_name(wb.region, f, &cur.source_col), Some(i));
             }
         }
         if let Some(n) = &name {

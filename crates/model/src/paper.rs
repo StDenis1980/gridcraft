@@ -71,6 +71,15 @@ pub fn canonical(name: &str) -> Option<&'static str> {
     PAPERS.iter().map(|(n, _, _)| *n).find(|n| key(n) == k).or_else(|| ALIASES.iter().find(|(a, _)| *a == k).map(|(_, n)| *n))
 }
 
+/// The paper a new sheet starts on in a region (BCP 47 tag such as `es-ES`): Letter where it is
+/// the office paper (the United States, Canada, Mexico and a few countries around them), A4
+/// everywhere else.
+pub fn default_for_region(tag: &str) -> &'static str {
+    const LETTER: [&str; 15] = ["US", "CA", "MX", "CL", "CO", "CR", "DO", "GT", "NI", "PA", "PH", "PR", "SV", "VE", "BZ"];
+    let region = tag.rsplit('-').next().unwrap_or("");
+    if LETTER.contains(&region) || !tag.contains('-') && tag.eq_ignore_ascii_case("en") { "Letter" } else { "A4" }
+}
+
 /// The size of paper `name` in points (width, height).
 pub fn size_pt(name: &str) -> Option<(f32, f32)> {
     let n = canonical(name)?;
@@ -136,5 +145,18 @@ mod tests {
         assert_eq!(for_size(1000.0, 10.0), None);
         assert_eq!(for_size(f32::NAN, 792.0), None);
         assert_eq!(for_size(f32::INFINITY, f32::INFINITY), None);
+    }
+}
+
+#[cfg(test)]
+mod region_tests {
+    use super::default_for_region;
+
+    #[test]
+    fn spain_and_ukraine_print_on_a4_and_the_united_states_on_letter() {
+        assert_eq!(default_for_region("es-ES"), "A4");
+        assert_eq!(default_for_region("uk-UA"), "A4");
+        assert_eq!(default_for_region("en-US"), "Letter");
+        assert_eq!(default_for_region("es-MX"), "Letter");
     }
 }

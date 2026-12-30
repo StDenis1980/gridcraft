@@ -147,6 +147,18 @@ pub fn starts_with_date(wb: &Workbook, sheet: usize, src: RangeRef) -> bool {
     cell.formula.is_none() && cell.value.is_number() && is_date_format(wb.styles.get(cell.style).num_fmt.as_str())
 }
 
+/// The month and weekday lists of a region, which AutoFill continues as Excel does in that
+/// language (`lunes` → `martes`, `січень` → `лютий`). English is already built in.
+fn region_lists(region: &gridcraft_core::Region) -> Vec<Vec<String>> {
+    if region.tag.starts_with("en") {
+        return Vec::new();
+    }
+    let owned = |names: &[&str]| names.iter().map(|n| (*n).to_string()).collect::<Vec<String>>();
+    // The order of the built-in English lists: abbreviated days, days, abbreviated months, months,
+    // so `mar` is Tuesday in Spanish before it is March, as `Tue` and `Mar` are.
+    vec![owned(&region.weekdays_abbr), owned(&region.weekdays), owned(&region.months_abbr), owned(&region.months)]
+}
+
 /// Built-in custom lists.
 fn lists() -> Vec<Vec<String>> {
     let short_days: Vec<String> = WEEKDAYS.iter().map(|d| d.get(..3).unwrap_or(d).to_string()).collect();
@@ -186,7 +198,8 @@ pub fn fill_except(
     mode: FillMode,
     skip_rows: &std::collections::BTreeSet<u32>,
 ) -> Result<()> {
-    let custom = cx.wb.custom_lists.clone();
+    let mut custom = cx.wb.custom_lists.clone();
+    custom.extend(region_lists(cx.wb.region));
     let Some(sh) = cx.wb.sheet(sheet) else { return Ok(()) };
     // Direction: down/up if target extends rows, else right/left.
     let vertical = fills_vertically(src, target);
@@ -363,6 +376,8 @@ enum Pattern {
         step: i64,
         upper: bool,
         lower: bool,
+        /// The source starts with a capital, so the list's names do too (`Lunes` → `Martes`).
+        capital: bool,
     },
     /// Dates stepping by months (same day each month) or years.
     Months {
@@ -503,7 +518,7 @@ impl Pattern {
             let texts: Vec<String> = vals.iter().filter_map(|v| v.as_text().map(str::to_string)).collect();
             let all_lists: Vec<Vec<String>> = custom.iter().cloned().chain(lists()).collect();
             for list in &all_lists {
-                let idx: Vec<Option<usize>> = texts.iter().map(|t| list.iter().position(|l| l.eq_ignore_ascii_case(t))).collect();
+                let idx: Vec<Option<usize>> = texts.iter().map(|t| list.iter().position(|l| l.to_lowercase() == t.to_lowercase())).collect();
                 if idx.iter().all(Option::is_some) {
                     let idx: Vec<usize> = idx.into_iter().flatten().collect();
                     let first = idx.first().copied().unwrap_or(0);
@@ -512,7 +527,8 @@ impl Pattern {
                     let t0 = texts.first().cloned().unwrap_or_default();
                     let upper = t0.chars().all(|c| !c.is_lowercase()) && t0.chars().any(char::is_alphabetic) && t0.len() > 1;
                     let lower = t0.chars().all(|c| !c.is_uppercase());
-                    return Pattern::List { list: list.clone(), last, first, step, upper, lower };
+                    let capital = !upper && t0.chars().next().is_some_and(char::is_uppercase);
+                    return Pattern::List { list: list.clone(), last, first, step, upper, lower, capital };
                 }
             }
             // Text with a number at the end (or start).
@@ -565,7 +581,7 @@ impl Pattern {
                 let n = if quarter { n.checked_sub(1)?.rem_euclid(4) + 1 } else { n.checked_abs()? };
                 Some(Value::text(format!("{prefix}{n:0width$}{}", ordinal_suffix(n, suffix), width = *width)))
             }
-            Pattern::List { list, last, first, step, upper, lower } => {
+            Pattern::List { list, last, first, step, upper, lower, capital } => {
                 let len = list.len() as i64;
                 if len == 0 {
                     return None;
@@ -575,6 +591,9 @@ impl Pattern {
                 let s = list.get(i)?.clone();
                 Some(Value::text(if *upper {
                     s.to_uppercase()
+                } else if *capital && s.chars().next().is_some_and(char::is_lowercase) {
+                    let mut chars = s.chars();
+                    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or(s)
                 } else if *lower && !s.chars().next().is_some_and(char::is_uppercase) {
                     s.to_lowercase()
                 } else {

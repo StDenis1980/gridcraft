@@ -41,6 +41,7 @@ craft-window = { workspace = true }
 rfd = { workspace = true }
 arboard = { workspace = true, features = ["image-data"] }
 gridcraft-mcp = { workspace = true }
+gridcraft-assist = { workspace = true }
 # The control channel's token (OS random numbers); already in the tree.
 getrandom = "0.4"
 # Tinta Office error reports (`tinta_report.rs`): the same TLS set-up as craft-update, so nothing

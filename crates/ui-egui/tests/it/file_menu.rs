@@ -1455,3 +1455,27 @@ fn get_data_keeps_the_import_options_when_the_picker_supplies_the_file() {
     assert_eq!(sheet.value(CellRef::new(1, 1)), Value::Number(36.0), "the delimiter option survives the picker");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn new_from_template_uses_the_template_picker_and_adds_an_untitled_workbook() {
+    let dir = std::env::temp_dir().join(format!("gridcraft-new-template-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let template = dir.join("Plan.xltx");
+    let mut maker = Session::new();
+    maker.execute("file.new", serde_json::json!({})).unwrap();
+    maker.execute("cell.set", serde_json::json!({"cell": "A1", "input": "from the template"})).unwrap();
+    let bytes = maker.execute("file.saveBytes", serde_json::json!({"format": "xlsx"})).unwrap();
+    std::fs::write(&template, gridcraft_engine::io::base64_decode(bytes["base64"].as_str().unwrap()).unwrap()).unwrap();
+    let picked = template.to_string_lossy().to_string();
+    let mut h = harness(Services { pick_template: Some(Box::new(move || Some(picked.clone()))), ..Default::default() });
+    h.state_mut().run("cell.set", serde_json::json!({"cell": "A1", "input": "mine"})).unwrap();
+    let before = h.state().session.documents().len();
+    h.state_mut().run_or_alert("file.newFromTemplate", serde_json::json!({}));
+    h.step();
+    let docs = h.state().session.documents();
+    assert_eq!(docs.len(), before + 1);
+    let d = h.state().session.active().unwrap();
+    assert!(d.path.is_none(), "the template file is never the save target");
+    assert_eq!(d.wb.sheets[0].value(CellRef::new(0, 0)), Value::Text("from the template".into()));
+    let _ = std::fs::remove_dir_all(&dir);
+}

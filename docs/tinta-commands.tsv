@@ -110,6 +110,7 @@ edit.goToSpecial	reads_document
 edit.paste	changes_document,reads_document
 edit.pasteSpecial	changes_document,reads_document
 edit.redo	reads_document
+edit.repeat	reads_document
 edit.replace	changes_document,reads_document
 edit.selectAll	reads_document
 edit.undo	reads_document
@@ -121,6 +122,7 @@ file.exportCsv	reads_document,writes_disk
 file.exportHtml	reads_document,writes_disk
 file.exportPdf	reads_document,writes_disk
 file.new	reads_document
+file.newFromTemplate	reads_document
 file.open	reads_disk,reads_document
 file.options	reads_document
 file.print	print,reads_document,writes_disk
@@ -286,6 +288,7 @@ pivot.delete	changes_document,reads_document
 pivot.fieldList	reads_document
 pivot.fields	reads_document
 pivot.filter	changes_document,reads_document
+pivot.getPivotDataFormula	changes_document,reads_document
 pivot.grandTotals	changes_document,reads_document
 pivot.group	changes_document,reads_document
 pivot.layout	changes_document,reads_document

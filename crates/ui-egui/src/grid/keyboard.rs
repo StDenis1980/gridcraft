@@ -161,7 +161,8 @@ pub(super) fn keyboard(app: &mut SheetApp, ctx: &egui::Context, resp: &egui::Res
                     }
                     Key::F8 if !cmd => toggle_selection_mode(app, shift),
                     Key::F9 => app.run_or_alert("formulas.calculateNow", json!({})),
-                    Key::F4 if !cmd => {}
+                    // F4 outside editing repeats the last change (while editing it cycles references).
+                    Key::F4 if !cmd => repeat_last_change(app),
                     // Ctrl+Shift+letter (⌘⇧letter) runs the macro with that shortcut, unless GridCraft uses it.
                     _ if cmd && shift && !m.alt && crate::macro_ui::run_shortcut(app, key) => {}
                     _ if cmd && !crate::keymap::altgr_text(ctx, m, ctx.os() == egui::os::OperatingSystem::Mac) => {
@@ -357,5 +358,12 @@ fn cancel_pending(app: &mut SheetApp) {
     if app.grid.quick_analysis.open.take().is_none() {
         app.session.clipboard = None;
         app.session.format_painter = None;
+    }
+}
+
+/// F4 outside editing: the last change again, when there is one.
+fn repeat_last_change(app: &mut SheetApp) {
+    if app.session.can_repeat() {
+        app.run_or_alert("edit.repeat", json!({}));
     }
 }

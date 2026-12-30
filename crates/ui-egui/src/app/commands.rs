@@ -349,6 +349,10 @@ impl SheetApp {
                 self.ui.english_function_names = p.get("on").and_then(Json::as_bool).unwrap_or(!self.ui.english_function_names);
                 Ok(json!({"on": self.ui.english_function_names}))
             }
+            "options.getPivotData" => {
+                self.ui.use_get_pivot_data = p.get("on").and_then(Json::as_bool).unwrap_or(!self.ui.use_get_pivot_data);
+                Ok(json!({"on": self.ui.use_get_pivot_data}))
+            }
             "view.interfaceScale" => {
                 // `{"percent": 125}` or `{"percent": "auto"}`; out-of-range values are clamped.
                 let percent = match p.get("percent") {
@@ -400,6 +404,14 @@ impl SheetApp {
                 // Tinta Office: Share Tinta Office (the link is copied on the next frame).
                 self.tinta_share.request();
                 Ok(json!({"url": crate::tinta_share::URL}))
+            }
+            "ui.assistant" => {
+                // Tinta Office: the built-in assistant's panel (experimental, off until turned on in Options).
+                #[cfg(not(target_arch = "wasm32"))]
+                if crate::assist::toggle(self) {
+                    return Some(Ok(json!({"open": self.assist.open})));
+                }
+                return Some(Err("The built-in assistant is not in this build".into()));
             }
             "ui.whatsNew" => {
                 // Tinta Office: the What's new window (it opens on the next frame).
@@ -569,6 +581,11 @@ impl SheetApp {
                     }
                 } else {
                     self.open_dialog("open", json!({}));
+                }
+            }
+            "openTemplate" => {
+                if let Some(path) = self.services.pick_template.as_ref().and_then(|pick| pick()) {
+                    self.run_or_alert("file.newFromTemplate", json!({"path": path}));
                 }
             }
             "saveAs" => {

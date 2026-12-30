@@ -14,7 +14,9 @@ pub(super) fn insert_sheet(s: &mut Session, p: &Json) -> Result<Json> {
     let idx = edit_doc(d, |cx| {
         // Excel inserts before the active sheet; the "+" button appends after it.
         let at = before.unwrap_or(cx.wb.active_sheet() + 1).min(cx.wb.sheets.len());
-        cx.wb.sheets.insert(at, Arc::new(Sheet::new(name.clone())));
+        let mut sheet = Sheet::new(name.clone());
+        sheet.print.paper = gridcraft_model::paper::default_for_region(cx.wb.region.tag).into();
+        cx.wb.sheets.insert(at, Arc::new(sheet));
         // Names scoped to later sheets shift.
         for n in cx.wb.names_mut().iter_mut() {
             if let Some(sc) = n.scope.as_mut()

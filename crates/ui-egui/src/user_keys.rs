@@ -102,13 +102,14 @@ pub(crate) const ACTIONS: &[Action] = &[
     a("home.insertSheet", "Insert sheet", "Sheets", "Shift+F11", Do::Cmd("home.insertSheet")),
     a("view.collapseRibbon", "Collapse the ribbon", "View", "Mod+F1", Do::Cmd("view.collapseRibbon")),
     a("view.expandFormulaBar", "Expand the formula bar", "View", "Mod+Shift+U", Do::Cmd("view.expandFormulaBar")),
+    a("assistant.toggle", "Assistant", "View", "Mod+Shift+I", Do::Cmd("ui.assistant")),
 ];
 
 /// Keys that cannot change, with the reason shown in the window.
 pub(crate) const FIXED: &[(&str, &str, &str)] = &[
     ("Mod+C / Mod+X / Mod+V", "Copy, Cut, Paste", "The system's clipboard sends these, and text fields use them too."),
     ("Arrows, Tab, Enter, Esc", "Move and confirm", "Moving in the grid and editing a cell need them."),
-    ("F2, F4, Delete, Backspace", "Edit a cell, cycle references, clear", "Editing a cell needs them."),
+    ("F2, F4, Delete, Backspace", "Edit a cell, cycle references (repeat the last change outside editing), clear", "Editing a cell needs them."),
 ];
 
 /// A key combination: Command (Ctrl) held, Control on a Mac, Alt, Shift and the key.

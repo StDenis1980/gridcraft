@@ -27,7 +27,7 @@ mod layout;
 mod params;
 
 use charts::{insert_pivot_chart, recommended};
-use create::{insert_pivot, options, show_details, summarize_table};
+use create::{get_pivot_data_formula, insert_pivot, options, show_details, summarize_table};
 use fields::{add_field, calculated_field, fields, list, move_field, remove_field, value_settings};
 use layout::{change_source, collapse, delete, filter, grand_totals, group, layout, refresh, refresh_all, sort};
 
@@ -214,11 +214,20 @@ pub fn specs() -> Vec<CommandSpec> {
             show_details
         ),
         cmd!(
+            "pivot.getPivotDataFormula",
+            "Generate GetPivotData",
+            ["PivotTable Analyze", "PivotTable"],
+            None,
+            "{cell?: \"B5\" (a value, subtotal or grand total cell of a PivotTable on the active sheet; default: the active cell)} → {formula: \"GETPIVOTDATA(...)\"} (without the =), the formula Excel inserts when that cell is clicked while a formula is typed. An error when the cell is not part of a report's values.",
+            has_doc,
+            get_pivot_data_formula
+        ),
+        cmd!(
             "pivot.options",
             "PivotTable Options",
             ["PivotTable Analyze", "PivotTable"],
             None,
-            "{pivot?, enableShowDetails?: bool (Data › Enable show details: off, Show Details and double-clicking a value cell list no records)} → {enableShowDetails}",
+            "{pivot?, enableShowDetails?: bool (Data › Enable show details: off, Show Details and double-clicking a value cell list no records), grandTotalsRows?: bool, grandTotalsCols?: bool, showHeaders?: bool (Layout & Format; as in `pivot.layout`)} → the settings {pivot, enableShowDetails, grandTotalsRows, grandTotalsCols, showHeaders}. With none of them it only reads them, and asks the window for the PivotTable Options dialog.",
             has_doc,
             options
         ),

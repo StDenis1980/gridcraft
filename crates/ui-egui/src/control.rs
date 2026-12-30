@@ -312,6 +312,11 @@ pub fn handle(app: &mut SheetApp, ctx: &egui::Context, method: &str, p: &Json) -
                 ("options.highlightActiveRow", "Highlight the active cell's row", "{on?: bool} (toggles without it) → {on}"),
                 ("options.englishFunctionNames", "Use English function names", "{on?: bool} (toggles without it) → {on}"),
                 (
+                    "options.getPivotData",
+                    "Use GetPivotData functions for PivotTable references",
+                    "{on?: bool} (toggles without it) → {on}; off: clicking a PivotTable cell in a formula inserts its address",
+                ),
+                (
                     "options.agents",
                     "Agents",
                     "{controlPort?: int, readRoot?: string, writeRoot?: string, whenAppClosed?: launch|headless|error} saves those settings → {settings, status, allowed, mcpFlag}",
@@ -324,6 +329,7 @@ pub fn handle(app: &mut SheetApp, ctx: &egui::Context, method: &str, p: &Json) -
                 ("ui.dialog", "Open Dialog", ""),
                 ("ui.feedback", "Send Feedback", "{} → {available}; opens the Tinta Office feedback dialog when this build can send"),
                 ("ui.shareTinta", "Share Tinta Office", "{} → {url}; copies the Tinta Office website's link to the clipboard on the next frame"),
+                ("ui.assistant", "Assistant", "{} → {open}; toggles the built-in assistant panel (an error where this build has none)"),
                 ("ui.whatsNew", "What's New", "{} → {open}; opens the Tinta Office What's new window (an error where this build has none)"),
                 (
                     "ui.selectionMode",
