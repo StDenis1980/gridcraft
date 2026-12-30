@@ -1545,6 +1545,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
             "Sunt disponibile {count} comenzi ale motorului. Consultați docs/mcp.md și docs/control-protocol.md."
         }
+        "experimental" => "experimental",
+        "not set up" => "neconfigurat",
+        "Open options" => "Deschide opțiunile",
+        "Selection: {}" => "Selecție: {}",
+        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
+            "Asistentul este dezactivat. Activați-l și alegeți o conexiune în Fișier › Opțiuni › Asistent integrat."
+        }
+        "Not applied." => "Neaplicat.",
+        "This action is not available to the assistant." => "Această acțiune nu este disponibilă pentru asistent.",
         _ => return None,
     })
 }

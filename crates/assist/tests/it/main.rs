@@ -156,3 +156,18 @@ fn a_window_or_doc_id_from_the_model_does_not_miss_the_copy() {
     let defs = draft.list();
     assert!(defs.iter().all(|d| d["inputSchema"]["properties"].get("window").is_none()), "the copy's ids are not offered");
 }
+
+#[test]
+fn listed_commands_exist_and_unlisted_ones_stay_out() {
+    // A listed id that no longer exists would be a stale decision; keep the lists current.
+    let all: Vec<&str> = gridcraft_engine::command_specs().iter().map(|c| c.id).collect();
+    let allowed = gridcraft_assist::allowed_command_ids();
+    assert!(!allowed.is_empty());
+    for id in &allowed {
+        assert!(all.contains(id), "{id} is listed but is not a command");
+    }
+    // What reaches files, the web, scripts, the clipboard or the app is not among them.
+    for id in ["file.saveAs", "data.fromWeb", "insert.picture", "python.set", "edit.paste", "review.protectSheet", "home.addIns", "window.new"] {
+        assert!(!allowed.contains(&id), "{id} must stay out of the draft");
+    }
+}

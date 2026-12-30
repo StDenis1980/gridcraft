@@ -1538,6 +1538,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
             "K dispozici je {count} příkazů jádra. Viz docs/mcp.md a docs/control-protocol.md."
         }
+        "experimental" => "experimentální",
+        "not set up" => "nenastaveno",
+        "Open options" => "Otevřít možnosti",
+        "Selection: {}" => "Výběr: {}",
+        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
+            "Asistent je vypnutý. Zapněte ho a vyberte připojení v části Soubor › Možnosti › Vestavěný asistent."
+        }
+        "Not applied." => "Nepoužito.",
+        "This action is not available to the assistant." => "Tato akce není pro asistenta dostupná.",
         _ => return None,
     })
 }

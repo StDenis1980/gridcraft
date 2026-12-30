@@ -143,6 +143,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Delete Level" => "Suprimix el nivell",
         "Smallest to Largest" => "De més xicotet a més gran",
         "Largest to Smallest" => "De més gran a més xicotet",
+        "experimental" => "experimental",
+        "not set up" => "sense configurar",
+        "Open options" => "Obri les opcions",
+        "Selection: {}" => "Selecció: {}",
+        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
+            "L'assistent està desactivat. Activeu-lo i trieu una connexió a Fitxer › Opcions › Assistent integrat."
+        }
+        "Not applied." => "No s'ha aplicat.",
+        "This action is not available to the assistant." => "Esta acció no està disponible per a l'assistent.",
         _ => return None,
     })
 }

@@ -180,6 +180,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Standard Colors" => "Cores predefinidas",
         "Submitting print job…" => "A enviar trabalho de impressão…",
         "Visible sheets" => "Folhas visíveis",
+        "experimental" => "experimental",
+        "not set up" => "não configurado",
+        "Open options" => "Abrir opções",
+        "Selection: {}" => "Seleção: {}",
+        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
+            "O assistente está desativado. Ative-o e escolha uma ligação em Ficheiro › Opções › Assistente integrado."
+        }
+        "Not applied." => "Não aplicado.",
+        "This action is not available to the assistant." => "Esta ação não está disponível para o assistente.",
         _ => return None,
     })
 }

@@ -1351,6 +1351,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
             "Номери сторінок і діапазони для друку, наприклад 2-4, 7. Залиште порожнім, щоб надрукувати всі сторінки."
         }
         "{key} already belongs to {action}." => "{key} уже призначено для дії «{action}».",
+        "experimental" => "експериментально",
+        "not set up" => "не налаштовано",
+        "Open options" => "Відкрити параметри",
+        "Selection: {}" => "Виділення: {}",
+        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
+            "Помічник вимкнено. Увімкніть його та виберіть підключення в меню Файл › Параметри › Вбудований помічник."
+        }
+        "Not applied." => "Не застосовано.",
+        "This action is not available to the assistant." => "Ця дія недоступна для помічника.",
         _ => return None,
     })
 }

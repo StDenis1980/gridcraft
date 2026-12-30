@@ -1577,6 +1577,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Lookup &\nReference" => "Búsqueda y\nreferencia",
         "Math &\nTrig" => "Matemáticas y\ntrigonometría",
         "More\nFunctions" => "Más\nfunciones",
+        "experimental" => "experimental",
+        "not set up" => "sin configurar",
+        "Open options" => "Abrir opciones",
+        "Selection: {}" => "Selección: {}",
+        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
+            "El asistente está desactivado. Actívelo y elija una conexión en Archivo › Opciones › Asistente integrado."
+        }
+        "Not applied." => "No aplicado.",
+        "This action is not available to the assistant." => "Esta acción no está disponible para el asistente.",
         _ => return None,
     })
 }

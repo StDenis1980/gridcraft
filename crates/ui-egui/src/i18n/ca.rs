@@ -1578,6 +1578,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
             "Hi ha {count} ordres del motor disponibles. Vegeu docs/mcp.md i docs/control-protocol.md."
         }
+        "experimental" => "experimental",
+        "not set up" => "sense configurar",
+        "Open options" => "Obri les opcions",
+        "Selection: {}" => "Selecció: {}",
+        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
+            "L'assistent està desactivat. Activeu-lo i trieu una connexió a Fitxer › Opcions › Assistent integrat."
+        }
+        "Not applied." => "No s'ha aplicat.",
+        "This action is not available to the assistant." => "Aquesta acció no està disponible per a l'assistent.",
         _ => return None,
     })
 }

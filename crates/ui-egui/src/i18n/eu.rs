@@ -1550,6 +1550,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
             "{count} motor-komando daude erabilgarri. Ikusi docs/mcp.md eta docs/control-protocol.md."
         }
+        "experimental" => "esperimentala",
+        "not set up" => "konfiguratu gabe",
+        "Open options" => "Ireki aukerak",
+        "Selection: {}" => "Hautapena: {}",
+        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
+            "Laguntzailea desaktibatuta dago. Aktibatu eta aukeratu konexio bat Fitxategia › Aukerak › Laguntzaile integratua atalean."
+        }
+        "Not applied." => "Ez da aplikatu.",
+        "This action is not available to the assistant." => "Ekintza hau ez dago laguntzailearentzat erabilgarri.",
         _ => return None,
     })
 }
