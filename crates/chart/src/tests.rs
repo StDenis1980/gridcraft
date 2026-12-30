@@ -3108,3 +3108,32 @@ fn data_labels_can_say_the_category_the_series_or_the_percentage() {
     c.label_parts = gridcraft_model::DataLabelParts { value: true, category: false, series: true, percent: false };
     assert!(texts(&c, &d).iter().any(|t| t.starts_with("North, ")), "series name before the value");
 }
+
+#[test]
+fn legend_swatch_shows_the_marker_shape_of_the_series() {
+    use gridcraft_model::{MarkerSymbol, SeriesMarker};
+    let swatch = |kind, symbol| {
+        let mut s = series("Sales", &[1.0, 2.0], [10, 20, 30, 255], kind);
+        s.marker = SeriesMarker { symbol, size: None };
+        let d = ChartData { category_levels: vec![], palette: vec![], categories: vec!["a".into(), "b".into()], series: vec![s] };
+        legend_entries(&chart(kind), &d)[0].2
+    };
+    assert_eq!(swatch(ChartKind::LineMarkers, Some(MarkerSymbol::Square)), Swatch::LineSymbol(MarkerSymbol::Square));
+    assert_eq!(swatch(ChartKind::Line, Some(MarkerSymbol::Diamond)), Swatch::LineSymbol(MarkerSymbol::Diamond));
+    assert_eq!(swatch(ChartKind::Scatter, Some(MarkerSymbol::Triangle)), Swatch::Symbol(MarkerSymbol::Triangle));
+    assert_eq!(swatch(ChartKind::LineMarkers, Some(MarkerSymbol::None)), Swatch::Line, "a hidden marker leaves the plain line");
+    assert_eq!(swatch(ChartKind::LineMarkers, None), Swatch::LineMarker);
+    // And it is drawn: a square swatch is a rectangle in the series colour, not a circle.
+    let d = ChartData {
+        category_levels: vec![],
+        palette: vec![],
+        categories: vec!["a".into()],
+        series: vec![series("Sales", &[1.0], [10, 20, 30, 255], ChartKind::LineMarkers)],
+    };
+    let mut square = d.clone();
+    square.series[0].marker = SeriesMarker { symbol: Some(MarkerSymbol::Square), size: Some(2) };
+    let m = ApproxMeasure;
+    let circles =
+        |data: &ChartData| render(&chart(ChartKind::LineMarkers), data, 600.0, 400.0, &m).iter().filter(|p| matches!(p, Prim::Circle { .. })).count();
+    assert!(circles(&square) < circles(&d), "the square swatch and markers replace the circles");
+}

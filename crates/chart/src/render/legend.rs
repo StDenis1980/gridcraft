@@ -6,7 +6,7 @@ use super::{
     Chart, ChartData, ChartKind, Ctx, DOWN, HAlign, LABEL_SIZE, MAX_SERIES, MAX_TRENDLINES, Prim, Rgba, TEXT, Theme, UP, VAlign, auto_name,
     points_per_series, series_color,
 };
-use gridcraft_model::LegendPos;
+use gridcraft_model::{LegendPos, MarkerSymbol};
 
 /// How a legend entry's swatch is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,6 +15,10 @@ pub enum Swatch {
     Line,
     LineMarker,
     Marker,
+    /// A line with the marker shape the series asks for.
+    LineSymbol(MarkerSymbol),
+    /// A lone marker of the shape the series asks for.
+    Symbol(MarkerSymbol),
 }
 
 /// Colour of point `j` for charts that colour by point (pie, doughnut, treemap, sunburst).
@@ -94,20 +98,8 @@ pub(super) fn legend_entries_capped(chart: &Chart, data: &ChartData, labels: &Ch
         }
         _ => {
             let series = data.series.iter().take(MAX_SERIES);
-            let mut out: Vec<(String, Rgba, Swatch)> = series
-                .clone()
-                .map(|s| {
-                    let sw = match s.kind {
-                        ChartKind::Line | ChartKind::LineStacked | ChartKind::LineStacked100 | ChartKind::Radar | ChartKind::ScatterLines => {
-                            Swatch::Line
-                        }
-                        ChartKind::LineMarkers | ChartKind::LineStacked100Markers => Swatch::LineMarker,
-                        ChartKind::Scatter | ChartKind::Bubble => Swatch::Marker,
-                        _ => Swatch::Box,
-                    };
-                    (s.name.clone(), s.color, sw)
-                })
-                .collect();
+            let mut out: Vec<(String, Rgba, Swatch)> =
+                series.clone().map(|s| (s.name.clone(), s.color, series_swatch(s.kind, s.marker.symbol))).collect();
             // Trendlines follow the series, named "Linear (Sales)" unless given a name.
             for s in series.filter(|s| supports_trendline(s.kind)) {
                 for t in s.trendlines.iter().take(MAX_TRENDLINES) {
@@ -120,6 +112,23 @@ pub(super) fn legend_entries_capped(chart: &Chart, data: &ChartData, labels: &Ch
 }
 
 // ---------------------------------------------------------------- legend
+
+/// The legend swatch of a series: its kind's, with the marker shape the series asks for. A marker
+/// the series hides leaves a plain line.
+pub(super) fn series_swatch(kind: ChartKind, symbol: Option<MarkerSymbol>) -> Swatch {
+    let base = match kind {
+        ChartKind::Line | ChartKind::LineStacked | ChartKind::LineStacked100 | ChartKind::Radar | ChartKind::ScatterLines => Swatch::Line,
+        ChartKind::LineMarkers | ChartKind::LineStacked100Markers => Swatch::LineMarker,
+        ChartKind::Scatter | ChartKind::Bubble => Swatch::Marker,
+        _ => Swatch::Box,
+    };
+    match (base, symbol) {
+        (Swatch::Line | Swatch::LineMarker, Some(MarkerSymbol::None)) => Swatch::Line,
+        (Swatch::Line | Swatch::LineMarker, Some(sym)) => Swatch::LineSymbol(sym),
+        (Swatch::Marker, Some(sym)) if sym != MarkerSymbol::None => Swatch::Symbol(sym),
+        (base, _) => base,
+    }
+}
 
 pub(super) fn swatch_w(sw: Swatch, s: f32) -> f32 {
     if sw == Swatch::Box { s } else { s * 2.0 }
@@ -134,6 +143,11 @@ pub(super) fn draw_swatch(ctx: &mut Ctx, sw: Swatch, x: f32, yc: f32, s: f32, co
             ctx.out.push(Prim::Circle { cx: x + s, cy: yc, r: s * 0.35, fill: Some(color), stroke: None });
         }
         Swatch::Marker => ctx.out.push(Prim::Circle { cx: x + s, cy: yc, r: s * 0.4, fill: Some(color), stroke: None }),
+        Swatch::LineSymbol(sym) => {
+            ctx.hline(x, x + 2.0 * s, yc, color, 2.0);
+            super::lines::draw_marker_shape(ctx, sym, x + s, yc, s * 0.35, color);
+        }
+        Swatch::Symbol(sym) => super::lines::draw_marker_shape(ctx, sym, x + s, yc, s * 0.4, color),
     }
 }
 

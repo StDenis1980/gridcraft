@@ -232,7 +232,6 @@ pub(super) fn draw_markers(ctx: &mut Ctx, pts: impl Iterator<Item = [f32; 2]>, r
 
 /// A marker of the shape the series asks for, `size` points across (Excel's default is 5).
 pub(super) fn draw_shaped_markers(ctx: &mut Ctx, pts: impl Iterator<Item = [f32; 2]>, m: &gridcraft_model::SeriesMarker, color: Rgba) {
-    use gridcraft_model::MarkerSymbol as S;
     let Some(sym) = m.symbol else { return };
     let r = (f32::from(m.size.unwrap_or(5).clamp(2, 72)) * 4.0 / 3.0 / 2.0).max(1.0);
     let mut seen = HashSet::new();
@@ -243,23 +242,29 @@ pub(super) fn draw_shaped_markers(ctx: &mut Ctx, pts: impl Iterator<Item = [f32;
         if !seen.insert(((x * 0.5) as i32, (y * 0.5) as i32)) {
             continue;
         }
-        let outline = Some((WHITE, 0.75));
-        match sym {
-            S::None => {}
-            S::Circle => ctx.out.push(Prim::Circle { cx: x, cy: y, r, fill: Some(color), stroke: outline }),
-            S::Square => ctx.rect(x - r, y - r, 2.0 * r, 2.0 * r, color, outline),
-            S::Diamond => ctx.out.push(Prim::Polygon {
-                pts: vec![[x, y - r * 1.2], [x + r * 1.2, y], [x, y + r * 1.2], [x - r * 1.2, y]],
-                fill: color,
-                stroke: outline,
-            }),
-            S::Triangle => {
-                ctx.out.push(Prim::Polygon { pts: vec![[x, y - r * 1.2], [x + r * 1.2, y + r], [x - r * 1.2, y + r]], fill: color, stroke: outline })
-            }
-            S::X => {
-                ctx.line(vec![[x - r, y - r], [x + r, y + r]], color, 1.5);
-                ctx.line(vec![[x - r, y + r], [x + r, y - r]], color, 1.5);
-            }
+        draw_marker_shape(ctx, sym, x, y, r, color);
+    }
+}
+
+/// One marker of `sym` centred on `(x, y)`, `r` from its centre to its edge; also the legend's.
+pub(super) fn draw_marker_shape(ctx: &mut Ctx, sym: gridcraft_model::MarkerSymbol, x: f32, y: f32, r: f32, color: Rgba) {
+    use gridcraft_model::MarkerSymbol as S;
+    let outline = Some((WHITE, 0.75));
+    match sym {
+        S::None => {}
+        S::Circle => ctx.out.push(Prim::Circle { cx: x, cy: y, r, fill: Some(color), stroke: outline }),
+        S::Square => ctx.rect(x - r, y - r, 2.0 * r, 2.0 * r, color, outline),
+        S::Diamond => ctx.out.push(Prim::Polygon {
+            pts: vec![[x, y - r * 1.2], [x + r * 1.2, y], [x, y + r * 1.2], [x - r * 1.2, y]],
+            fill: color,
+            stroke: outline,
+        }),
+        S::Triangle => {
+            ctx.out.push(Prim::Polygon { pts: vec![[x, y - r * 1.2], [x + r * 1.2, y + r], [x - r * 1.2, y + r]], fill: color, stroke: outline })
+        }
+        S::X => {
+            ctx.line(vec![[x - r, y - r], [x + r, y + r]], color, 1.5);
+            ctx.line(vec![[x - r, y + r], [x + r, y - r]], color, 1.5);
         }
     }
 }
