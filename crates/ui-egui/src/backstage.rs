@@ -21,6 +21,7 @@ use crate::icons::{self, Icon};
 use crate::printing::PageRange;
 use crate::theme::{self, Tokens};
 
+#[cfg(not(target_arch = "wasm32"))]
 mod connect;
 mod options;
 mod print;
