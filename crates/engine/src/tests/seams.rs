@@ -1367,3 +1367,57 @@ fn new_workbooks_and_sheets_start_on_the_regions_paper() {
     us.execute("file.new", json!({})).unwrap();
     assert_eq!(paper_of(&us, 0), "Letter");
 }
+
+/// AutoFill continues the month and weekday names of the workbook's region, with the capital the
+/// source was typed with.
+#[test]
+fn autofill_continues_regional_weekday_and_month_names() {
+    for (region, first, expected) in [
+        ("es-ES", "Lunes", ["Martes", "Miércoles"]),
+        ("es-ES", "enero", ["febrero", "marzo"]),
+        ("uk-UA", "Січень", ["Лютий", "Березень"]),
+        ("en-US", "Monday", ["Tuesday", "Wednesday"]),
+    ] {
+        let mut s = Session::new();
+        s.prefs.region = region.into();
+        s.execute("file.new", json!({})).unwrap();
+        set(&mut s, "A1", first);
+        s.execute("edit.fillSeries", json!({"range": "A1:A3", "type": "autofill"})).unwrap();
+        let wb = &s.doc().unwrap().wb;
+        let got: Vec<String> = (1..=2).map(|r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display()).collect();
+        assert_eq!(got, expected, "{region} {first}");
+    }
+}
+
+/// TEXT reads its format in the workbook's region, as Excel does, and writes the result there.
+#[test]
+fn text_function_reads_and_writes_in_the_regions_notation() {
+    let mut s = Session::new();
+    s.prefs.region = "es-ES".into();
+    s.execute("file.new", json!({})).unwrap();
+    set(&mut s, "A1", r#"=TEXT(DATE(2025,12,9),"dd/mm/aaaa")"#);
+    set(&mut s, "A2", r##"=TEXT(1234.5,"#.##0,00")"##);
+    set(&mut s, "A3", r#"=TEXT(DATE(2025,12,9),"mmmm")"#);
+    let wb = &s.doc().unwrap().wb;
+    let shown = |r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display();
+    assert_eq!((shown(0).as_str(), shown(1).as_str(), shown(2).as_str()), ("09/12/2025", "1.234,50", "diciembre"));
+}
+
+/// Words and AM/PM in a TEXT format keep their letters in languages whose year code is `a`.
+#[test]
+fn text_function_keeps_general_and_am_pm_in_spanish_and_italian() {
+    for region in ["es-ES", "it-IT"] {
+        let mut s = Session::new();
+        s.prefs.region = region.into();
+        s.execute("file.new", json!({})).unwrap();
+        set(&mut s, "A1", r#"=TEXT(12.5,"General")"#);
+        set(&mut s, "A2", r#"=TEXT(0.75,"hh:mm AM/PM")"#);
+        set(&mut s, "A3", "mar");
+        s.execute("edit.fillSeries", json!({"range": "A3:A4", "type": "autofill"})).unwrap();
+        let wb = &s.doc().unwrap().wb;
+        let shown = |r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display();
+        assert_eq!(shown(0), "12,5", "{region}");
+        assert!(shown(1).starts_with("06:00") && !shown(1).contains("YM"), "{region}: {}", shown(1));
+        assert_ne!(shown(3).to_lowercase(), "abr", "{region}: `mar` continues the weekdays before the months");
+    }
+}
