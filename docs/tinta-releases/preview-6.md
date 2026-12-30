@@ -1,0 +1,56 @@
+# Tinta Calculo — Preview 6
+
+> **Status:** 2026-12-30 · notes for the Preview 6 release of 5 January 2027, version 0.21.0 · **Revision history:** 2026-12-30 created with the What's new window's list; what merges before the freeze of 3 January is added then.
+
+Release notes for the GitHub release and the site, in Spanish, Ukrainian and English. Changes since Preview 5 (15 December 2026). Unsigned test build: Windows SmartScreen warns before installing.
+
+## Español
+
+**Tinta Calculo — vista previa 6.** Versión de prueba: úsela con copias de sus hojas de cálculo.
+
+Novedades:
+
+- **Archivos antiguos y de otros programas:** Los libros .xls antiguos se abren con contraseña, gráficos, imágenes, comentarios y colores, y las hojas .ods con sus fórmulas y formatos.
+- **Tablas dinámicas:** Nuevas opciones de tabla dinámica, y un clic en uno de sus valores al escribir una fórmula inserta IMPORTARDATOSDINAMICOS.
+- **Gráficos:** Líneas de unión y de máximos y mínimos, grosor y trazo de las líneas, formas de los marcadores y elección de lo que dicen las etiquetas de datos.
+- **Formato condicional:** Cada conjunto de iconos se dibuja con sus propias imágenes, también los personalizados.
+- **CSV:** Los códigos y teléfonos con cero inicial se quedan como están, y los números con coma decimal se leen como números.
+- **Imprimir y teclas:** Imprima solo las páginas que elija, repita el último cambio con F4 y cambie de hoja con Ctrl+Tab.
+- **Atajos de teclado y ajustes:** Cambie cualquier atajo de teclado en los ajustes y guarde toda su configuración en un archivo para recuperarla tras reinstalar o en otro equipo.
+- **Aspecto más limpio:** Botones sin contorno, más espacio entre los controles y nuevos iconos de la aplicación.
+
+Limitaciones conocidas: Las escalas de tiempo se eliminan al guardar un libro, con un aviso; todavía no se pueden guardar archivos .ods; el texto con acentos y letras ucranianas se ordena ahora por orden alfabético, así que una ordenación antigua puede salir distinta.
+
+## Українська
+
+**Tinta Calculo — попередня версія 6.** Тестова версія: працюйте з копіями таблиць.
+
+Що нового:
+
+- **Старі й інші файли:** Старі книги .xls відкриваються з паролями, діаграмами, зображеннями, коментарями й кольорами, а таблиці .ods з формулами та форматами.
+- **Зведені таблиці:** Нові параметри зведеної таблиці, а клацання її значення під час введення формули вставляє GETPIVOTDATA.
+- **Діаграми:** Лінії проєкції та лінії мінімумів і максимумів, товщина й штрих ліній, форми маркерів і вибір змісту підписів даних.
+- **Умовне форматування:** Кожен набір значків малюється власними зображеннями, зокрема й користувацькі.
+- **CSV:** Коди й телефони з нулем на початку лишаються як є, а числа з десятковою комою читаються як числа.
+- **Друк і клавіші:** Друкуйте лише вибрані сторінки, повторюйте останню зміну клавішею F4 й перемикайте аркуші через Ctrl+Tab.
+- **Клавіші й налаштування:** Змінюйте будь-яке комбінацію клавіш у налаштуваннях і зберігайте всі налаштування у файл, щоб повернути їх після перевстановлення чи на іншому комп'ютері.
+- **Чистіший вигляд:** Кнопки без обведення, більше простору між елементами й нові значки застосунку.
+
+Відомі обмеження: Часові шкали прибираються під час збереження книги, з попередженням; зберігати файли .ods поки не можна; текст із діакритикою та українськими літерами тепер сортується за абеткою, тож старе сортування може вийти іншим.
+
+## English
+
+**Tinta Calculo — Preview 6.** A test version: work on copies of your spreadsheets.
+
+What's new:
+
+- **Old and other files:** Old .xls workbooks open with passwords, charts, pictures, comments and colours, and .ods sheets open with their formulas and formats.
+- **Pivot tables:** New PivotTable options, and a click on a PivotTable value while typing a formula inserts GETPIVOTDATA.
+- **Charts:** Drop lines, high-low lines, line width and dashes, marker shapes, and a choice of what data labels say.
+- **Conditional formatting:** Every icon set is drawn with its own pictures, custom ones included.
+- **CSV:** Codes and phone numbers with a leading zero stay as they are, and numbers with a decimal comma are read as numbers.
+- **Printing and keys:** Print only the pages you choose, repeat the last change with F4, and switch sheets with Ctrl+Tab.
+- **Keyboard shortcuts and settings:** Change any keyboard shortcut in the settings, and save all your settings to a file to bring them back after a reinstall or on another computer.
+- **Cleaner look:** Buttons without outlines, more room between controls and new app icons.
+
+Known limitations: Timelines are removed when a workbook is saved, with a warning; .ods files cannot be saved yet; text with accents and Ukrainian letters now sorts in alphabet order, so an old sort may come out differently.

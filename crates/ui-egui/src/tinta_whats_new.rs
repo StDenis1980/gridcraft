@@ -1,4 +1,4 @@
-//! Tinta Office: the "What's new in Preview 5" window. The desktop app turns it on with its
+//! Tinta Office: the "What's new in Preview 6" window. The desktop app turns it on with its
 //! settings folder ([`enable`]); it then opens by itself once, the first time this release starts
 //! (a small file in that folder remembers it, [`SEEN_FILE`]), and again whenever the What's new
 //! command asks ([`request`]). Close, Esc or a click outside closes it. Without [`enable`]
@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use egui::{Align, Color32, CornerRadius, FontId, Frame, Id, Layout, Margin, RichText, Sense, Stroke, pos2, vec2};
 
 /// The release this list describes. A later release's list opens by itself once again.
-pub const RELEASE: &str = "preview-5";
+pub const RELEASE: &str = "preview-6";
 /// In the settings folder: the release whose list already opened by itself.
 pub const SEEN_FILE: &str = "tinta-whats-new.txt";
 /// The app the list is about.
@@ -329,16 +329,20 @@ fn base(lang: &str) -> String {
 const EN: List = List {
     intro: "A test version: work on copies of your spreadsheets.",
     items: &[
-        ("New interface foundation", "Menus, dialogs and the grid now run on the original project's new shared interface framework."),
         (
-            "Analysis of a selection",
-            "Select two or more cells and a button at their corner (or Ctrl+Q) offers formatting, charts, totals, tables and sparklines in one click.",
+            "Old and other files",
+            "Old .xls workbooks open with passwords, charts, pictures, comments and colours, and .ods sheets open with their formulas and formats.",
         ),
-        ("Drop-down lists with search", "In a cell with a list of allowed values, type to find the value in the list."),
-        ("Filters", "Filter choices are kept when you change colours or the window, and matching ignores upper and lower case in every alphabet."),
-        ("Pivot tables", "A new value summary counts each different value once."),
-        ("Links and fill", "HYPERLINK cells open with a click, and the fill handle's menu offers linear and growth trends."),
-        ("PDF and scripts", "Exported PDFs show letters such as ő and ű, and text in Indian scripts shows with your system's fonts."),
+        ("Pivot tables", "New PivotTable options, and a click on a PivotTable value while typing a formula inserts GETPIVOTDATA."),
+        ("Charts", "Drop lines, high-low lines, line width and dashes, marker shapes, and a choice of what data labels say."),
+        ("Conditional formatting", "Every icon set is drawn with its own pictures, custom ones included."),
+        ("CSV", "Codes and phone numbers with a leading zero stay as they are, and numbers with a decimal comma are read as numbers."),
+        ("Printing and keys", "Print only the pages you choose, repeat the last change with F4, and switch sheets with Ctrl+Tab."),
+        (
+            "Keyboard shortcuts and settings",
+            "Change any keyboard shortcut in the settings, and save all your settings to a file to bring them back after a reinstall or on another computer.",
+        ),
+        ("Cleaner look", "Buttons without outlines, more room between controls and new app icons."),
     ],
 };
 
@@ -347,27 +351,25 @@ const ES: List = List {
     intro: "Versión de prueba: úsela con copias de sus hojas de cálculo.",
     items: &[
         (
-            "Nueva base de la interfaz",
-            "Los menús, los cuadros de diálogo y la cuadrícula funcionan ahora sobre el nuevo marco de interfaz compartido del proyecto original.",
+            "Archivos antiguos y de otros programas",
+            "Los libros .xls antiguos se abren con contraseña, gráficos, imágenes, comentarios y colores, y las hojas .ods con sus fórmulas y formatos.",
         ),
         (
-            "Análisis de una selección",
-            "Seleccione dos o más celdas y un botón en su esquina (o Ctrl+Q) ofrece formatos, gráficos, totales, tablas y minigráficos con un clic.",
-        ),
-        ("Listas desplegables con búsqueda", "En una celda con una lista de valores permitidos, escriba para encontrar el valor en la lista."),
-        (
-            "Filtros",
-            "Las opciones del filtro se conservan al cambiar colores o la ventana, y la búsqueda no distingue mayúsculas de minúsculas en ningún alfabeto.",
-        ),
-        ("Tablas dinámicas", "Un nuevo resumen de valores cuenta cada valor distinto una sola vez."),
-        (
-            "Vínculos y relleno",
-            "Las celdas con HIPERVINCULO se abren con un clic, y el menú del controlador de relleno ofrece tendencias lineal y geométrica.",
+            "Tablas dinámicas",
+            "Nuevas opciones de tabla dinámica, y un clic en uno de sus valores al escribir una fórmula inserta IMPORTARDATOSDINAMICOS.",
         ),
         (
-            "PDF y escrituras",
-            "Los PDF exportados muestran letras como ő y ű, y el texto en escrituras de la India se ve con las fuentes del sistema.",
+            "Gráficos",
+            "Líneas de unión y de máximos y mínimos, grosor y trazo de las líneas, formas de los marcadores y elección de lo que dicen las etiquetas de datos.",
         ),
+        ("Formato condicional", "Cada conjunto de iconos se dibuja con sus propias imágenes, también los personalizados."),
+        ("CSV", "Los códigos y teléfonos con cero inicial se quedan como están, y los números con coma decimal se leen como números."),
+        ("Imprimir y teclas", "Imprima solo las páginas que elija, repita el último cambio con F4 y cambie de hoja con Ctrl+Tab."),
+        (
+            "Atajos de teclado y ajustes",
+            "Cambie cualquier atajo de teclado en los ajustes y guarde toda su configuración en un archivo para recuperarla tras reinstalar o en otro equipo.",
+        ),
+        ("Aspecto más limpio", "Botones sin contorno, más espacio entre los controles y nuevos iconos de la aplicación."),
     ],
 };
 
@@ -375,20 +377,24 @@ const ES: List = List {
 const UK: List = List {
     intro: "Тестова версія: працюйте з копіями таблиць.",
     items: &[
-        ("Нова основа інтерфейсу", "Меню, діалоги й сітка тепер працюють на новому спільному інтерфейсному каркасі оригінального проєкту."),
         (
-            "Аналіз виділення",
-            "Виділіть дві чи більше клітинок: кнопка в їхньому кутку (або Ctrl+Q) одним клацанням пропонує форматування, діаграми, підсумки, таблиці й спарклайни.",
+            "Старі й інші файли",
+            "Старі книги .xls відкриваються з паролями, діаграмами, зображеннями, коментарями й кольорами, а таблиці .ods з формулами та форматами.",
         ),
-        ("Списки з пошуком", "У клітинці зі списком дозволених значень почніть вводити, щоб знайти значення у списку."),
-        ("Фільтри", "Вибір у фільтрі зберігається після зміни кольорів чи вікна, а пошук не зважає на великі й малі літери в будь-якій абетці."),
-        ("Зведені таблиці", "Новий підсумок значень рахує кожне різне значення один раз."),
-        ("Посилання й заповнення", "Клітинки з HYPERLINK відкриваються клацанням, а меню маркера заповнення пропонує лінійний і геометричний тренд."),
-        ("PDF і письмо", "В експортованих PDF є літери на кшталт ő та ű, а текст індійськими письмами показується системними шрифтами."),
+        ("Зведені таблиці", "Нові параметри зведеної таблиці, а клацання її значення під час введення формули вставляє GETPIVOTDATA."),
+        ("Діаграми", "Лінії проєкції та лінії мінімумів і максимумів, товщина й штрих ліній, форми маркерів і вибір змісту підписів даних."),
+        ("Умовне форматування", "Кожен набір значків малюється власними зображеннями, зокрема й користувацькі."),
+        ("CSV", "Коди й телефони з нулем на початку лишаються як є, а числа з десятковою комою читаються як числа."),
+        ("Друк і клавіші", "Друкуйте лише вибрані сторінки, повторюйте останню зміну клавішею F4 й перемикайте аркуші через Ctrl+Tab."),
+        (
+            "Клавіші й налаштування",
+            "Змінюйте будь-яке комбінацію клавіш у налаштуваннях і зберігайте всі налаштування у файл, щоб повернути їх після перевстановлення чи на іншому комп'ютері.",
+        ),
+        ("Чистіший вигляд", "Кнопки без обведення, більше простору між елементами й нові значки застосунку."),
     ],
 };
 
-pub const TITLE: &str = "What's new in Preview 5";
+pub const TITLE: &str = "What's new in Preview 6";
 pub const CLOSE: &str = "Close";
 /// The command's name in menus and on buttons.
 pub const MENU: &str = "What's new";
@@ -414,19 +420,19 @@ pub fn tr(lang: &str, text: &'static str) -> &'static str {
 
 /// Each language's translations, in the order of [`STRINGS`].
 const TRANSLATIONS: &[(&str, [&str; 3])] = &[
-    ("es", ["Novedades de la vista previa 5", "Cerrar", "Novedades"]),
-    ("ca", ["Novetats de la vista prèvia 5", "Tanca", "Novetats"]),
-    ("gl", ["Novidades da vista previa 5", "Pechar", "Novidades"]),
-    ("eu", ["5. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
-    ("uk", ["Що нового в попередній версії 5", "Закрити", "Що нового"]),
-    ("it", ["Novità dell'anteprima 5", "Chiudi", "Novità"]),
-    ("fr", ["Nouveautés de la préversion 5", "Fermer", "Nouveautés"]),
-    ("de", ["Neu in Vorschau 5", "Schließen", "Neuigkeiten"]),
-    ("pl", ["Co nowego w wersji zapoznawczej 5", "Zamknij", "Co nowego"]),
-    ("ro", ["Noutăți în versiunea de previzualizare 5", "Închide", "Noutăți"]),
-    ("cs", ["Novinky v náhledové verzi 5", "Zavřít", "Novinky"]),
-    ("lt", ["Kas naujo 5-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
-    ("pt-pt", ["Novidades da versão de antevisão 5", "Fechar", "Novidades"]),
+    ("es", ["Novedades de la vista previa 6", "Cerrar", "Novedades"]),
+    ("ca", ["Novetats de la vista prèvia 6", "Tanca", "Novetats"]),
+    ("gl", ["Novidades da vista previa 6", "Pechar", "Novidades"]),
+    ("eu", ["6. aurrebistako berrikuntzak", "Itxi", "Berrikuntzak"]),
+    ("uk", ["Що нового в попередній версії 6", "Закрити", "Що нового"]),
+    ("it", ["Novità dell'anteprima 6", "Chiudi", "Novità"]),
+    ("fr", ["Nouveautés de la préversion 6", "Fermer", "Nouveautés"]),
+    ("de", ["Neu in Vorschau 6", "Schließen", "Neuigkeiten"]),
+    ("pl", ["Co nowego w wersji zapoznawczej 6", "Zamknij", "Co nowego"]),
+    ("ro", ["Noutăți în versiunea de previzualizare 6", "Închide", "Noutăți"]),
+    ("cs", ["Novinky v náhledové verzi 6", "Zavřít", "Novinky"]),
+    ("lt", ["Kas naujo 6-ojoje peržiūros versijoje", "Uždaryti", "Kas naujo"]),
+    ("pt-pt", ["Novidades da versão de antevisão 6", "Fechar", "Novidades"]),
 ];
 
 #[cfg(test)]
@@ -460,7 +466,7 @@ mod tests {
         assert!(remember(&dir));
         assert!(seen(&dir));
         // An older release's mark: the new list is due again.
-        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-4").is_ok());
+        assert!(std::fs::write(dir.join(SEEN_FILE), "preview-5").is_ok());
         assert!(!seen(&dir));
         let _ = std::fs::remove_dir_all(&dir);
     }
