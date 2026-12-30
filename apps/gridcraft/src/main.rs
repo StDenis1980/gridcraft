@@ -724,6 +724,8 @@ fn main() -> eframe::Result<()> {
         tinta_report::install(dir, log_dir().map(|d| d.join(logging::LOG_FILE)), "release");
     }
     let mut app = SheetApp::new(Session::new(), services());
+    // Tinta Office: the built-in assistant (experimental; off until turned on in File › Options).
+    app.assist.driver = Some(Box::new(gridcraft_assist::Driver::default()));
     app.watch_desktop_theme();
     // Load the saved region and then the explicit override before a sample, blank workbook
     // or command-line file can perform its first recalculation.
