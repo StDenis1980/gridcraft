@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use craft_assist::{AssistError, Change, Policy, Workspace};
-use craft_mcp_server::{Effect, Tools, object, string, text_result, tool};
+use craft_mcp_server::{Effect, Tools, object, text_result, tool};
 use gridcraft_engine::automation::{Automation, CommandAllowlist};
 use gridcraft_engine::draft::{Adopted, diff};
 use gridcraft_engine::model::Workbook;
@@ -78,15 +78,32 @@ fn allowed_commands() -> Option<CommandAllowlist> {
 /// An empty folder to hold the draft's file access to: with it as both roots, every file a
 /// command still manages to ask for is outside them.
 fn sandbox_dir() -> Result<std::path::PathBuf, String> {
-    let dir = std::env::temp_dir().join(format!("gridcraft-assist-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).map_err(|e| format!("no scratch folder for the assistant: {e}"))?;
-    Ok(dir)
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    // `create_dir` (not `create_all`) refuses a folder someone else already made at that name.
+    let mut last = String::new();
+    for _ in 0..8 {
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("gridcraft-assist-{}-{n}", std::process::id()));
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) => last = e.to_string(),
+        }
+    }
+    Err(format!("no scratch folder for the assistant: {last}"))
 }
 
 /// A copy of the open workbook, with the tools the assistant edits it by.
 pub struct Draft {
     backend: Headless,
     base: Arc<Workbook>,
+    sandbox: std::path::PathBuf,
+}
+
+impl Drop for Draft {
+    fn drop(&mut self) {
+        // The folder is empty by design; removal failing leaves nothing of value behind.
+        std::fs::remove_dir(&self.sandbox).ok();
+    }
 }
 
 impl Draft {
@@ -96,7 +113,7 @@ impl Draft {
         let allow = allowed_commands().ok_or("the assistant's command list could not be built")?;
         let dir = sandbox_dir()?;
         let automation = Automation::with_roots(&[dir.as_path()], &[dir.as_path()], Some(allow))?;
-        Ok(Self { backend: Headless::with_session(copy).with_automation(automation.map(Arc::new)), base })
+        Ok(Self { backend: Headless::with_session(copy).with_automation(automation.map(Arc::new)), base, sandbox: dir })
     }
 
     /// The session holding the copy.
@@ -156,7 +173,6 @@ impl Tools for Draft {
             object(json!({}), &[]),
             Effect::ReadOnly,
         ));
-        let _ = string; // schema helper kept for tools added later
         defs
     }
 
