@@ -553,7 +553,8 @@ fn full_year(y: i64, digits: usize) -> i64 {
 /// Words that join the parts of a long date in some regions (`25 de septiembre de 2026`).
 fn is_connector(w: &str, r: &Region) -> bool {
     let w = w.to_lowercase();
-    (matches!(r.tag, "es-ES" | "pt-BR" | "pt-PT") && matches!(w.as_str(), "de" | "del")) || (r.tag == "ru-RU" && matches!(w.as_str(), "г" | "г."))
+    (matches!(r.tag, "es-ES" | "ca-ES" | "gl-ES" | "pt-BR" | "pt-PT") && matches!(w.as_str(), "de" | "del"))
+        || (r.tag == "ru-RU" && matches!(w.as_str(), "г" | "г."))
 }
 
 /// Read regional numeric or named-month dates into a workbook-system serial and canonical format.
@@ -723,7 +724,7 @@ pub fn delocalize_input(s: &str, region: &Region) -> Option<String> {
     // By the region's language: Swiss German, French and Italian type them as in Germany, France
     // and Italy; Portuguese (Brazil and Portugal) types VERDADEIRO and FALSO.
     let booleans = match region.tag.split('-').next().unwrap_or("") {
-        "es" => Some(("VERDADERO", "FALSO")),
+        "es" | "ca" | "gl" | "eu" => Some(("VERDADERO", "FALSO")),
         "uk" => Some(("ІСТИНА", "ХИБНІСТЬ")),
         // Czech formulas write them PRAVDA and NEPRAVDA.
         "cs" => Some(("PRAVDA", "NEPRAVDA")),
@@ -1342,6 +1343,9 @@ mod tests {
         assert_eq!(d("fr-FR", "25 SEPT. 2026"), Value::Number(46290.0));
         assert_eq!(d("es-ES", "25 de septiembre de 2026"), Value::Number(46290.0));
         assert_eq!(d("pt-BR", "25 de setembro de 2026"), Value::Number(46290.0));
+        assert_eq!(d("ca-ES", "25 de setembre de 2026"), Value::Number(46290.0));
+        assert_eq!(d("gl-ES", "25 de setembro de 2026"), Value::Number(46290.0));
+        assert_eq!(d("eu-ES", "25 iraila 2026"), Value::Number(46290.0));
         assert_eq!(d("it-IT", "25 Settembre 2026"), Value::Number(46290.0));
         assert_eq!(d("ru-RU", "25 сентября 2026"), Value::Number(46290.0));
         assert_eq!(d("ru-RU", "25 сентября 2026 г."), Value::Number(46290.0));

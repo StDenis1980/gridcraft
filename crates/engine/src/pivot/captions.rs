@@ -22,7 +22,9 @@ struct Words {
 fn words(region: &Region) -> Option<Words> {
     let w = |row_labels, column_labels, values, grand_total, verbs| Some(Words { row_labels, column_labels, values, grand_total, verbs });
     match region.tag.split('-').next().unwrap_or("") {
-        "es" => w(
+        // Galician and Basque have no table of their own yet: they keep the Spanish names, as they
+        // did when their regions were Spain's.
+        "es" | "gl" | "eu" => w(
             "Etiquetas de fila",
             "Etiquetas de columna",
             "Valores",
