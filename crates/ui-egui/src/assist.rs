@@ -53,6 +53,9 @@ pub struct AssistUi {
     consent_for: Option<Ask>,
     /// Focus the prompt on the next frame.
     focus: bool,
+    /// Whether the prompt had the keyboard when the last frame ended, so the grid leaves the
+    /// Enter that sends a request alone (the field gives up focus on it).
+    pub(crate) typing: bool,
     /// The selection the prompt's chip was made for.
     chip_for: String,
 }
@@ -115,6 +118,7 @@ pub fn toggle(app: &mut SheetApp) -> bool {
 /// The side panel. Call each frame beside the other panes.
 pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
     if !app.assist.available() || !app.assist.open {
+        app.assist.typing = false;
         return;
     }
     let ctx = ui.ctx().clone();
@@ -156,32 +160,42 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
 
     let mut action = None;
     let mut consent = None;
-    egui::Panel::right("assist_panel").default_size(360.0).resizable(true).frame(egui::Frame::NONE.fill(t.ribbon).inner_margin(10)).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(look.t("Assistant")).font(theme::ui_bold(15.0)));
-            ui.label(egui::RichText::new(look.t("experimental")).small().color(t.text_dim));
-        });
-        if !enabled {
-            ui.label(look.t("The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant."));
-            if ui.button(look.t("Open options")).clicked() {
-                app.open_backstage(crate::backstage::Page::Options);
+    let panel = egui::Panel::right("assist_panel").default_size(360.0).resizable(true).frame(egui::Frame::NONE.fill(t.ribbon).inner_margin(10)).show(
+        ui,
+        |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(look.t("Assistant")).font(theme::ui_bold(15.0)));
+                ui.label(egui::RichText::new(look.t("experimental")).small().color(t.text_dim));
+            });
+            if !enabled {
+                ui.label(look.t("The assistant is off. Open the options to turn it on and choose a connection."));
+                if ui.button(look.t("Open options")).clicked() {
+                    app.open_backstage(crate::backstage::Page::Options);
+                }
+                return;
             }
-            return;
-        }
-        if let Some(ask) = app.assist.consent_for.clone() {
-            let conn = app.assist.assistant().settings.active_connection().cloned();
-            if let Some(conn) = conn {
-                consent = consent_card(ui, &look, &conn.label, &conn.endpoint, None, false).map(|c| (c, ask));
+            if let Some(ask) = app.assist.consent_for.clone() {
+                let conn = app.assist.assistant().settings.active_connection().cloned();
+                if let Some(conn) = conn {
+                    consent = consent_card(ui, &look, &conn.label, &conn.endpoint, None, false).map(|c| (c, ask));
+                }
             }
-        }
-        let (status, proposal) = match app.assist.driver.as_ref() {
-            Some(d) => (d.status().cloned(), d.proposal().map(|(r, c)| (r.to_string(), c.to_vec()))),
-            None => (None, None),
-        };
-        let view =
-            PanelView { destination: &destination, status: status.as_ref(), proposal: proposal.as_ref().map(|(r, c)| (r.as_str(), c.as_slice())) };
-        action = app.assist.panel.show(ui, &look, &view);
-    });
+            let (status, proposal) = match app.assist.driver.as_ref() {
+                Some(d) => (d.status().cloned(), d.proposal().map(|(r, c)| (r.to_string(), c.to_vec()))),
+                None => (None, None),
+            };
+            let view = PanelView {
+                destination: &destination,
+                status: status.as_ref(),
+                proposal: proposal.as_ref().map(|(r, c)| (r.as_str(), c.as_slice())),
+            };
+            action = app.assist.panel.show(ui, &look, &view);
+        },
+    );
+    // Whether the keyboard is in a field of this panel: kept for the next frame's grid.
+    let panel_rect = panel.response.rect;
+    app.assist.typing = ctx.text_edit_focused()
+        && ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)).is_some_and(|r| panel_rect.contains(r.rect.center()));
     if app.assist.focus {
         app.assist.focus = false;
     }
@@ -202,7 +216,11 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
     }
     let Some(action) = action else { return };
     match action {
-        PanelAction::Submit(ask) => start(app, &look, ask),
+        PanelAction::Submit(ask) => {
+            start(app, &look, ask);
+            // The field gave up focus on Enter; the person types the next line here.
+            app.assist.panel.prompt.focus();
+        }
         PanelAction::Refine(prompt) => {
             if let Some(d) = app.assist.driver.as_mut() {
                 d.refine(&prompt);

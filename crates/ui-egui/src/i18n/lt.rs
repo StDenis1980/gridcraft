@@ -1542,6 +1542,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
             "Prieinamos {count} variklio komandos. Žr. docs/mcp.md ir docs/control-protocol.md."
         }
+        "experimental" => "eksperimentinis",
+        "not set up" => "nenustatyta",
+        "Open options" => "Atverti parinktis",
+        "Selection: {}" => "Žymėjimas: {}",
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "Pagalbininkas išjungtas. Atidarykite parinktis, kad jį įjungtumėte ir pasirinktumėte ryšį."
+        }
+        "Not applied." => "Netaikyta.",
+        "This action is not available to the assistant." => "Šis veiksmas pagalbininkui nepasiekiamas.",
         _ => return None,
     })
 }
