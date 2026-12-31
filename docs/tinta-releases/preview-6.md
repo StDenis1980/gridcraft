@@ -23,6 +23,8 @@ Novedades:
 
 Limitaciones conocidas: Las escalas de tiempo se eliminan al guardar un libro, con un aviso; todavía no se pueden guardar archivos .ods; el texto con acentos y letras ucranianas se ordena ahora por orden alfabético, así que una ordenación antigua puede salir distinta.
 
+**Actualizar en Linux:** si la vista previa 5 le ofrece esta versión con los botones «Actualizar y reiniciar» (o «Update and Restart») y «Descargar», elija «Descargar» e instale el paquete como la primera vez.
+
 ## Українська
 
 **Tinta Calculo — попередня версія 6.** Тестова версія: працюйте з копіями таблиць.
@@ -42,6 +44,8 @@ Limitaciones conocidas: Las escalas de tiempo se eliminan al guardar un libro, c
 
 Відомі обмеження: Часові шкали прибираються під час збереження книги, з попередженням; зберігати файли .ods поки не можна; текст із діакритикою та українськими літерами тепер сортується за абеткою, тож старе сортування може вийти іншим.
 
+**Оновлення в Linux:** якщо попередня версія 5 пропонує цю версію з кнопками «Оновити й перезапустити» (або «Update and Restart») та «Завантажити», виберіть «Завантажити» і встановіть пакет так само, як уперше.
+
 ## English
 
 **Tinta Calculo — Preview 6.** A test version: work on copies of your spreadsheets.
@@ -60,3 +64,5 @@ What's new:
 - **Cleaner look:** Buttons without outlines, more room between controls and new app icons.
 
 Known limitations: Timelines are removed when a workbook is saved, with a warning; .ods files cannot be saved yet; text with accents and Ukrainian letters now sorts in alphabet order, so an old sort may come out differently.
+
+**Updating on Linux:** if Preview 5 offers this version with the buttons “Update and Restart” and “Download”, choose “Download” and install the package as you did the first time.
