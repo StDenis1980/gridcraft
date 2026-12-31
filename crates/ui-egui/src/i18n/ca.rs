@@ -987,6 +987,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Kth Smallest (blank for none):" => "K-èsim més petit (en blanc per a cap):",
         "Bin Range (blank for automatic bins):" => "Interval de classes (en blanc per a classes automàtiques):",
         "Pareto (sorted histogram)" => "Pareto (histograma ordenat)",
+        "Chart Output" => "Gràfic de sortida",
         "Cumulative Percentage" => "Percentatge acumulat",
         "Alpha:" => "Alfa:",
         "Input Y Range:" => "Interval Y d'entrada:",

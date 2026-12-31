@@ -58,6 +58,13 @@ craft-update = { workspace = true }
 # control server, and the Agents page of File › Options.
 craft-automation = { workspace = true, features = ["agents", "ui"] }
 craft-control = { workspace = true, features = ["agents"] }
+# The built-in assistant's panel and settings; the adapter that edits a copy of the workbook is
+# `gridcraft-assist`, which the app hands in (this crate sits below it).
+craft-assist = { workspace = true, features = ["keyring"] }
+craft-assist-ui = { workspace = true }
+# Tinta Office: File > Options adds this app's MCP server to Claude's settings (`backstage/connect.rs`).
+# Its own rev: the crate needs nothing from the craft-libs line the other crates pin.
+craft-agent-connect = { git = "https://github.com/StDenis1980/craft-libs", rev = "b0df340c3ff60b9c8ac2b70e1d58dfa815458e9c" }
 # The desktop's preferred language for the first-run interface language.
 sys-locale = { workspace = true }
 

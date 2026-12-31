@@ -192,7 +192,8 @@ fn assert_datevalue_month_report(s: &Session, january_text: &str, january_serial
     }
     assert_report_value(s, "2026-01", 17.0);
     assert_report_value(s, "2026-02", 23.0);
-    assert_report_value(s, "Grand Total", 40.0);
+    // The workbook is Italian, so a new PivotTable names its total in Italian.
+    assert_report_value(s, "Totale complessivo", 40.0);
     let sh = s.doc().unwrap().wb.active().unwrap();
     for (cell, formula) in [
         ("B2", "DATEVALUE(A2)"),

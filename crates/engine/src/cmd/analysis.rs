@@ -69,7 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Data Analysis…",
         ["Data", "Analysis"],
         None,
-        "{tool: anovaSingle|anovaTwoFactorWith|anovaTwoFactorWithout|correlation|covariance|descriptive|exponentialSmoothing|fTest|fourierAnalysis|histogram|movingAverage|randomNumberGeneration|rankPercentile|regression|sampling|tTestPaired|tTestEqual|tTestUnequal|zTest (or the tool's label), output?: \"E1\" (top-left of the report; default a new sheet), newSheet?: name, outputTo?: range|newSheet (picks between the two), overwrite?: bool (else non-empty output cells are refused), labels?: bool (first row/column holds names), groupedBy?: columns|rows, …tool params} — range tools take `range`; descriptive: summary? (default true), confidence?: 95, kthLargest?, kthSmallest?; histogram: bins?: range (default evenly spaced), pareto?, cumulative?; regression: inputY, inputX, constantZero?, confidence?: 95, residuals?, standardizedResiduals?, normalProbability?; movingAverage: interval? (3), standardErrors?; exponentialSmoothing: damping? (0.3), standardErrors?; t-tests and fTest: range1, range2, alpha? (0.05), hypothesizedDifference? (0); anovaSingle: alpha?; anovaTwoFactorWithout: range, labels? (the first row holds column names and the first column row names), alpha?; anovaTwoFactorWith: range (first row and column hold labels), rowsPerSample, alpha?; zTest: range1, range2, variance1, variance2 (known variances), alpha?, hypothesizedDifference?; fourierAnalysis: range (one row or column of 2^k numbers or complex text, at most 4096), inverse?; randomNumberGeneration: variables? (1), count (per variable; not for patterned), distribution: uniform{from, to} | normal{mean, standardDeviation} | bernoulli{p} | binomial{p, trials} | poisson{lambda} | patterned{from, to, step, repeatEach, repeatSequence} | discrete{valueRange: two columns of value and probability}, seed? (whole number, not for patterned; the same seed repeats the numbers; the result reports the seed used), at most 1,000,000 numbers; sampling: range, method?: periodic|random, period (periodic), samples (random, with replacement), seed?. Writes static values. No `tool` → {tools} (the menu opens the dialog).",
+        "{tool: anovaSingle|anovaTwoFactorWith|anovaTwoFactorWithout|correlation|covariance|descriptive|exponentialSmoothing|fTest|fourierAnalysis|histogram|movingAverage|randomNumberGeneration|rankPercentile|regression|sampling|tTestPaired|tTestEqual|tTestUnequal|zTest (or the tool's label), output?: \"E1\" (top-left of the report; default a new sheet), newSheet?: name, outputTo?: range|newSheet (picks between the two), overwrite?: bool (else non-empty output cells are refused), labels?: bool (first row/column holds names), groupedBy?: columns|rows, …tool params} — range tools take `range`; descriptive: summary? (default true), confidence?: 95, kthLargest?, kthSmallest?; histogram: bins?: range (default evenly spaced), pareto?, cumulative?, chartOutput? (also adds a column chart of bins and frequencies), chartTitle?; regression: inputY, inputX, constantZero?, confidence?: 95, residuals?, standardizedResiduals?, normalProbability?; movingAverage: interval? (3), standardErrors?; exponentialSmoothing: damping? (0.3), standardErrors?; t-tests and fTest: range1, range2, alpha? (0.05), hypothesizedDifference? (0); anovaSingle: alpha?; anovaTwoFactorWithout: range, labels? (the first row holds column names and the first column row names), alpha?; anovaTwoFactorWith: range (first row and column hold labels), rowsPerSample, alpha?; zTest: range1, range2, variance1, variance2 (known variances), alpha?, hypothesizedDifference?; fourierAnalysis: range (one row or column of 2^k numbers or complex text, at most 4096), inverse?; randomNumberGeneration: variables? (1), count (per variable; not for patterned), distribution: uniform{from, to} | normal{mean, standardDeviation} | bernoulli{p} | binomial{p, trials} | poisson{lambda} | patterned{from, to, step, repeatEach, repeatSequence} | discrete{valueRange: two columns of value and probability}, seed? (whole number, not for patterned; the same seed repeats the numbers; the result reports the seed used), at most 1,000,000 numbers; sampling: range, method?: periodic|random, period (periodic), samples (random, with replacement), seed?. Writes static values. No `tool` → {tools} (the menu opens the dialog).",
         has_doc,
         run
     )]
@@ -1861,12 +1861,55 @@ fn write_report(s: &mut Session, p: &Json, tool: &str, g: Grid) -> Result<Json> 
     Ok(json!({"tool": tool, "sheet": sheet_name, "range": rect.a1(), "rows": rows, "cols": cols}))
 }
 
+/// `chartOutput`: a column chart of the histogram's bins and frequencies, placed to the right of
+/// the report. The chart reads the report cells, so it follows them if they are edited.
+fn histogram_chart(s: &mut Session, p: &Json, out: &mut Json, rows: u32) -> Result<()> {
+    let sheet = out.get("sheet").and_then(Json::as_str).unwrap_or_default().to_string();
+    let report = out.get("range").and_then(Json::as_str).and_then(RangeRef::parse);
+    let Some(report) = report else { return Ok(()) };
+    let last_row = report.start.row.saturating_add(rows.saturating_sub(1));
+    let freq_col = report.start.col.saturating_add(1);
+    let col = |c: u32, first: u32| RangeRef::new(CellRef::new(first, c), CellRef::new(last_row, c));
+    let freq = col(freq_col, report.start.row);
+    let at = CellRef::new(report.start.row, report.end.col.saturating_add(2));
+    let q = gridcraft_formula::quote_sheet(&sheet);
+    let title = text(p, &["chartTitle"]).unwrap_or("Histogram");
+    let made = s.execute(
+        "insert.chart",
+        json!({"range": format!("{q}!{}", freq.a1()), "type": "column", "title": title, "at": format!("{q}!{}", at.a1())}),
+    )?;
+    let id = made.get("chart").and_then(Json::as_u64);
+    out["chart"] = made.get("chart").cloned().unwrap_or(Json::Null);
+    // The bins are numbers, which a chart would take for a series: name them the categories.
+    let bins = col(report.start.col, report.start.row.saturating_add(1));
+    let cats = format!(
+        "{q}!${}${}:${}${}",
+        gridcraft_core::col_to_letters(bins.start.col),
+        bins.start.row + 1,
+        gridcraft_core::col_to_letters(bins.end.col),
+        bins.end.row + 1
+    );
+    let si = s.doc()?.wb.sheets.iter().position(|sh| sh.name == sheet).ok_or(EngineError::NoDocument)?;
+    edit(s, |cx| {
+        if let Some(c) = cx.sheet_mut(si)?.charts.iter_mut().find(|c| Some(u64::from(c.id)) == id) {
+            for se in &mut c.series {
+                se.categories = Some(cats.clone());
+            }
+        }
+        Ok(Json::Null)
+    })?;
+    Ok(())
+}
+
 fn run(s: &mut Session, p: &Json) -> Result<Json> {
     let Some(t) = text(p, &["tool"]) else {
         s.ui_requests.push(crate::UiRequest::Dialog("analysisToolPak".into(), json!({})));
         return Ok(json!({"tools": TOOLS.iter().map(|(id, label)| json!({"id": id, "label": label})).collect::<Vec<_>>()}));
     };
     let tool = tool_id(t).ok_or_else(|| bad(CMD, format!("unknown tool `{t}`")))?;
+    if flag(p, "chartOutput") && tool != "histogram" {
+        return Err(bad(CMD, "`chartOutput` only applies to the histogram tool"));
+    }
     let mut seed = None;
     let g = match tool {
         "descriptive" => descriptive(s, p)?,
@@ -1899,7 +1942,14 @@ fn run(s: &mut Session, p: &Json) -> Result<Json> {
         }
         _ => return Err(bad(CMD, format!("unknown tool `{t}`"))),
     };
+    // The first table of a histogram: bins, frequencies and, with `cumulative`, the percentages.
+    let chart_rows = (tool == "histogram").then(|| g.extent().0);
     let mut out = write_report(s, p, tool, g)?;
+    if flag(p, "chartOutput")
+        && let Some(rows) = chart_rows
+    {
+        histogram_chart(s, p, &mut out, rows)?;
+    }
     if let Some(k) = seed {
         out["seed"] = json!(k);
     }
@@ -1937,6 +1987,24 @@ mod tests {
         let x = n(s, "Z1000");
         s.execute("cell.set", json!({"cell": "Z1000", "input": ""})).unwrap();
         x
+    }
+
+    #[test]
+    fn histogram_chart_output_plots_the_bins_and_frequencies() {
+        let mut s = s();
+        for (i, x) in [1, 2, 2, 3, 3, 3, 4, 9].iter().enumerate() {
+            s.execute("cell.set", json!({"cell": format!("A{}", i + 1), "value": x})).unwrap();
+        }
+        let out = s.execute("data.analysisToolPak", json!({"tool": "histogram", "range": "A1:A8", "output": "D1", "chartOutput": true})).unwrap();
+        assert!(out.get("chart").is_some_and(|c| c.is_number()));
+        let d = s.doc().unwrap();
+        let sh = d.wb.sheet(d.wb.active_sheet()).unwrap();
+        assert_eq!(sh.charts.len(), 1);
+        // The chart sits right of the report and reads its frequency column.
+        assert!(sh.charts[0].anchor.cell.col > 5);
+        assert!(sh.charts[0].series.iter().any(|x| x.values.contains('E')));
+        // Without the flag no chart is made, and other tools refuse it.
+        assert!(s.execute("data.analysisToolPak", json!({"tool": "descriptive", "range": "A1:A8", "output": "H20", "chartOutput": true})).is_err());
     }
 
     #[test]

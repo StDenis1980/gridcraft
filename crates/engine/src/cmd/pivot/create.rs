@@ -147,12 +147,15 @@ pub(super) fn insert_pivot(s: &mut Session, p: &Json) -> Result<Json> {
             }
         };
         let mut pt = PivotTable { id, name: name.clone(), source: source.clone(), anchor, ..Default::default() };
+        pv::set_captions(&mut pt, cx.wb.region);
         let add = |pt: &mut PivotTable, list: &[Json], area: &str| -> Result<()> {
             for f in list {
                 match f {
-                    Json::String(n) => {
-                        add_to_area(pt, &src, AreaPlacement { cmd: "insert.pivotTable", field: n, area, func: None, name: None, position: None })?
-                    }
+                    Json::String(n) => add_to_area(
+                        pt,
+                        &src,
+                        AreaPlacement { cmd: "insert.pivotTable", field: n, area, func: None, name: None, position: None, region: cx.wb.region },
+                    )?,
                     Json::Object(_) => {
                         let n = str_param(f, "field").ok_or_else(|| bad("insert.pivotTable", "a field object needs `field`"))?;
                         let func = match str_param(f, "func") {
@@ -164,7 +167,15 @@ pub(super) fn insert_pivot(s: &mut Session, p: &Json) -> Result<Json> {
                         add_to_area(
                             pt,
                             &src,
-                            AreaPlacement { cmd: "insert.pivotTable", field: n, area, func, name: str_param(f, "name"), position: None },
+                            AreaPlacement {
+                                cmd: "insert.pivotTable",
+                                field: n,
+                                area,
+                                func,
+                                name: str_param(f, "name"),
+                                position: None,
+                                region: cx.wb.region,
+                            },
                         )?;
                         let by = group_param(str_param(f, "group"));
                         if let Some(by) = by.filter(|b| *b != PivotDateGroup::None)

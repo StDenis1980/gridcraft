@@ -18,11 +18,13 @@ use gridcraft_model::{
 
 use crate::pivot_calc::CalcSet;
 
+mod captions;
 mod charts;
 mod compute;
 mod items;
 mod output;
 
+pub use captions::{set_captions, value_name, value_names};
 pub use charts::{chart_link, chart_series, clear_output, links_to, parse_chart_link};
 use compute::compute_from;
 pub use compute::{NOT_A_VALUE_CELL, detail_cells, detail_records};
