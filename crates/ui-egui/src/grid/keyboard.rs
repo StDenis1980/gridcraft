@@ -22,7 +22,7 @@ fn keyboard_elsewhere(app: &SheetApp, ctx: &egui::Context, resp: &egui::Response
     // to stop with it, or typing edits the cells under it.
     let under_modal = !ctx.memory(|m| m.is_above_modal_layer(resp.layer_id));
     editing
-        || app.assist.typing
+        || assistant_typing(app)
         || under_modal
         || app.dialog.is_some()
         || other_focus
@@ -31,6 +31,17 @@ fn keyboard_elsewhere(app: &SheetApp, ctx: &egui::Context, resp: &egui::Response
         || app.grid.fill_menu.is_some()
         || matches!(app.grid.drag, Drag::Fill { menu: true, .. })
         || app.macros.question.is_some()
+}
+
+/// Whether the assistant's prompt had the keyboard (it has no web build).
+fn assistant_typing(app: &SheetApp) -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    return app.assist.typing;
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = app;
+        false
+    }
 }
 
 /// Grid keyboard handling when no text field has focus.
