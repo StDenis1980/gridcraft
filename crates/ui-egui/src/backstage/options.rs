@@ -150,6 +150,8 @@ fn save_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     #[cfg(not(target_arch = "wasm32"))]
     crate::assist::options_section(app, ui);
     #[cfg(not(target_arch = "wasm32"))]
+    super::connect::connect_section(app, ui, lang);
+    #[cfg(not(target_arch = "wasm32"))]
     agents_options(app, ui, lang);
 }
 
