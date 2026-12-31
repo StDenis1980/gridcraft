@@ -1558,6 +1558,15 @@ funções"
         "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
             "{count} comandos do motor estão disponíveis. Veja docs/mcp.md e docs/control-protocol.md."
         }
+        "experimental" => "experimental",
+        "not set up" => "não configurado",
+        "Open options" => "Abrir opções",
+        "Selection: {}" => "Seleção: {}",
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "O assistente está desativado. Abra as opções para ativá-lo e escolher uma conexão."
+        }
+        "Not applied." => "Não aplicado.",
+        "This action is not available to the assistant." => "Esta ação não está disponível para o assistente.",
         _ => return None,
     })
 }

@@ -61,8 +61,8 @@ craft-metafile = { git = "https://github.com/storytold/craft-libs", rev = "d525c
 craft-drawingml = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 # The built-in assistant comes from our craft-libs fork on its own revision: it does not depend on the
 # craft-libs revision of the crates above (it forwards the app's craft-mcp-server table).
-craft-assist = { git = "https://github.com/StDenis1980/craft-libs", rev = "f8783bd33a1996700b8d589805bfabf9c060fdb6", version = "0.1.0" }
-craft-assist-ui = { git = "https://github.com/StDenis1980/craft-libs", rev = "f8783bd33a1996700b8d589805bfabf9c060fdb6", version = "0.1.0" }
+craft-assist = { git = "https://github.com/StDenis1980/craft-libs", rev = "3755d8e17501333f1936535458b1b2ee37f432d6", version = "0.1.0" }
+craft-assist-ui = { git = "https://github.com/StDenis1980/craft-libs", rev = "3755d8e17501333f1936535458b1b2ee37f432d6", version = "0.1.0" }
 craft-mcp-server = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "=0.1.0" }
 # Agents in the open window: the ArtCraft Launcher's switch, the connection file and the CLI's live
 # client (`craft-control`, feature `agents`), and the app's link host, control server and Agents page

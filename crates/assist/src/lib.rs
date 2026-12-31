@@ -38,26 +38,127 @@ const HIDDEN_TOOLS: &[&str] = &["open_workbook", "save_workbook", "new_workbook"
 /// more than the context chips say.
 const SELECTION_READS: &[&str] = &["read_selection", "evaluate_formula", "list_functions"];
 
-/// Command groups and ids a draft never runs: they reach files, the network, scripts, windows
-/// or the app's own settings.
-const BLOCKED_PREFIXES: &[&str] = &["file.", "macro.", "automate.", "window.", "link.", "app.", "ui.", "view.", "recent."];
-const BLOCKED_IDS: &[&str] = &[
-    "data.fromWeb",
-    "data.getData",
-    "data.fromTextCsv",
-    "data.stocks",
-    "data.geography",
-    "data.queriesConnections",
-    "data.refreshAll",
-    "data.csv",
-    "data.tsv",
-    "data.xlsx",
-    "insert.picture",
-    "insert.object",
-    "insert.screenshot",
-    "insert.icons",
-    "insert.map",
+/// Command families a draft may run, each read through and found to touch only the workbook.
+/// A command in no list here is refused, so a command added later stays out until someone reads
+/// it and decides: the safe default is "no".
+const ALLOWED_PREFIXES: &[&str] = &[
+    "cell.",
+    "range.",
+    "selection.",
+    "home.",
+    "formulas.",
+    "pivot.",
+    "table.",
+    "chart.",
+    "sheet.",
+    "slicer.",
+    "arrange.",
+    "object.",
+    "analysis.",
+    "wordArt.",
+    "shape.",
+    "equation.",
+    "history.",
 ];
+
+/// Single commands of families that are only partly safe: no clipboard (it is the person's),
+/// no files or web data, no pictures, no macros or scripts, no protection that could lock the
+/// person out, no ink, no app settings.
+const ALLOWED_IDS: &[&str] = &[
+    // data: sort, filter, outline, validation, what-if tools that work on cells
+    "data.sortAscending",
+    "data.sortDescending",
+    "data.sort",
+    "data.filter",
+    "data.filterBy",
+    "data.clearFilter",
+    "data.reapply",
+    "data.removeDuplicates",
+    "data.textToColumns",
+    "data.validation",
+    "data.validate",
+    "data.validationList",
+    "data.circleInvalid",
+    "data.group",
+    "data.ungroup",
+    "data.hideDetail",
+    "data.showDetail",
+    "data.showLevels",
+    "data.outlineSettings",
+    "data.subtotal",
+    "data.flashFill",
+    "data.fromTableRange",
+    "data.goalSeek",
+    "data.advancedFilter",
+    "data.consolidate",
+    "data.dataTable",
+    // edit: selection, clearing and filling, find and replace
+    "edit.selectAll",
+    "edit.goTo",
+    "edit.goToSpecial",
+    "edit.clearAll",
+    "edit.clearFormats",
+    "edit.clearContents",
+    "edit.clearComments",
+    "edit.clearHyperlinks",
+    "edit.fillDown",
+    "edit.fillRight",
+    "edit.fillUp",
+    "edit.fillLeft",
+    "edit.autoFill",
+    "edit.fillSeries",
+    "edit.flashFill",
+    "edit.find",
+    "edit.replace",
+    // review: notes and comments only
+    "review.newNote",
+    "review.newComment",
+    "review.replyComment",
+    "review.resolveComment",
+    "review.deleteComment",
+    "review.convertToComments",
+    // insert: objects built from cells or drawn in the sheet
+    "insert.table",
+    "insert.chart",
+    "insert.recommendedCharts",
+    "insert.chartRecommendations",
+    "insert.sparkline",
+    "insert.shape",
+    "insert.textBox",
+    "insert.symbol",
+    "insert.equation",
+    "insert.wordArt",
+    "insert.checkbox",
+    "insert.pivotTable",
+    "insert.recommendedPivotTables",
+    "insert.pivotChart",
+    "insert.slicer",
+    // page layout: print setup, themes
+    "pageLayout.orientation",
+    "pageLayout.size",
+    "pageLayout.margins",
+    "pageLayout.printArea",
+    "pageLayout.printTitles",
+    "pageLayout.scaleToFit",
+    "pageLayout.printGridlines",
+    "pageLayout.printHeadings",
+    "pageLayout.breaks",
+    "pageLayout.headerFooter",
+    "pageLayout.theme",
+    "pageLayout.themeColors",
+    "pageLayout.themeFonts",
+    "pageLayout.themeEffects",
+    "pageLayout.pageSetup",
+];
+
+/// Commands of an allowed family that are still kept out. `document.inspect` is not allowed
+/// because it returns the open file's path, which can hold the person's name.
+const DENIED_IDS: &[&str] = &["home.addIns", "document.inspect"];
+
+/// Whether a draft may run the command `id`.
+fn is_allowed(id: &str) -> bool {
+    !DENIED_IDS.contains(&id) && (ALLOWED_IDS.contains(&id) || ALLOWED_PREFIXES.iter().any(|p| id.starts_with(p)))
+}
 
 /// The tools policy: what is hidden, and what a request without "whole document" may read.
 pub fn policy() -> Policy {
@@ -68,10 +169,9 @@ pub fn policy() -> Policy {
     }
 }
 
-/// The commands a draft may run: every command except the blocked ones.
+/// The commands a draft may run: the ones listed above, and no other.
 fn allowed_commands() -> Option<CommandAllowlist> {
-    let ids: Vec<&str> =
-        command_specs().iter().map(|c| c.id).filter(|id| !BLOCKED_PREFIXES.iter().any(|p| id.starts_with(p)) && !BLOCKED_IDS.contains(id)).collect();
+    let ids: Vec<&str> = command_specs().iter().map(|c| c.id).filter(|id| is_allowed(id)).collect();
     CommandAllowlist::parse(&ids.join(" ")).ok()
 }
 
@@ -280,4 +380,9 @@ impl AssistDriver for Driver {
     fn refine(&mut self, prompt: &str) -> bool {
         self.session.as_mut().is_some_and(|s| s.refine(prompt))
     }
+}
+
+/// The ids of the commands a draft may run (for tests).
+pub fn allowed_command_ids() -> Vec<&'static str> {
+    command_specs().iter().map(|c| c.id).filter(|id| is_allowed(id)).collect()
 }

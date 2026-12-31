@@ -1542,6 +1542,15 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
             "Hai {count} comandos do motor dispoñibles. Consulte docs/mcp.md e docs/control-protocol.md."
         }
+        "experimental" => "experimental",
+        "not set up" => "sen configurar",
+        "Open options" => "Abrir as opcións",
+        "Selection: {}" => "Selección: {}",
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "O asistente está desactivado. Abre as opcións para activalo e escoller unha conexión."
+        }
+        "Not applied." => "Non aplicado.",
+        "This action is not available to the assistant." => "Esta acción non está dispoñible para o asistente.",
         _ => return None,
     })
 }

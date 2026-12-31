@@ -57,3 +57,16 @@ fn an_untouched_draft_adds_no_undo_step() {
     assert_eq!(s.adopt_draft(&base, &draft, "Assistant").unwrap(), Adopted::Unchanged);
     assert_eq!(s.doc().unwrap().undo.len(), steps);
 }
+
+#[test]
+fn recalculated_cells_are_told_apart_from_edited_ones() {
+    let mut s = session();
+    s.execute("cell.set", json!({"cell": "B1", "input": "=A1*2"})).unwrap();
+    let base = s.active_workbook().unwrap();
+    let mut draft = s.draft().unwrap();
+    draft.execute("cell.set", json!({"cell": "A1", "input": "11"})).unwrap();
+    let changes = diff(&base, &draft.active_workbook().unwrap());
+    assert_eq!(changes.len(), 1);
+    let text = &changes[0].summary;
+    assert!(text.contains("1 cell(s) changed") && text.contains("recalculated"), "{text}");
+}
