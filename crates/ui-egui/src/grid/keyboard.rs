@@ -22,6 +22,7 @@ fn keyboard_elsewhere(app: &SheetApp, ctx: &egui::Context, resp: &egui::Response
     // to stop with it, or typing edits the cells under it.
     let under_modal = !ctx.memory(|m| m.is_above_modal_layer(resp.layer_id));
     editing
+        || app.assist.typing
         || under_modal
         || app.dialog.is_some()
         || other_focus

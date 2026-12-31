@@ -1582,8 +1582,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "not set up" => "sense configurar",
         "Open options" => "Obri les opcions",
         "Selection: {}" => "Selecció: {}",
-        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
-            "L'assistent està desactivat. Activeu-lo i trieu una connexió a Fitxer › Opcions › Assistent integrat."
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "L'assistent està desactivat. Obriu les opcions per activar-lo i triar una connexió."
         }
         "Not applied." => "No s'ha aplicat.",
         "This action is not available to the assistant." => "Aquesta acció no està disponible per a l'assistent.",

@@ -94,15 +94,31 @@ pub fn diff(before: &Workbook, after: &Workbook) -> Vec<DraftChange> {
             None => out.push(DraftChange { summary: format!("{}: new sheet", sheet.name), location: Some(format!("{}!A1", sheet.name)) }),
             Some(old) if Arc::ptr_eq(old, sheet) => {}
             Some(old) => {
-                let cells = old.cells.diff(&sheet.cells);
-                if let Some(first) = cells.iter().min_by_key(|c| (c.row, c.col)) {
-                    let (r0, r1) = (cells.iter().map(|c| c.row).min().unwrap_or(first.row), cells.iter().map(|c| c.row).max().unwrap_or(first.row));
-                    let (c0, c1) = (cells.iter().map(|c| c.col).min().unwrap_or(first.col), cells.iter().map(|c| c.col).max().unwrap_or(first.col));
+                // A cell that holds the same formula and only shows a new result was recalculated,
+                // not edited: say so, so a change in a column the assistant never wrote is
+                // explained instead of looking hidden.
+                let mut edited = Vec::new();
+                let mut recalculated = 0usize;
+                for at in old.cells.diff(&sheet.cells) {
+                    match (old.cell(at), sheet.cell(at)) {
+                        (Some(a), Some(b)) if a.formula.is_some() && a.formula == b.formula && a.style == b.style && a.py == b.py => {
+                            recalculated += 1
+                        }
+                        (a, b) if a.is_none_or(|c| c.is_blank()) && b.is_none_or(|c| c.is_blank()) => {}
+                        _ => edited.push(at),
+                    }
+                }
+                if let Some(first) = edited.iter().min_by_key(|c| (c.row, c.col)) {
+                    let (r0, r1) = (edited.iter().map(|c| c.row).min().unwrap_or(first.row), edited.iter().map(|c| c.row).max().unwrap_or(first.row));
+                    let (c0, c1) = (edited.iter().map(|c| c.col).min().unwrap_or(first.col), edited.iter().map(|c| c.col).max().unwrap_or(first.col));
                     let span = gridcraft_core::RangeRef::new(gridcraft_core::CellRef::new(r0, c0), gridcraft_core::CellRef::new(r1, c1)).a1();
+                    let tail = if recalculated > 0 { format!(", {recalculated} recalculated") } else { String::new() };
                     out.push(DraftChange {
-                        summary: format!("{}: {} cell(s) changed ({span})", sheet.name, cells.len()),
+                        summary: format!("{}: {} cell(s) changed ({span}){tail}", sheet.name, edited.len()),
                         location: Some(format!("{}!{}", sheet.name, gridcraft_core::CellRef::new(r0, c0).a1())),
                     });
+                } else if recalculated > 0 {
+                    out.push(DraftChange { summary: format!("{}: {recalculated} cell(s) recalculated", sheet.name), location: None });
                 }
                 if old.charts.len() != sheet.charts.len() {
                     out.push(DraftChange {

@@ -1554,8 +1554,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "not set up" => "konfiguratu gabe",
         "Open options" => "Ireki aukerak",
         "Selection: {}" => "Hautapena: {}",
-        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
-            "Laguntzailea desaktibatuta dago. Aktibatu eta aukeratu konexio bat Fitxategia › Aukerak › Laguntzaile integratua atalean."
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "Laguntzailea desaktibatuta dago. Ireki aukerak aktibatzeko eta konexio bat aukeratzeko."
         }
         "Not applied." => "Ez da aplikatu.",
         "This action is not available to the assistant." => "Ekintza hau ez dago laguntzailearentzat erabilgarri.",

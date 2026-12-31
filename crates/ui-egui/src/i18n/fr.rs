@@ -1566,8 +1566,8 @@ fonctions"
         "not set up" => "non configuré",
         "Open options" => "Ouvrir les options",
         "Selection: {}" => "Sélection : {}",
-        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
-            "L'assistant est désactivé. Activez-le et choisissez une connexion dans Fichier › Options › Assistant intégré."
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "L'assistant est désactivé. Ouvrez les options pour l'activer et choisir une connexion."
         }
         "Not applied." => "Non appliqué.",
         "This action is not available to the assistant." => "Cette action n'est pas disponible pour l'assistant.",

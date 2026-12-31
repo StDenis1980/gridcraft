@@ -1546,8 +1546,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "not set up" => "nenustatyta",
         "Open options" => "Atverti parinktis",
         "Selection: {}" => "Žymėjimas: {}",
-        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
-            "Pagalbininkas išjungtas. Įjunkite jį ir pasirinkite ryšį skiltyje Failas › Parinktys › Integruotas pagalbininkas."
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "Pagalbininkas išjungtas. Atidarykite parinktis, kad jį įjungtumėte ir pasirinktumėte ryšį."
         }
         "Not applied." => "Netaikyta.",
         "This action is not available to the assistant." => "Šis veiksmas pagalbininkui nepasiekiamas.",

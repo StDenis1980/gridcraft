@@ -1549,8 +1549,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "not set up" => "neconfigurat",
         "Open options" => "Deschide opțiunile",
         "Selection: {}" => "Selecție: {}",
-        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
-            "Asistentul este dezactivat. Activați-l și alegeți o conexiune în Fișier › Opțiuni › Asistent integrat."
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "Asistentul este dezactivat. Deschideți opțiunile pentru a-l activa și a alege o conexiune."
         }
         "Not applied." => "Neaplicat.",
         "This action is not available to the assistant." => "Această acțiune nu este disponibilă pentru asistent.",

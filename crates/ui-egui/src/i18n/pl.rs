@@ -1555,8 +1555,8 @@ funkcji"
         "not set up" => "nie skonfigurowano",
         "Open options" => "Otwórz opcje",
         "Selection: {}" => "Zaznaczenie: {}",
-        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
-            "Asystent jest wyłączony. Włącz go i wybierz połączenie w menu Plik › Opcje › Wbudowany asystent."
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "Asystent jest wyłączony. Otwórz opcje, aby go włączyć i wybrać połączenie."
         }
         "Not applied." => "Nie zastosowano.",
         "This action is not available to the assistant." => "Ta akcja nie jest dostępna dla asystenta.",

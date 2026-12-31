@@ -1355,8 +1355,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "not set up" => "не налаштовано",
         "Open options" => "Відкрити параметри",
         "Selection: {}" => "Виділення: {}",
-        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
-            "Помічник вимкнено. Увімкніть його та виберіть підключення в меню Файл › Параметри › Вбудований помічник."
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "Помічник вимкнено. Відкрийте параметри, щоб увімкнути його та вибрати підключення."
         }
         "Not applied." => "Не застосовано.",
         "This action is not available to the assistant." => "Ця дія недоступна для помічника.",

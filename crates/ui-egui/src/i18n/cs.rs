@@ -1542,8 +1542,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "not set up" => "nenastaveno",
         "Open options" => "Otevřít možnosti",
         "Selection: {}" => "Výběr: {}",
-        "The assistant is off. Turn it on and choose a connection in File › Options › Built-in assistant." => {
-            "Asistent je vypnutý. Zapněte ho a vyberte připojení v části Soubor › Možnosti › Vestavěný asistent."
+        "The assistant is off. Open the options to turn it on and choose a connection." => {
+            "Asistent je vypnutý. Otevřete možnosti, zapněte ho a vyberte připojení."
         }
         "Not applied." => "Nepoužito.",
         "This action is not available to the assistant." => "Tato akce není pro asistenta dostupná.",
