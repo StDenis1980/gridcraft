@@ -22,6 +22,21 @@
     <sub-class-of type="application/zip"/>
     <glob pattern="*.ods"/>
   </mime-type>
+  <mime-type type="application/vnd.ms-excel">
+    <comment>Excel 97-2003 workbook</comment>
+    <glob pattern="*.xls"/>
+    <glob pattern="*.xlt"/>
+  </mime-type>
+  <mime-type type="application/vnd.openxmlformats-officedocument.spreadsheetml.template">
+    <comment>Office Open XML workbook template</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.xltx"/>
+  </mime-type>
+  <mime-type type="application/vnd.ms-excel.template.macroEnabled.12">
+    <comment>Office Open XML macro-enabled workbook template</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.xltm"/>
+  </mime-type>
   <mime-type type="text/csv">
     <comment>CSV document</comment>
     <sub-class-of type="text/plain"/>
