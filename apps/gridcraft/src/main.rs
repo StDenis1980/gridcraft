@@ -1080,6 +1080,9 @@ mod packaging_tests {
         let win = extensions(wxs, "Key=\"Software\\Classes\\.", "", '\\');
         assert!(mac.iter().any(|e| e == "xlsx"), "Info.plist.in extensions not found: {mac:?}");
         assert_eq!(mac, win);
+        // Settings > Default apps offers the same types as Open with.
+        let defaults = extensions(wxs, "\\Capabilities\\FileAssociations\"", "Name=\".", '"');
+        assert_eq!(defaults, win);
         for ext in &mac {
             assert!(FileKind::from_path(&format!("book.{ext}")).is_some(), "GridCraft doesn't open .{ext}");
         }
