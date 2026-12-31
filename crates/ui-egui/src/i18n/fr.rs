@@ -1571,6 +1571,14 @@ fonctions"
         }
         "Not applied." => "Non appliqué.",
         "This action is not available to the assistant." => "Cette action n'est pas disponible pour l'assistant.",
+        "{sheet}: new sheet" => "{sheet} : nouvelle feuille",
+        "{sheet}: sheet removed" => "{sheet} : feuille supprimée",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet} : {n} cellule(s) modifiée(s) ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => "{sheet} : {n} cellule(s) modifiée(s) ({range}), {m} recalculée(s)",
+        "{sheet}: {n} cell(s) recalculated" => "{sheet} : {n} cellule(s) recalculée(s)",
+        "{sheet}: charts {from} → {to}" => "{sheet} : graphiques {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet} : tableaux {from} → {to}",
+        "Formatting or workbook settings changed" => "Mise en forme ou paramètres du classeur modifiés",
         _ => return None,
     })
 }

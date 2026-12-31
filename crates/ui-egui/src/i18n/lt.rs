@@ -1551,6 +1551,14 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         }
         "Not applied." => "Netaikyta.",
         "This action is not available to the assistant." => "Šis veiksmas pagalbininkui nepasiekiamas.",
+        "{sheet}: new sheet" => "{sheet}: naujas lapas",
+        "{sheet}: sheet removed" => "{sheet}: lapas pašalintas",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet}: pakeista langelių: {n} ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => "{sheet}: pakeista langelių: {n} ({range}), perskaičiuota: {m}",
+        "{sheet}: {n} cell(s) recalculated" => "{sheet}: perskaičiuota langelių: {n}",
+        "{sheet}: charts {from} → {to}" => "{sheet}: diagramos {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet}: lentelės {from} → {to}",
+        "Formatting or workbook settings changed" => "Pakeistas formatavimas arba darbaknygės nustatymai",
         _ => return None,
     })
 }

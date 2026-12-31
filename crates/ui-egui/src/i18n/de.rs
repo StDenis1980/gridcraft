@@ -1571,6 +1571,14 @@ Funktionen"
         }
         "Not applied." => "Nicht angewendet.",
         "This action is not available to the assistant." => "Diese Aktion steht dem Assistenten nicht zur Verfügung.",
+        "{sheet}: new sheet" => "{sheet}: neues Blatt",
+        "{sheet}: sheet removed" => "{sheet}: Blatt entfernt",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet}: {n} Zelle(n) geändert ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => "{sheet}: {n} Zelle(n) geändert ({range}), {m} neu berechnet",
+        "{sheet}: {n} cell(s) recalculated" => "{sheet}: {n} Zelle(n) neu berechnet",
+        "{sheet}: charts {from} → {to}" => "{sheet}: Diagramme {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet}: Tabellen {from} → {to}",
+        "Formatting or workbook settings changed" => "Formatierung oder Arbeitsmappeneinstellungen geändert",
         _ => return None,
     })
 }
