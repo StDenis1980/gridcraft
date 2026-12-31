@@ -26,9 +26,8 @@ pub(crate) fn invalid(msg: impl Into<String>) -> IoError {
     IoError::Format(format!("XLS: {}", msg.into()))
 }
 
-/// EMF and WMF pictures are kept (and saved to .xlsx) but the sheet cannot draw them yet.
-const METAFILE_NOTICE: &str =
-    "Some EMF or WMF pictures in .xls files were kept and are saved with the workbook, but GridCraft cannot draw them yet: they show as grey boxes.";
+/// EMF and WMF pictures are kept and drawn, but their text is not drawn yet.
+const METAFILE_NOTICE: &str = "Some EMF or WMF pictures in .xls files were kept; their text is drawn in the nearest installed font without complex-script shaping, and pattern fills as a flat colour.";
 
 /// The message for an encrypted workbook (a FilePass record).
 const ENCRYPTED: &str =
@@ -50,6 +49,40 @@ pub fn read_xls(bytes: &[u8]) -> Result<(Workbook, ReadReport), IoError> {
 /// Excel's implicit `@`.
 pub fn read_xls_with(bytes: &[u8], functions: FunctionInfo) -> Result<(Workbook, ReadReport), IoError> {
     read_xls_budgeted(bytes, x::Limits::default(), functions)
+}
+
+/// Why an .xls workbook could not be opened with the password given (or none).
+#[derive(Debug)]
+pub enum XlsOpenError {
+    /// The workbook is password-protected and no password was given.
+    PasswordRequired,
+    /// The password is wrong, or the workbook uses a scheme that is not read.
+    Decrypt(crate::DecryptError),
+    /// Anything else.
+    Io(IoError),
+}
+
+/// [`read_xls_with`] for a workbook that may be password-protected. A workbook without a password
+/// reads whatever `password` is. The flag says whether the password was needed. The password is
+/// used for this read only; nothing keeps it.
+pub fn read_xls_with_password(bytes: &[u8], functions: FunctionInfo, password: Option<&str>) -> Result<(Workbook, ReadReport, bool), XlsOpenError> {
+    let limits = x::Limits::default();
+    let (read, encrypted) = match x::read_with(bytes, limits) {
+        Ok(r) => (r, false),
+        Err(x::Error::Encrypted) => {
+            let Some(password) = password else { return Err(XlsOpenError::PasswordRequired) };
+            match x::read_with_password(bytes, x::Limits::default(), password) {
+                Ok(r) => (r, true),
+                Err(x::Error::WrongPassword) => return Err(XlsOpenError::Decrypt(crate::DecryptError::WrongPassword)),
+                Err(x::Error::UnsupportedEncryption(scheme)) => return Err(XlsOpenError::Decrypt(crate::DecryptError::Unsupported(scheme))),
+                Err(e) => return Err(XlsOpenError::Io(error(e))),
+            }
+        }
+        Err(x::Error::UnsupportedEncryption(scheme)) => return Err(XlsOpenError::Decrypt(crate::DecryptError::Unsupported(scheme))),
+        Err(e) => return Err(XlsOpenError::Io(error(e))),
+    };
+    let (wb, report) = map_book(read.workbook, &read.warnings, functions).map_err(XlsOpenError::Io)?;
+    Ok((wb, report, encrypted))
 }
 
 fn error(e: x::Error) -> IoError {
@@ -279,6 +312,7 @@ fn sheet_of(s: &x::Sheet, styles: &[StyleId], unparsed: &mut bool) -> Sheet {
         sheet.show_zeros = v.show_zeros;
         sheet.right_to_left = v.right_to_left;
     }
+    sheet.freeze = s.freeze.map(|f| (f.rows, f.columns));
     sheet.validations = s.validations.iter().filter_map(validation_of).collect();
     sheet.cond_formats = s
         .conditional_formats
@@ -522,6 +556,8 @@ fn place_charts(sheet: &mut Sheet, s: &x::Sheet, next_id: &mut u32) {
             axis_number_formats: Default::default(),
             axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
+            chart_lines: Default::default(),
+            label_parts: Default::default(),
         });
     }
 }

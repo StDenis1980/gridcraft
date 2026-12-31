@@ -33,9 +33,10 @@ use font_fallback::{
 use font_fallback::{covers_arabic, fontconfig_arabic, parse_fc_match};
 use font_setup::pick;
 pub use font_setup::{
-    CELL, CELL_BOLD, CELL_BOLD_ITALIC, CELL_ITALIC, CraftFont, HanOrder, MATH, MATH_BOLD, MATH_ITALIC, MONO, SERIF, UI, UI_BOLD, available_text,
-    cell_family, cell_text_width, chinese_font_loaded, craft_font_scripts, craft_fonts_cover, craft_fonts_loaded, craft_fonts_required,
-    font_definitions, font_definitions_for_language, font_definitions_with, pinned_font_definitions, symbol_fallback, ui_bold, ui_font,
+    CELL, CELL_BOLD, CELL_BOLD_ITALIC, CELL_ITALIC, CraftFont, HanOrder, MATH, MATH_BOLD, MATH_ITALIC, MONO, SERIF, SERVED_FONTS, ServedFace, UI,
+    UI_BOLD, available_text, cell_family, cell_text_width, chinese_font_loaded, craft_embedded_faces, craft_font_scripts, craft_fonts_cover,
+    craft_fonts_loaded, craft_fonts_required, font_definitions, font_definitions_for_language, font_definitions_with, pinned_font_definitions,
+    symbol_fallback, ui_bold, ui_font,
 };
 #[cfg(test)]
 use font_setup::{candidates, craft_font_faces, font_definitions_impl, try_load};
@@ -370,8 +371,10 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     ctx.options_mut(|o| o.fallback_theme = egui::Theme::Light);
     ctx.set_theme(if dark { egui::Theme::Dark } else { egui::Theme::Light });
     ctx.all_styles_mut(|s| {
-        s.spacing.item_spacing = egui::vec2(6.0, 4.0);
-        s.spacing.button_padding = egui::vec2(6.0, 3.0);
+        // Tinta look: more air between controls (Tinta Correo uses 8x6 and 12x6).
+        let airy = crate::tinta_theme::on();
+        s.spacing.item_spacing = if airy { egui::vec2(8.0, 5.0) } else { egui::vec2(6.0, 4.0) };
+        s.spacing.button_padding = if airy { egui::vec2(9.0, 4.0) } else { egui::vec2(6.0, 3.0) };
         s.spacing.interact_size.y = 22.0;
         s.text_styles.insert(egui::TextStyle::Body, ui_font(13.0));
         s.text_styles.insert(egui::TextStyle::Button, ui_font(13.0));

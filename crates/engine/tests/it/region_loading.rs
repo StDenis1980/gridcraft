@@ -27,8 +27,14 @@ fn cached_date_workbook(sys: DateSystem, date_text: &str) -> serde_json::Value {
 #[test]
 /// Keep serialized defaults and accepted region tags compatible with the shared registry.
 fn regional_preferences_default_and_validate_supported_tags() {
-    assert_eq!(Prefs::default().region, "en-US");
-    assert_eq!(serde_json::from_value::<Prefs>(json!({})).unwrap().region, "en-US");
+    assert_eq!(Prefs::default().region, "auto");
+    assert_eq!(serde_json::from_value::<Prefs>(json!({})).unwrap().region, "auto");
+    assert_eq!(Session::new().region().tag, "en-US", "without a host, automatic uses the canonical default");
+    // Older builds saved `region: "en-US"` for everyone; it doesn't override System.
+    assert_eq!(serde_json::from_value::<Prefs>(json!({"region": "en-US"})).unwrap().region, "auto");
+    let saved = serde_json::to_value(Prefs { region: "it-IT".into(), ..Prefs::default() }).unwrap();
+    assert_eq!(saved["numberRegion"], "it-IT");
+    assert_eq!(serde_json::from_value::<Prefs>(saved).unwrap().region, "it-IT");
     for (tag, canonical) in [("en-US", "en-US"), ("it_IT", "it-IT"), ("EN-gb", "en-GB"), ("ja-JP", "ja-JP")] {
         assert_eq!(find_region(tag).unwrap().tag, canonical);
     }
@@ -95,7 +101,7 @@ fn csv_text_import_preserves_identifiers_and_uses_the_selected_formula_region() 
 #[test]
 /// Keep main's per-column CSV date inference separate from subsequent regional formula parsing.
 fn csv_automatic_date_inference_remains_independent_of_formula_region() {
-    let csv = gridcraft_engine::io::base64_encode(b"00123,13/01/2026\n");
+    let csv = gridcraft_engine::io::base64_encode(b"123,13/01/2026\n");
     let expected = gridcraft_engine::core::date::serial_from_ymd(DateSystem::D1900, 2026, 1, 13).unwrap();
     for (region, expected_day) in [("en-US", 1.0), ("it-IT", 2.0)] {
         let mut s = Session::new();

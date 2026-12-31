@@ -427,23 +427,19 @@ pub(crate) fn first_start(app: &mut SheetApp, ctx: &egui::Context) {
     if !available(app) || app.session.prefs.tinta_reports.consent.is_some() {
         return;
     }
-    egui::Modal::new(egui::Id::unique("tinta.errorReports")).show(ctx, |ui| {
-        ui.set_max_width(460.0);
-        ui.label(RichText::new(tr(app, TITLE)).strong().size(17.0));
-        ui.add_space(8.0);
-        ui.label(tr(app, WHAT));
-        ui.add_space(6.0);
-        ui.label(RichText::new(tr(app, RIGHTS)).small().weak());
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            if ui.button(tr(app, YES)).clicked() {
-                app.run_or_alert("file.errorReports", json!({"value": true}));
-            }
-            if ui.button(tr(app, NO)).clicked() {
-                app.run_or_alert("file.errorReports", json!({"value": false}));
-            }
-        });
-    });
+    let card = crate::tinta_consent_card::Card {
+        lang: app.ui.language.code(),
+        app: "Tinta Calculo",
+        accent: Some(crate::theme::Tokens::get(ctx).accent),
+        title: tr(app, TITLE),
+        yes: tr(app, YES),
+        no: tr(app, NO),
+        rights: tr(app, RIGHTS),
+        log: true,
+    };
+    if let Some(answer) = crate::tinta_consent_card::ask(ctx, &card) {
+        app.run_or_alert("file.errorReports", json!({"value": answer}));
+    }
 }
 
 /// The section at the end of File › Options › General.
@@ -515,6 +511,27 @@ mod tests {
         assert!(h.query_by_label(TITLE).is_none());
     }
 
+    /// While the question is up, typing must not reach the cells under it: the mouse is blocked
+    /// by the modal, and the keyboard has to be as well.
+    #[test]
+    fn typing_under_the_question_does_not_start_an_edit() {
+        let mut h = harness(Some(std::env::temp_dir().join("tinta-reports-test")));
+        let _ = h.get_by_label(TITLE);
+        for _ in 0..2 {
+            h.input_mut().events.push(egui::Event::Key {
+                key: egui::Key::Num7,
+                physical_key: Some(egui::Key::Num7),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            });
+            h.input_mut().events.push(egui::Event::Text("7".into()));
+            h.run_steps(2);
+        }
+        assert!(h.state().editor.is_none(), "typing started a cell edit under the question");
+        assert!(h.query_by_label(TITLE).is_some());
+    }
+
     /// Without a report address (upstream builds, tests, the web) nothing asks.
     #[test]
     fn builds_that_cannot_send_never_ask() {
@@ -544,7 +561,8 @@ mod tests {
     #[test]
     fn every_string_is_translated() {
         for lang in crate::i18n::Language::ALL {
-            if lang.code() == "en" {
+            // The Indian languages are translated in craft-i18n only; a missing row shows English.
+            if lang.code() == "en" || crate::i18n::Language::INDIAN.contains(&lang) {
                 continue;
             }
             let (_, t) = TRANSLATIONS.iter().find(|(c, _)| *c == lang.code()).unwrap_or_else(|| panic!("{} missing", lang.code()));

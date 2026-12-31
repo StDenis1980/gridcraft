@@ -122,6 +122,12 @@ fn texture_side(want: u32, gpu_max: usize) -> u32 {
 /// Decodes a picture to fit a `side` × `side` square, and says whether that is the whole picture
 /// (it was no larger, or `side` is as large as a texture may be).
 fn decode(data: &[u8], side: u32) -> Option<(egui::ColorImage, bool)> {
+    // A metafile is vector art: it is drawn at `side`, and drawn again, sharper, when zoomed in.
+    if crate::metafile_raster::is_metafile(data) {
+        let rgba = crate::metafile_raster::rasterize(data, side)?;
+        let image = egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
+        return Some((image, side >= MAX_TEXTURE_SIDE));
+    }
     let format = image::guess_format(data).ok()?;
     let (w, h) = image::ImageReader::with_format(Cursor::new(data), format).into_dimensions().ok()?;
     if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE || u64::from(w) * u64::from(h) > MAX_PIXELS {
@@ -206,6 +212,18 @@ mod tests {
         let tiny = png(40, 20, [0, 0, 0, 255]);
         assert_eq!(cache.texture(&ctx, key(1, 2, &tiny), &tiny, 4000).unwrap().size(), [40, 20]);
         assert_eq!(cache.entries.get(&key(1, 2, &tiny)).map(|e| e.side), Some(u32::MAX), "the whole picture: never decoded again");
+    }
+
+    #[test]
+    fn a_bmp_picture_is_decoded_like_a_png() {
+        // .xls pictures are often bitmaps; the decoder must accept them and keep their colours.
+        let image = image::RgbaImage::from_pixel(6, 3, image::Rgba([200, 30, 40, 255]));
+        let mut bmp = Cursor::new(Vec::new());
+        image.write_to(&mut bmp, image::ImageFormat::Bmp).unwrap();
+        let (decoded, complete) = decode(&bmp.into_inner(), 64).expect("a BMP is decoded");
+        assert!(complete);
+        assert_eq!(decoded.size, [6, 3]);
+        assert!(decoded.pixels[0].r() > decoded.pixels[0].g(), "colours survive: still reddish");
     }
 
     #[test]

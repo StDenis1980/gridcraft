@@ -1028,6 +1028,8 @@ mod tests {
                 axis_number_formats: Default::default(),
                 axis_scaling: Default::default(),
                 pivot_label_formats: Vec::new(),
+                chart_lines: Default::default(),
+                label_parts: Default::default(),
             }),
             ObjKind::Image => s.images.push(Image { id, anchor, data: Arc::new(vec![]), mime: String::new(), alt: String::new() }),
             ObjKind::Shape | ObjKind::Equation => s.shapes.push(Shape {
@@ -1041,9 +1043,16 @@ mod tests {
                 format: ShapeFormat::default(),
                 math: EquationCache::default(),
             }),
-            ObjKind::Slicer => {
-                s.slicers.push(Slicer { id, table: String::new(), column: String::new(), caption: String::new(), anchor, selected: None, columns: 1 })
-            }
+            ObjKind::Slicer => s.slicers.push(Slicer {
+                id,
+                table: String::new(),
+                column: String::new(),
+                caption: String::new(),
+                anchor,
+                selected: None,
+                columns: 1,
+                file: Default::default(),
+            }),
             ObjKind::Control => s.controls.push(FormControl { id, anchor, ..Default::default() }),
         }
     }

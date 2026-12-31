@@ -18,7 +18,11 @@ fn keyboard_elsewhere(app: &SheetApp, ctx: &egui::Context, resp: &egui::Response
     // An open filter menu owns the keyboard even when a click inside it left focus on nothing (#1516).
     // So do the fill menu (its Esc closes it, not the copy) and the right-drag that opens it (an
     // arrow key would move the selection the menu fills from), and a macro's question.
+    // A modal (the first-start question, What's New, Feedback) blocks the mouse; the keyboard has
+    // to stop with it, or typing edits the cells under it.
+    let under_modal = !ctx.memory(|m| m.is_above_modal_layer(resp.layer_id));
     editing
+        || under_modal
         || app.dialog.is_some()
         || other_focus
         || app.message.is_some()
@@ -157,7 +161,8 @@ pub(super) fn keyboard(app: &mut SheetApp, ctx: &egui::Context, resp: &egui::Res
                     }
                     Key::F8 if !cmd => toggle_selection_mode(app, shift),
                     Key::F9 => app.run_or_alert("formulas.calculateNow", json!({})),
-                    Key::F4 if !cmd => {}
+                    // F4 outside editing repeats the last change (while editing it cycles references).
+                    Key::F4 if !cmd => repeat_last_change(app),
                     // Ctrl+Shift+letter (⌘⇧letter) runs the macro with that shortcut, unless GridCraft uses it.
                     _ if cmd && shift && !m.alt && crate::macro_ui::run_shortcut(app, key) => {}
                     _ if cmd && !crate::keymap::altgr_text(ctx, m, ctx.os() == egui::os::OperatingSystem::Mac) => {
@@ -353,5 +358,12 @@ fn cancel_pending(app: &mut SheetApp) {
     if app.grid.quick_analysis.open.take().is_none() {
         app.session.clipboard = None;
         app.session.format_painter = None;
+    }
+}
+
+/// F4 outside editing: the last change again, when there is one.
+fn repeat_last_change(app: &mut SheetApp) {
+    if app.session.can_repeat() {
+        app.run_or_alert("edit.repeat", json!({}));
     }
 }

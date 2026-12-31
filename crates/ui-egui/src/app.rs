@@ -43,9 +43,12 @@ impl SheetApp {
             services,
             keys_ui: Default::default(),
             printing: Default::default(),
+            print_pages: Default::default(),
             print_feedback_seen: None,
             tinta_feedback: Default::default(),
             tinta_share: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            assist: Default::default(),
             synthetic: Default::default(),
             ctrl_wheel: false,
             synthetic_pending: false,
@@ -102,6 +105,7 @@ impl SheetApp {
             started: now_ms(),
             allow_close: false,
             window_controls: false,
+            window_captions: None,
             viewport_commands: Vec::new(),
             bring_forward: false,
             open_switch_windows: false,
@@ -127,6 +131,9 @@ impl SheetApp {
 
     /// Sets up fonts and visuals for a specific persisted interface language.
     pub fn setup_context_for_language(ctx: &egui::Context, dark: bool, language: i18n::Language) {
+        #[cfg(target_arch = "wasm32")]
+        crate::framework::install_web_fonts(ctx, language);
+        #[cfg(not(target_arch = "wasm32"))]
         craft_ui::fonts::load(ctx, theme::font_definitions_for_language(language));
         theme::apply(ctx, dark);
     }
@@ -293,6 +300,8 @@ impl SheetApp {
             }
             tabs::sheet_tabs(self, ui);
             pivot_pane::show(self, ui);
+            #[cfg(not(target_arch = "wasm32"))]
+            crate::assist::show(self, ui);
             panes::show(self, ui);
             egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.grid_bg)).show(ui, |ui| {
                 let g0 = now_ms();

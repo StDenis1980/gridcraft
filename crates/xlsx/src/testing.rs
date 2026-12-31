@@ -23,3 +23,13 @@ pub fn encrypt_workbook_standard(package: &[u8], password: &str) -> Vec<u8> {
 pub fn compound_file(streams: &[(&str, &[u8])]) -> Vec<u8> {
     craft_cfb::write_streams(craft_cfb::Version::V3, streams).unwrap()
 }
+
+/// An Excel 97-2003 workbook with one sheet `Sheet1` holding `rows`, encrypted with RC4 and
+/// `password`, as Excel writes a password-protected `.xls`. Cells that read as numbers are numbers.
+pub fn password_protected_xls(rows: &[&[&str]], password: &str) -> Vec<u8> {
+    let rows: Vec<Vec<String>> = rows.iter().map(|r| r.iter().map(|c| (*c).to_string()).collect()).collect();
+    let plain = craft_xls::testing::workbook(&[("Sheet1", rows)]).unwrap();
+    let stream = craft_cfb::CompoundFile::open(&plain).and_then(|cf| cf.read_path("Workbook")).unwrap();
+    let encrypted = craft_xls::testing::encrypt_rc4(&stream, password).unwrap();
+    craft_xls::testing::compound("Workbook", &encrypted).unwrap()
+}

@@ -1,6 +1,76 @@
 /// Returns the Polish translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Zmień skróty klawiszowe",
+        "Click Change, then press the keys you want. Esc cancels." => "Kliknij „Zmień”, a następnie naciśnij wybrane klawisze. Esc anuluje.",
+        "Export and import settings" => "Eksport i import ustawień",
+        "Export settings…" => "Eksportuj ustawienia…",
+        "Import settings…" => "Importuj ustawienia…",
+        "Keyboard shortcuts" => "Skróty klawiszowe",
+        "No key" => "Brak klawisza",
+        "Press the new keys…" => "Naciśnij nowe klawisze…",
+        "Reset" => "Resetuj",
+        "Reset all" => "Resetuj wszystko",
+        "Search" => "Szukaj",
+        "Settings loaded." => "Wczytano ustawienia.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Wczytano ustawienia; {n} wartości nie pasowało i pozostawiono je bez zmian."
+        }
+        "Settings saved to {file}." => "Zapisano ustawienia w {file}.",
+        "The settings could not be saved: {error}" => "Nie można zapisać ustawień: {error}",
+        "The settings were not loaded: {error}" => "Nie wczytano ustawień: {error}",
+        "Use it here" => "Użyj tutaj",
+        "{key} already belongs to {action}." => "{key} jest już przypisany do „{action}”.",
+        "is password-protected. Enter its password to open it." => "jest chroniony hasłem. Wpisz hasło, aby go otworzyć.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Hasło jest nieprawidłowe. Sprawdź, czy klawisz Caps Lock jest wyłączony, i spróbuj ponownie."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "jest zarezerwowany przez autora. Wpisz hasło, aby go zmodyfikować, lub otwórz go tylko do odczytu."
+        }
+        "Agent Control (MCP)…" => "Sterowanie agentami (MCP)…",
+        "Cells…" => "Komórki…",
+        "Check for Updates…" => "Sprawdź aktualizacje…",
+        "Collapse Ribbon" => "Zwiń wstążkę",
+        "Command Palette…" => "Paleta poleceń…",
+        "Conditional Formatting…" => "Formatowanie warunkowe…",
+        "Contributors…" => "Współtwórcy…",
+        "Display Theme" => "Motyw wyświetlania",
+        "Error Checking…" => "Sprawdzanie błędów…",
+        "Evaluate Formula…" => "Oceń formułę…",
+        "Export as CSV…" => "Eksportuj jako CSV…",
+        "Export as PDF…" => "Eksportuj jako PDF…",
+        "Fill Down" => "Wypełnij w dół",
+        "Fill Right" => "Wypełnij w prawo",
+        "Function…" => "Funkcja…",
+        "Get help and support…" => "Pomoc i wsparcie…",
+        "Help" => "Pomoc",
+        "Name…" => "Nazwa…",
+        "New Window" => "Nowe okno",
+        "New Workbook" => "Nowy skoroszyt",
+        "New from Sample…" => "Nowy z przykładu…",
+        "Next Sheet" => "Następny arkusz",
+        "Page Break Preview" => "Podgląd podziału stron",
+        "Picture…" => "Obraz…",
+        "Previous Sheet" => "Poprzedni arkusz",
+        "Print…" => "Drukuj…",
+        "Properties…" => "Właściwości…",
+        "Quit {name}" => "Zakończ {name}",
+        "About {name}" => "O programie {name}",
+        "Record Actions" => "Nagraj akcje",
+        "Remove Duplicates…" => "Usuń duplikaty…",
+        "Rename Sheet…" => "Zmień nazwę arkusza…",
+        "Save As…" => "Zapisz jako…",
+        "Save as Web Page…" => "Zapisz jako stronę internetową…",
+        "Sheet" => "Arkusz",
+        "Sort…" => "Sortuj…",
+        "Sparklines…" => "Wykresy przebiegu w czasie…",
+        "Spelling…" => "Pisownia…",
+        "Subtotal…" => "Suma częściowa…",
+        "Text to Columns…" => "Tekst jako kolumny…",
+        "Tools" => "Narzędzia",
+        "Website" => "Witryna internetowa",
+        "Window" => "Okno",
         "Linear Trend" => "Trend liniowy",
         "Growth Trend" => "Trend wykładniczy",
         "Diagram" => "Diagram",
@@ -183,6 +253,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Custom Sort…" => "Sortowanie niestandardowe…",
         "Filter" => "Filtruj",
         "Reapply" => "Zastosuj ponownie",
+        "Advanced" => "Zaawansowane",
+        "Settings" => "Ustawienia",
         "Get Data\n(Text/CSV)" => "Pobierz dane\n(tekst/CSV)",
         "Remove\nDuplicates" => "Usuń\nduplikaty",
         "Data\nValidation" => "Poprawność\ndanych",
@@ -1197,6 +1269,288 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "More Rules…" => "Więcej reguł…",
         "Display options for this worksheet" => "Opcje wyświetlania dla tego arkusza",
         "Show page breaks" => "Pokaż podziały stron",
+        "+ Add Level" => "+ Dodaj poziom",
+        "20% - Accent1" => "20% - Akcent 1",
+        "20% - Accent2" => "20% - Akcent 2",
+        "20% - Accent3" => "20% - Akcent 3",
+        "20% - Accent4" => "20% - Akcent 4",
+        "20% - Accent5" => "20% - Akcent 5",
+        "20% - Accent6" => "20% - Akcent 6",
+        "3 Arrows" => "3 strzałki",
+        "3 Symbols" => "3 symbole",
+        "3 Traffic Lights" => "3 sygnalizatory",
+        "4 Ratings" => "4 oceny",
+        "40% - Accent1" => "40% - Akcent 1",
+        "40% - Accent2" => "40% - Akcent 2",
+        "40% - Accent3" => "40% - Akcent 3",
+        "40% - Accent4" => "40% - Akcent 4",
+        "40% - Accent5" => "40% - Akcent 5",
+        "40% - Accent6" => "40% - Akcent 6",
+        "5 Arrows" => "5 strzałek",
+        "5 Quarters" => "5 ćwiartek",
+        "60% - Accent1" => "60% - Akcent 1",
+        "60% - Accent2" => "60% - Akcent 2",
+        "60% - Accent3" => "60% - Akcent 3",
+        "60% - Accent4" => "60% - Akcent 4",
+        "60% - Accent5" => "60% - Akcent 5",
+        "60% - Accent6" => "60% - Akcent 6",
+        "A Date Occurring…" => "Data występująca…",
+        "A clean-room, open-source, Rust-native spreadsheet. Part of ArtCraft." => {
+            "Arkusz kalkulacyjny o otwartym kodzie, napisany w Rust od podstaw. Część ArtCraft."
+        }
+        "Accent1" => "Akcent 1",
+        "Accent2" => "Akcent 2",
+        "Accent3" => "Akcent 3",
+        "Accent4" => "Akcent 4",
+        "Accent5" => "Akcent 5",
+        "Accent6" => "Akcent 6",
+        "Account" => "Konto",
+        "Add or Remove Selection" => "Dodaj lub usuń zaznaczenie",
+        "All Borders" => "Wszystkie obramowania",
+        "All sheets" => "Wszystkie arkusze",
+        "Apply" => "Zastosuj",
+        "Arrow" => "Strzałka",
+        "AutoSave: save after every change (workbooks saved to a file)" => "Autozapis: zapisuj po każdej zmianie (skoroszyty zapisane w pliku)",
+        "AutoSum (⌘⇧T)" => "Autosumowanie (⌘⇧T)",
+        "Automation in this workbook. GridCraft runs its own scripts; a file's VBA project is preserved but not executed." => {
+            "Automatyzacja w tym skoroszycie. GridCraft uruchamia własne skrypty; projekt VBA pliku jest zachowywany, ale nie jest wykonywany."
+        }
+        "Bad" => "Złe",
+        "Bar" => "Słupki",
+        "Between…" => "Pomiędzy…",
+        "Blue" => "Niebieski",
+        "Blue - White - Red" => "Niebieski - biały - czerwony",
+        "Bold (⌘B)" => "Pogrubienie (⌘B)",
+        "Bottom Border" => "Obramowanie dolne",
+        "Bottom Double Border" => "Dolne podwójne obramowanie",
+        "Box & Whisker" => "Wykres pudełkowy",
+        "Bubble" => "Bąbelkowy",
+        "By Column" => "Według kolumn",
+        "By Row" => "Według wierszy",
+        "Calculation" => "Obliczenia",
+        "Check Cell" => "Komórka kontrolna",
+        "Clear Rules" => "Wyczyść reguły",
+        "Clear recent files" => "Wyczyść ostatnio używane pliki",
+        "Click to copy" => "Kliknij, aby skopiować",
+        "Column" => "Kolumna",
+        "Comma [0]" => "Przecinek [0]",
+        "Constraint Operator" => "Operator ograniczenia",
+        "Convert to Number" => "Konwertuj na liczbę",
+        "Copies" => "Kopie",
+        "Copy (⌘C)" => "Kopiuj (⌘C)",
+        "Currency [0]" => "Walutowy [0]",
+        "Currency position" => "Położenie waluty",
+        "Cut (⌘X)" => "Wytnij (⌘X)",
+        "Data and Model" => "Dane i model",
+        "Date &
+Time" => {
+            "Data i
+godzina"
+        }
+        "Default currency" => "Waluta domyślna",
+        "Default zoom for new workbooks" => "Domyślne powiększenie nowych skoroszytów",
+        "Display options for this workbook" => "Opcje wyświetlania tego skoroszytu",
+        "Drag to fill cells. Drag from inside a cell to select a range." => {
+            "Przeciągnij, aby wypełnić komórki. Przeciągnij z wnętrza komórki, aby zaznaczyć zakres."
+        }
+        "Duplicate" => "Duplikuj",
+        "Duplicate Values…" => "Duplikaty wartości…",
+        "Edit Hyperlink" => "Edytuj hiperłącze",
+        "Edit Hyperlink…" => "Edytuj hiperłącze…",
+        "Edit cells on double-click" => "Edytuj komórki po dwukrotnym kliknięciu",
+        "End date:" => "Data zakończenia:",
+        "Equal To…" => "Równe…",
+        "Error checking options" => "Opcje sprawdzania błędów",
+        "Explanatory Text" => "Tekst objaśniający",
+        "Export as Web Page (.html)…" => "Eksportuj jako stronę internetową (.html)…",
+        "Extend Selection" => "Rozszerz zaznaczenie",
+        "Filter (⌘⇧F)" => "Filtr (⌘⇧F)",
+        "Finding printers…" => "Wyszukiwanie drukarek…",
+        "Fit selection" => "Dopasuj do zaznaczenia",
+        "Flash Fill (⌘E)" => "Wypełnianie błyskawiczne (⌘E)",
+        "Forecast start (a date or number in the history; blank: after the last point):" => {
+            "Początek prognozy (data lub liczba z historii; puste: po ostatnim punkcie):"
+        }
+        "Format Chart Area…" => "Formatuj obszar wykresu…",
+        "Formula Builder" => "Kreator formuł",
+        "Formula result =" => "Wynik formuły =",
+        "GRG Nonlinear: a local optimum of a smooth model, from the current values." => {
+            "GRG nieliniowy: lokalne optimum modelu gładkiego, od bieżących wartości."
+        }
+        "Good" => "Dobre",
+        "Good, Bad and Neutral" => "Dobre, złe i neutralne",
+        "Grayscale" => "Skala szarości",
+        "Greater Than…" => "Większe niż…",
+        "Green" => "Zielony",
+        "Green - White - Red" => "Zielony - biały - czerwony",
+        "Green - Yellow - Red" => "Zielony - żółty - czerwony",
+        "GridCraft is fully drivable by agents. Every menu item, button and gesture is a command:" => {
+            "GridCraft może być w pełni sterowany przez agentów. Każda pozycja menu, przycisk i gest to polecenie:"
+        }
+        "Header (&L left, &C center, &R right; &P page, &N pages, &D date, &A sheet):" => {
+            "Nagłówek (&L lewy, &C środek, &R prawy; &P strona, &N strony, &D data, &A arkusz):"
+        }
+        "Heading 1" => "Nagłówek 1",
+        "Heading 2" => "Nagłówek 2",
+        "Heading 3" => "Nagłówek 3",
+        "Heading 4" => "Nagłówek 4",
+        "Hex" => "Szesnastkowo",
+        "Highlight Cells Rules" => "Reguły wyróżniania komórek",
+        "Highlight the active cell's row" => "Wyróżnij wiersz aktywnej komórki",
+        "Input" => "Dane wejściowe",
+        "Insert Function…" => "Wstaw funkcję…",
+        "Insert Link (⌘K)" => "Wstaw hiperłącze (⌘K)",
+        "Inside Borders" => "Obramowania wewnętrzne",
+        "Italic (⌘I)" => "Kursywa (⌘I)",
+        "Left Border" => "Obramowanie lewe",
+        "Less Than…" => "Mniejsze niż…",
+        "Licence" => "Licencja",
+        "Light Blue" => "Jasnoniebieski",
+        "Linked Cell" => "Komórka połączona",
+        "Locking cells or hiding formulas has no effect until you protect the worksheet (Review › Protect Sheet)." => {
+            "Blokowanie komórek lub ukrywanie formuł nie ma skutku, dopóki nie zabezpieczysz arkusza (Recenzja › Zabezpiecz arkusz)."
+        }
+        "Lookup &
+Reference" => {
+            "Wyszukiwanie i
+odwołania"
+        }
+        "Manage Rules…" => "Zarządzaj regułami…",
+        "Math &
+Trig" => {
+            "Matematyczne i
+trygonometryczne"
+        }
+        "Maximum Change must be a number of 0 or more." => "Maksymalna zmiana musi być liczbą nie mniejszą niż 0.",
+        "Maximum Change:" => "Maksymalna zmiana:",
+        "Maximum Iterations must be a whole number from 1 to 32767." => "Maksymalna liczba iteracji musi być liczbą całkowitą od 1 do 32767.",
+        "Maximum Iterations:" => "Maksymalna liczba iteracji:",
+        "More
+Functions" => {
+            "Więcej
+funkcji"
+        }
+        "More Borders…" => "Więcej obramowań…",
+        "More Colors…" => "Więcej kolorów…",
+        "More Functions…" => "Więcej funkcji…",
+        "Move or Copy…" => "Przenieś lub kopiuj…",
+        "Named ranges and recent references" => "Nazwane zakresy i ostatnie odwołania",
+        "Neutral" => "Neutralne",
+        "New Rule…" => "Nowa reguła…",
+        "No Border" => "Brak obramowania",
+        "No Color" => "Brak koloru",
+        "No Fill" => "Brak wypełnienia",
+        "No functions match." => "Brak pasujących funkcji.",
+        "No printers found. Configure a system printer or export a PDF." => {
+            "Nie znaleziono drukarek. Skonfiguruj drukarkę systemową lub wyeksportuj plik PDF."
+        }
+        "Note" => "Notatka",
+        "Number Format" => "Format liczbowy",
+        "Number Stored as Text" => "Liczba zapisana jako tekst",
+        "One-sided" => "Jednostronnie",
+        "Open Hyperlink" => "Otwórz hiperłącze",
+        "Or select a category:" => "Lub wybierz kategorię:",
+        "Orange" => "Pomarańczowy",
+        "Output" => "Dane wyjściowe",
+        "Outside Borders" => "Obramowania zewnętrzne",
+        "Oval" => "Owal",
+        "Page numbers and ranges to print, such as 2-4, 7. Leave empty to print every page." => {
+            "Numery stron i zakresy do wydrukowania, na przykład 2-4, 7. Pozostaw puste, aby wydrukować wszystkie strony."
+        }
+        "Pages" => "Strony",
+        "Paste (⌘V)" => "Wklej (⌘V)",
+        "Paste List" => "Wklej listę",
+        "Paste Names…" => "Wklej nazwy…",
+        "Paste formulas that refer to the copied cells" => "Wklej formuły odwołujące się do skopiowanych komórek",
+        "Paste name" => "Wklej nazwę",
+        "Place in Cell" => "Umieść w komórce",
+        "Place over Cells" => "Umieść nad komórkami",
+        "Platform" => "Platforma",
+        "Print failed: the printing worker stopped." => "Drukowanie nie powiodło się: proces drukowania został zatrzymany.",
+        "Print failed: {error}" => "Drukowanie nie powiodło się: {error}",
+        "Print job submitted." => "Zadanie drukowania zostało wysłane.",
+        "Print job submitted: {receipt}" => "Zadanie drukowania zostało wysłane: {receipt}",
+        "Printer" => "Drukarka",
+        "Printer default" => "Domyślne drukarki",
+        "Printer discovery failed." => "Wykrywanie drukarek nie powiodło się.",
+        "Product Information" => "Informacje o produkcie",
+        "Protect workbook for: Structure (sheets can't be added, moved, renamed, hidden or deleted)." => {
+            "Zabezpiecz skoroszyt dla: Struktura (nie można dodawać, przenosić, zmieniać nazw, ukrywać ani usuwać arkuszy)."
+        }
+        "Purple" => "Fioletowy",
+        "Quick Analysis (Ctrl+Q)" => "Szybka analiza (Ctrl+Q)",
+        "Reading direction" => "Kierunek czytania",
+        "Recent Colors" => "Ostatnie kolory",
+        "Recently Used" => "Ostatnio używane",
+        "Rectangle" => "Prostokąt",
+        "Red" => "Czerwony",
+        "Red - Yellow - Green" => "Czerwony - żółty - zielony",
+        "Redo (⌘Y)" => "Ponów (⌘Y)",
+        "Refresh printers" => "Odśwież drukarki",
+        "Remove Hyperlink" => "Usuń hiperłącze",
+        "Rename" => "Zmień nazwę",
+        "Resize formula bar" => "Zmień rozmiar paska formuły",
+        "Return to the original worksheet to insert this picture, or cancel and choose another cell." => {
+            "Wróć do oryginalnego arkusza, aby wstawić ten obraz, albo anuluj i wybierz inną komórkę."
+        }
+        "Right Border" => "Obramowanie prawe",
+        "Rounded Rectangle" => "Prostokąt z zaokrąglonymi rogami",
+        "Save (⌘S)" => "Zapisz (⌘S)",
+        "Save a Copy as Excel Workbook (.xlsx)…" => "Zapisz kopię jako skoroszyt programu Excel (.xlsx)…",
+        "Save your settings, including keyboard shortcuts, to a file and load them after reinstalling. Passwords and sign-in data are never saved." => {
+            "Zapisz ustawienia, w tym skróty klawiszowe, w pliku i wczytaj je po ponownej instalacji. Hasła i dane logowania nigdy nie są zapisywane."
+        }
+        "Search commands (⌘⇧Space)" => "Szukaj poleceń (⌘⇧Spacja)",
+        "Select All Sheets" => "Zaznacz wszystkie arkusze",
+        "Select Data…" => "Zaznacz dane…",
+        "Select a printer" => "Wybierz drukarkę",
+        "Show horizontal scroll bar" => "Pokaż poziomy pasek przewijania",
+        "Show sheet tabs" => "Pokaż karty arkuszy",
+        "Show vertical scroll bar" => "Pokaż pionowy pasek przewijania",
+        "Simplex LP: for linear models; integer and binary constraints by branch and bound." => {
+            "Simplex LP: dla modeli liniowych; ograniczenia całkowite i binarne metodą podziału i ograniczeń."
+        }
+        "Sort Ascending" => "Sortuj rosnąco",
+        "Sort Descending" => "Sortuj malejąco",
+        "Source:" => "Źródło:",
+        "Split tabs" => "Podziel karty",
+        "Standard Colors" => "Kolory standardowe",
+        "Stock" => "Giełdowy",
+        "Submitting print job…" => "Wysyłanie zadania drukowania…",
+        "Sunburst" => "Wykres słonecznikowy",
+        "Tab Color" => "Kolor karty",
+        "Table (⌘T)" => "Tabela (⌘T)",
+        "Text that Contains…" => "Tekst zawierający…",
+        "Theme Colors" => "Kolory motywu",
+        "Themed Cell Styles" => "Style komórek z motywem",
+        "Thick Bottom Border" => "Gruba dolna krawędź",
+        "Thick Outside Borders" => "Grube obramowania zewnętrzne",
+        "This function takes no arguments." => "Ta funkcja nie przyjmuje argumentów.",
+        "Titles and Headings" => "Tytuły i nagłówki",
+        "Top Border" => "Obramowanie górne",
+        "Top and Bottom Border" => "Obramowanie górne i dolne",
+        "Top and Double Bottom Border" => "Górne i dolne podwójne obramowanie",
+        "Top and Thick Bottom Border" => "Górne i dolne grube obramowanie",
+        "Top/Bottom Rules" => "Reguły pierwszych/ostatnich",
+        "Total" => "Razem",
+        "Treemap" => "Mapa drzewa",
+        "Triangle" => "Trójkąt",
+        "Two-sided printing" => "Drukowanie dwustronne",
+        "Two-sided: long edge" => "Dwustronnie: dłuższa krawędź",
+        "Two-sided: short edge" => "Dwustronnie: krótsza krawędź",
+        "Underline (⌘U)" => "Podkreślenie (⌘U)",
+        "Undo (⌘Z)" => "Cofnij (⌘Z)",
+        "Unhide…" => "Odkryj…",
+        "Unprotect Sheet…" => "Odbezpiecz arkusz…",
+        "Version" => "Wersja",
+        "Visible sheets" => "Widoczne arkusze",
+        "Warning Text" => "Tekst ostrzeżenia",
+        "White - Green" => "Biały - zielony",
+        "White - Red" => "Biały - czerwony",
+        "Win/Loss" => "Wygrana/przegrana",
+        "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
+            "Dostępnych jest {count} poleceń silnika. Zobacz docs/mcp.md i docs/control-protocol.md."
+        }
         _ => return None,
     })
 }

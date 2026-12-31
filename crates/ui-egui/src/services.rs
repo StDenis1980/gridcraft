@@ -18,6 +18,10 @@ pub struct Services {
     /// Desktop: submit the PDF with the chosen settings on a worker.
     pub print_native: Option<printing::Submit>,
     pub pick_open: Option<Box<dyn Fn() -> Option<String>>>,
+    /// Native picker for Data › Get Data (Text/CSV): text formats only (csv, tsv, txt, json).
+    pub pick_text: Option<Box<dyn Fn() -> Option<String>>>,
+    /// Native picker for File › New › Browse for a template (.xltx, .xltm, and workbooks).
+    pub pick_template: Option<Box<dyn Fn() -> Option<String>>>,
     pub pick_save: Option<PickSave>,
     /// Tinta Office: pick the file to import settings from, and the file to export them to
     /// (the argument is the suggested name). Desktop only.

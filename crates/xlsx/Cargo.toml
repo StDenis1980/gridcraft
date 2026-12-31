@@ -11,7 +11,7 @@ workspace = true
 [features]
 # Builds password-encrypted workbooks in code for other crates' tests (a dev-dependency feature;
 # never enabled in a shipped build).
-test-support = []
+test-support = ["craft-xls/test-support"]
 
 [dependencies]
 gridcraft-brand = { workspace = true }
@@ -24,6 +24,7 @@ craft-csv = { workspace = true }
 craft-drawingml = { workspace = true }
 craft-math = { workspace = true }
 craft-ods = { workspace = true }
+craft-odf = { workspace = true }
 craft-offcrypto = { workspace = true }
 craft-opc = { workspace = true }
 craft-xls = { workspace = true }
@@ -40,6 +41,7 @@ getrandom = "0.4"
 getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
+craft-xls = { workspace = true, features = ["test-support"] }
 # Every registered function name, for the formula file-spelling test.
 gridcraft-functions = { workspace = true }
 craft-gridcraft-format = { workspace = true }

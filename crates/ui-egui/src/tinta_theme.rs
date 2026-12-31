@@ -142,8 +142,20 @@ pub fn visuals(v: &mut Visuals, t: &Tokens) {
     v.window_stroke = Stroke::new(1.0, t.ribbon_border);
     v.faint_bg_color = mix(card, t.window, 0.5);
     let w = &mut v.widgets;
-    w.inactive.weak_bg_fill = mix(card, t.accent, 0.06);
+    // Buttons and fields have no outline: a soft tint marks them, as in Tinta Correo, and the
+    // tint deepens under the pointer. The fields stay readable by their fill alone.
+    w.inactive.weak_bg_fill = mix(card, t.accent, if t.dark { 0.12 } else { 0.09 });
+    w.inactive.bg_stroke = Stroke::NONE;
+    // Under the pointer (and while focused) a field shows an accent edge, which holds 3:1 on the card; at rest it is
+    // told by its fill alone.
     w.hovered.bg_stroke = Stroke::new(1.0, t.accent);
+    w.hovered.weak_bg_fill = t.hover;
+    // egui draws a focused widget (Tab) with the active visuals: the accent edge is the focus ring.
+    w.active.bg_stroke = Stroke::new(1.5, t.accent);
+    w.open.bg_stroke = Stroke::NONE;
+    // A dialog's title bar is painted with the "open" fill: the same as its body, so the frame is one piece.
+    w.open.weak_bg_fill = card;
+    v.extreme_bg_color = mix(card, t.window, if t.dark { 0.7 } else { 0.55 });
     for st in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
         st.corner_radius = CornerRadius::same(6);
     }
@@ -228,7 +240,8 @@ mod tests {
     #[test]
     fn every_interface_language_has_the_label() {
         for lang in crate::i18n::Language::for_picker() {
-            if lang.code() != "en" {
+            // The Indian languages are translated in craft-i18n only; a missing row shows English.
+            if lang.code() != "en" && !crate::i18n::Language::INDIAN.contains(&lang) {
                 assert_ne!(label(lang.code()), LABEL, "{} has no {LABEL:?}", lang.code());
             }
         }

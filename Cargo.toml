@@ -26,6 +26,7 @@ gridcraft-chart = { path = "crates/chart" }
 gridcraft-engine = { path = "crates/engine" }
 gridcraft-ui-egui = { path = "crates/ui-egui" }
 gridcraft-mcp = { path = "crates/mcp" }
+gridcraft-assist = { path = "crates/assist" }
 gridcraft-pdf = { path = "crates/pdf" }
 gridcraft-math = { path = "crates/math" }
 # Every craft-libs crate (craft-update, craft-window and the file-format crates here, craft-ui in
@@ -40,11 +41,14 @@ craft-stream-codecs = { git = "https://github.com/storytold/craft-libs", rev = "
 craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 craft-offcrypto = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 craft-ods = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
+craft-odf = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 # OPC zip packages (parts, relationships, the zip writer) under `crates/xlsx/src/package.rs`.
 craft-opc = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 # Delimited text (CSV, TSV) and SYLK; `crates/xlsx/src/csv.rs` and `crates/engine/src/io/sylk.rs`
 # turn them into workbooks.
 craft-csv = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
+craft-html = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
+craft-pages = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 craft-math = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 # The native JSON workbook (`.json`, `.scjson`): read, written, and kept newer macros written back.
 craft-gridcraft-format = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
@@ -52,8 +56,13 @@ craft-gridcraft-format = { git = "https://github.com/storytold/craft-libs", rev 
 # SpreadsheetML worksheet/drawing/string/package XML; workbook model mapping stays in gridcraft-xlsx.
 craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
-craft-xls = { git = "https://github.com/StDenis1980/craft-libs", rev = "ba862deab51ecb04cfb946b019762c4e1af070d7", version = "0.1.0" }
+craft-xls = { git = "https://github.com/StDenis1980/craft-libs", rev = "d0a635b2fbf5289c8e34816cd4c58caa831242e7", version = "0.1.0" }
+craft-metafile = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "=0.1.0" }
 craft-drawingml = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
+# The built-in assistant comes from our craft-libs fork on its own revision: it does not depend on the
+# craft-libs revision of the crates above (it forwards the app's craft-mcp-server table).
+craft-assist = { git = "https://github.com/StDenis1980/craft-libs", rev = "f8783bd33a1996700b8d589805bfabf9c060fdb6", version = "0.1.0" }
+craft-assist-ui = { git = "https://github.com/StDenis1980/craft-libs", rev = "f8783bd33a1996700b8d589805bfabf9c060fdb6", version = "0.1.0" }
 craft-mcp-server = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "=0.1.0" }
 # Agents in the open window: the ArtCraft Launcher's switch, the connection file and the CLI's live
 # client (`craft-control`, feature `agents`), and the app's link host, control server and Agents page
@@ -71,6 +80,7 @@ clap_mangen = "0.2"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 log = "0.4"
+encoding_rs = "0.8"
 # All date/time conversion goes through chrono (no hand-rolled calendar code beyond the 400-year range extension; AGENTS.md).
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 web-time = "1.1.0"
@@ -81,7 +91,9 @@ zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
 sha2 = { version = "0.11", default-features = false }
 # Verifying SHA-1 iterated protection hashes (`crates/model/src/password.rs`).
 sha1 = { version = "0.11", default-features = false }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+kurbo = "0.13"
+vello_cpu = "0.2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
 
 # equations: RaTeX (MIT) lays LaTeX out as positioned glyphs, rules and paths. Exact pins: it is
 # young (0.1.x), and the gate recorded in docs/decisions.md vetted this release.
@@ -115,6 +127,9 @@ craft-behavior = { version = "0.1.0", git = "https://github.com/storytold/craft-
 craft-host = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
 craft-keymap = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
 craft-theme = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
+craft-fonts-build = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
+craft-i18n = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
+craft-i18n-build = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
 craft-print = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", features = ["ui"] }
 
 [workspace.lints.rust]
@@ -158,13 +173,8 @@ eframe = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c756
 egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
 egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "2bb73d8a200c75634e547460124e6ed1b280547f" }
 winit = { git = "https://github.com/storytold/winit.git", rev = "60d49bec0ab21a0f085dd0f89587771d42fdeda4" }
-
-# craft-pdf reads PDFs through the hayro crates vendored in craft-libs; use that copy, at the same revision as craft-pdf.
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
-hayro = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
-hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
-hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
-hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
-hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
-hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
-linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436" }
+# craft-pdf calls into craft-libs' vendored hayro crates (vendor/), which craft-libs selects
+# with its own [patch.crates-io]; a dependency's patches do not apply here, so repeat them.
+# Same revision as every other craft-libs crate.
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "=0.7.2" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "=0.3.0" }

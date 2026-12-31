@@ -42,8 +42,9 @@
 //!   whole anchor elements and written after the modelled objects, with the parts they refer to
 //!   (diagram data, layout, colours, quick style and pre-rendered drawing, grouped pictures) and
 //!   the drawing's relationship ids unchanged. They stay where they were drawn: rows and columns
-//!   inserted or deleted don't move them. Slicers and timelines are not kept: they name
-//!   PivotTable cache ids and item numbers that GridCraft rewrites.
+//!   inserted or deleted don't move them. Table slicers are not passed through but modelled
+//!   (`slicers.rs`, [`gridcraft_model::Slicer`]); slicers on PivotTables and timelines are not kept:
+//!   they name PivotTable cache ids and item numbers that GridCraft rewrites.
 //! - Strict Open XML files are not passed through (their namespaces differ from what we write).
 //! - Sizes are bounded: per part and per workbook.
 

@@ -1286,3 +1286,138 @@ fn rollback_rebuilds_only_for_a_restored_snapshot_without_region_recalculation()
         }
     }
 }
+
+// ---------------------------------------------------------------- new from template
+
+#[test]
+fn a_template_opens_as_a_new_untitled_workbook_and_never_overwrites_itself() {
+    let mut s = s();
+    set(&mut s, "A1", "kept");
+    let bytes = crate::io::save_bytes(&s.doc().unwrap().wb, "Budget.xltx").unwrap();
+    let b64 = crate::io::base64_encode(&bytes);
+    let first = s.execute("file.newFromTemplate", json!({"name": "Budget.xltx", "base64": b64})).unwrap();
+    let second = s.execute("file.newFromTemplate", json!({"name": "Budget.xltx", "base64": b64})).unwrap();
+    assert_ne!(first["title"], second["title"], "each new workbook gets its own number");
+    let d = s.doc().unwrap();
+    assert!(d.path.is_none(), "Save must ask where to put it");
+    assert_eq!(d.wb.sheets[0].cells.len(), 1, "the template's cells come along");
+    assert!(d.display_title().starts_with("Budget") && d.display_title().ends_with(".xlsx"));
+}
+
+#[test]
+fn new_from_template_without_a_file_asks_the_window() {
+    let mut s = s();
+    s.execute("file.newFromTemplate", json!({})).unwrap();
+    assert!(s.ui_requests.iter().any(|r| matches!(r, crate::UiRequest::Dialog(n, _) if n == "openTemplate")));
+}
+
+// ---------------------------------------------------------------- repeat
+
+fn bold_at(s: &Session, a1: &str) -> bool {
+    let d = s.doc().unwrap();
+    let at = gridcraft_core::CellRef::parse(a1).unwrap();
+    let sh = d.wb.active().unwrap();
+    d.wb.styles.get(sh.style_id(at)).font.bold
+}
+
+#[test]
+fn repeat_runs_the_last_change_again_on_the_new_selection() {
+    let mut s = s();
+    assert!(s.execute("edit.repeat", json!({})).is_err(), "nothing to repeat yet");
+    s.execute("home.bold", json!({"range": "A1:A2"})).unwrap();
+    s.execute("edit.goTo", json!({"reference": "C3"})).unwrap();
+    s.execute("edit.repeat", json!({})).unwrap();
+    assert!(bold_at(&s, "C3"), "the repeat went to the selection, not to A1:A2");
+    // The repeat is its own undo step, and moving about does not replace what is repeated.
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(!bold_at(&s, "C3"));
+    s.execute("edit.goTo", json!({"reference": "E5"})).unwrap();
+    s.execute("edit.repeat", json!({})).unwrap();
+    assert!(bold_at(&s, "E5"));
+}
+
+#[test]
+fn undo_and_redo_are_not_what_repeat_repeats() {
+    let mut s = s();
+    set(&mut s, "A1", "x");
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("edit.goTo", json!({"reference": "B2"})).unwrap();
+    s.execute("edit.repeat", json!({})).unwrap();
+    assert_eq!(v(&s, "B2"), gridcraft_core::Value::Text("x".into()), "the typing repeats, undo does not");
+}
+
+// ---------------------------------------------------------------- default paper
+
+fn paper_of(s: &Session, sheet: usize) -> String {
+    s.doc().unwrap().wb.sheets[sheet].print.paper.clone()
+}
+
+#[test]
+fn new_workbooks_and_sheets_start_on_the_regions_paper() {
+    let mut s = Session::new();
+    s.prefs.region = "es-ES".into();
+    s.execute("file.new", json!({})).unwrap();
+    assert_eq!(paper_of(&s, 0), "A4");
+    s.execute("home.insertSheet", json!({})).unwrap();
+    assert_eq!(paper_of(&s, 1), "A4");
+    s.execute("file.new", json!({"sample": "sales"})).unwrap();
+    assert_eq!(paper_of(&s, 0), "A4");
+    let mut us = Session::new();
+    us.prefs.region = "en-US".into();
+    us.execute("file.new", json!({})).unwrap();
+    assert_eq!(paper_of(&us, 0), "Letter");
+}
+
+/// AutoFill continues the month and weekday names of the workbook's region, with the capital the
+/// source was typed with.
+#[test]
+fn autofill_continues_regional_weekday_and_month_names() {
+    for (region, first, expected) in [
+        ("es-ES", "Lunes", ["Martes", "Miércoles"]),
+        ("es-ES", "enero", ["febrero", "marzo"]),
+        ("uk-UA", "Січень", ["Лютий", "Березень"]),
+        ("en-US", "Monday", ["Tuesday", "Wednesday"]),
+    ] {
+        let mut s = Session::new();
+        s.prefs.region = region.into();
+        s.execute("file.new", json!({})).unwrap();
+        set(&mut s, "A1", first);
+        s.execute("edit.fillSeries", json!({"range": "A1:A3", "type": "autofill"})).unwrap();
+        let wb = &s.doc().unwrap().wb;
+        let got: Vec<String> = (1..=2).map(|r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display()).collect();
+        assert_eq!(got, expected, "{region} {first}");
+    }
+}
+
+/// TEXT reads its format in the workbook's region, as Excel does, and writes the result there.
+#[test]
+fn text_function_reads_and_writes_in_the_regions_notation() {
+    let mut s = Session::new();
+    s.prefs.region = "es-ES".into();
+    s.execute("file.new", json!({})).unwrap();
+    set(&mut s, "A1", r#"=TEXT(DATE(2025,12,9),"dd/mm/aaaa")"#);
+    set(&mut s, "A2", r##"=TEXT(1234.5,"#.##0,00")"##);
+    set(&mut s, "A3", r#"=TEXT(DATE(2025,12,9),"mmmm")"#);
+    let wb = &s.doc().unwrap().wb;
+    let shown = |r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display();
+    assert_eq!((shown(0).as_str(), shown(1).as_str(), shown(2).as_str()), ("09/12/2025", "1.234,50", "diciembre"));
+}
+
+/// Words and AM/PM in a TEXT format keep their letters in languages whose year code is `a`.
+#[test]
+fn text_function_keeps_general_and_am_pm_in_spanish_and_italian() {
+    for region in ["es-ES", "it-IT"] {
+        let mut s = Session::new();
+        s.prefs.region = region.into();
+        s.execute("file.new", json!({})).unwrap();
+        set(&mut s, "A1", r#"=TEXT(12.5,"General")"#);
+        set(&mut s, "A2", r#"=TEXT(0.75,"hh:mm AM/PM")"#);
+        set(&mut s, "A3", "mar");
+        s.execute("edit.fillSeries", json!({"range": "A3:A4", "type": "autofill"})).unwrap();
+        let wb = &s.doc().unwrap().wb;
+        let shown = |r| wb.active().unwrap().value(gridcraft_core::CellRef::new(r, 0)).display();
+        assert_eq!(shown(0), "12,5", "{region}");
+        assert!(shown(1).starts_with("06:00") && !shown(1).contains("YM"), "{region}: {}", shown(1));
+        assert_ne!(shown(3).to_lowercase(), "abr", "{region}: `mar` continues the weekdays before the months");
+    }
+}

@@ -410,6 +410,9 @@ pub(super) fn draw_block(pg: &mut Page, b: &Block, gridlines: bool, cf: &mut cra
             let bwid = (inner * (bar.end - bar.start).clamp(0.0, 1.0)).max(0.0);
             let left = x + pad + inner * bar.start.clamp(0.0, 1.0);
             pg.fill_rect(b.text_x(left, bwid), y + pad, bwid, (h - 2.0 * pad).max(0.0), bar.rgb);
+            if let Some(border) = bar.border {
+                pg.rect_stroke(b.text_x(left, bwid), y + pad, bwid, (h - 2.0 * pad).max(0.0), (0.35 * b.scale).clamp(0.1, 0.5), border);
+            }
         }
     }
     // Borders.

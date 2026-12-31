@@ -120,3 +120,21 @@ fn a_second_window_does_not_reset_the_first_windows_table_design_tab() {
     assert_eq!(d.selection.active.a1(), "A2", "the first window still selects a cell in the table");
     assert!(d.wb.active().unwrap().table_at(d.selection.active).is_some(), "the table is still there");
 }
+
+#[test]
+fn a_selected_shape_opens_its_tab_and_deselecting_returns_to_home() {
+    use gridcraft_engine::model::{ObjKind, ObjRef};
+    let mut session = Session::new();
+    session.new_workbook();
+    let shape = session.execute("insert.shape", json!({"kind": "rectangle", "at": "C5", "width": 90, "height": 60})).unwrap()["shape"]
+        .as_u64()
+        .unwrap() as u32;
+    let mut h = harness(session);
+    h.state_mut().selected_object = Some(ObjRef::new(ObjKind::Shape, shape));
+    h.state_mut().ui.ribbon_tab = "Shape Format".into();
+    h.run_steps(3);
+    assert_eq!(h.state().ui.ribbon_tab, "Shape Format", "the tab stays while the shape is selected");
+    h.state_mut().selected_object = None;
+    h.run_steps(3);
+    assert_eq!(h.state().ui.ribbon_tab, "Home");
+}

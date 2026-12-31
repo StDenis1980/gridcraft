@@ -48,6 +48,9 @@ static LOG_FILE: OnceLock<PathBuf> = OnceLock::new();
 static COMMIT: OnceLock<&'static str> = OnceLock::new();
 /// 0: not asked yet, 1: allowed, 2: refused. Read by the panic hook and the watchdog.
 static CONSENT: AtomicU8 = AtomicU8::new(0);
+/// The answer (as in [`CONSENT`]) the settings file was last known to hold; `UNKNOWN` until the first frame.
+static SAVED_CONSENT: AtomicU8 = AtomicU8::new(UNKNOWN);
+const UNKNOWN: u8 = u8::MAX;
 /// When the current frame phase started (ms since the epoch), 0 between phases.
 static BUSY_SINCE_MS: AtomicU64 = AtomicU64::new(0);
 
@@ -342,6 +345,15 @@ fn switch(v: &str) -> Option<bool> {
     }
 }
 
+/// Whether the answer `now` (0 not asked, 1 allowed, 2 refused) is one the settings file does not hold yet.
+/// The first frame only learns what was loaded, so a start that changed nothing writes nothing.
+fn answer_to_save(saved: &AtomicU8, now: u8) -> bool {
+    match saved.swap(now, Ordering::Relaxed) {
+        UNKNOWN => false,
+        before => before != now,
+    }
+}
+
 /// What a worker thread found.
 enum Outcome {
     Forgotten(String),
@@ -383,6 +395,12 @@ pub fn tick(app: &mut SheetApp) {
     {
         prefs.install_id = id;
     }
+    // The answer is kept at once: the settings are otherwise written when the app exits cleanly, so an
+    // answer given before a crash or a killed process was lost and the question came back at every start.
+    if answer_to_save(&SAVED_CONSENT, CONSENT.load(Ordering::Relaxed)) {
+        crate::save_prefs(app);
+    }
+    let prefs = &mut app.session.prefs.tinta_reports;
     let reporter = REPORTER.get_or_init(|| {
         let (tx, rx) = channel();
         Mutex::new(Reporter { last_send: None, working: false, tx, rx })
@@ -501,6 +519,18 @@ fn send_pending(agent: &ureq::Agent, endpoint: &str, dir: &Path, id: &str, local
 
 #[cfg(test)]
 mod tests {
+    /// The answer to the first-start question is written when it is given, not only when the app exits
+    /// cleanly: a start that changed nothing writes nothing, a new answer does, and the same one twice does not.
+    #[test]
+    fn a_new_answer_is_saved_at_once_and_only_once() {
+        let saved = AtomicU8::new(UNKNOWN);
+        assert!(!answer_to_save(&saved, 0), "the first frame only learns what was loaded");
+        assert!(!answer_to_save(&saved, 0), "no answer yet, nothing to write");
+        assert!(answer_to_save(&saved, 2), "the question was answered");
+        assert!(!answer_to_save(&saved, 2), "and written once");
+        assert!(answer_to_save(&saved, 1), "a change in the settings is written too");
+    }
+
     use super::*;
 
     #[test]

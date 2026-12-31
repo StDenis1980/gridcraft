@@ -145,6 +145,7 @@ fn insert_slicer(s: &mut Session, p: &Json) -> Result<Json> {
         anchor: Anchor { cell: at, dx: 4.0, dy: 4.0, width, height, mode: AnchorMode::MoveOnly },
         selected: None,
         columns,
+        file: Default::default(),
     };
     edit(s, |cx| {
         cx.sheet_mut(sheet)?.slicers.push(slicer);

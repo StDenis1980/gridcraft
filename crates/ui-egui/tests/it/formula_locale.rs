@@ -472,6 +472,40 @@ fn languages_of_spain_type_the_spanish_function_names() {
     }
 }
 
+/// Numbers and dates typed in the interface region (the workbook itself stays en-US) are read the
+/// way the interface writes them, not as en-US text.
+#[test]
+fn typed_numbers_and_dates_follow_the_interface_region_not_the_workbook() {
+    for code in ["es", "de"] {
+        let mut app = app();
+        app.run("app.language.set", json!({"language": code})).unwrap();
+        let value = |app: &SheetApp| app.session.active().unwrap().wb.active().unwrap().value(CellRef::new(0, 0));
+        assert!(enter(&mut app, "1.234,5"), "{code}");
+        assert_eq!(value(&app), Value::Number(1234.5), "{code}");
+        assert!(enter(&mut app, "31/12/2026"), "{code}");
+        // 31 can only be a day, so a month-first reading would leave text.
+        assert!(matches!(value(&app), Value::Number(n) if n > 40_000.0), "{code}: {:?}", value(&app));
+    }
+}
+
+/// Catalan and Ukrainian type the decimal comma and day-first dates too: 05/03/2026 and 05.03.2026
+/// are 5 March, which a month-first reading would turn into 3 May.
+#[test]
+fn catalan_and_ukrainian_typed_numbers_and_dates_read_day_first() {
+    for (code, number, date) in [("ca", "1.234,5", "05/03/2026"), ("uk", "1 234,5", "05.03.2026"), ("es", "1234,5", "05/03/2026")] {
+        let mut app = app();
+        app.run("app.language.set", json!({"language": code})).unwrap();
+        let value = |app: &SheetApp| app.session.active().unwrap().wb.active().unwrap().value(CellRef::new(0, 0));
+        assert!(enter(&mut app, number), "{code}");
+        assert_eq!(value(&app), Value::Number(1234.5), "{code}");
+        assert!(enter(&mut app, date), "{code}");
+        let Value::Number(march) = value(&app) else { panic!("{code}: {:?}", value(&app)) };
+        assert!(enter(&mut app, "03/05/2026".replace('/', &date[2..3]).as_str()), "{code}");
+        let Value::Number(may) = value(&app) else { panic!("{code}: {:?}", value(&app)) };
+        assert!(may > march, "{code}: day-first reading puts 5 March before 3 May");
+    }
+}
+
 /// "Use English function names" keeps the region's separators and stores English as before.
 #[test]
 fn english_function_names_option_keeps_the_separators() {

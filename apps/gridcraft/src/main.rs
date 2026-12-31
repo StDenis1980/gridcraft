@@ -3,9 +3,9 @@
 //! Usage: `gridcraft [--control <port> [--control-token <token>] [--automation-read-root <dir>]
 //! [--automation-write-root <dir>]] [--sample <name>] [--region <tag>] [files…]`
 //!
-//! `--region <tag>` (or `--region=<tag>`) overrides the saved region for DATEVALUE and
-//! TIMEVALUE for this launch before the first workbook recalculation. The default is en-US; this choice
-//! is independent of interface language and does not change canonical command input.
+//! `--region <tag>` (or `--region=<tag>`) overrides the saved format region for this launch
+//! before the first workbook recalculation. Native windows normally use the system region.
+//! This choice is independent of interface language and does not change canonical command input.
 //!
 //! `--control <port>` (or `GRIDCRAFT_CONTROL_PORT`) serves the framework's loopback control server
 //! for the whole run (`craft_automation::server`, the one agents reach through the ArtCraft
@@ -35,6 +35,7 @@ mod opener;
 mod print;
 mod process_identity;
 mod profile_root;
+mod start_failure;
 mod tinta_feedback_send;
 mod tinta_report;
 
@@ -65,8 +66,12 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         #[cfg(target_os = "macos")]
         {
+            // The menu is translated when built, so a change of interface language rebuilds it.
+            if self.menu.as_ref().is_some_and(|m| m.language != self.app.ui.language) {
+                self.menu = None;
+            }
             if self.menu.is_none() && std::env::var_os("GRIDCRAFT_NO_NATIVE_MENU").is_none() {
-                self.menu = Some(native_menu::NativeMenu::install(ctx));
+                self.menu = Some(native_menu::NativeMenu::install(ctx, self.app.ui.language));
             }
             if let Some(m) = &mut self.menu {
                 m.poll(&mut self.app, ctx, self.windows.focused_viewport());
@@ -221,8 +226,10 @@ fn load_prefs(app: &mut SheetApp) {
         && let Ok(p) = serde_json::from_slice::<gridcraft_engine::Prefs>(&b)
     {
         app.session.prefs = p;
-        // Preference files may predate regions or contain an unsupported tag.
-        app.session.prefs.region = app.session.region().tag.into();
+        // Older files have no region and inherit `auto`. Keep it as a mode, not the current OS tag.
+        if app.session.prefs.region != "auto" && gridcraft_engine::find_region(&app.session.prefs.region).is_err() {
+            app.session.prefs.region = "auto".into();
+        }
     }
 }
 
@@ -280,11 +287,25 @@ fn services() -> Services {
         })),
         pick_open: Some(Box::new(|| {
             rfd::FileDialog::new()
-                .add_filter("Spreadsheets", &["xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv", "txt", "slk", "json"])
+                .add_filter("Spreadsheets", &["xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv", "txt", "slk", "xml", "json"])
                 .add_filter("Excel Workbook", &["xlsx", "xlsm"])
                 .add_filter("Excel 97-2003 Workbook (import)", &["xls"])
                 .add_filter("Excel Binary Workbook (data import)", &["xlsb"])
                 .add_filter("OpenDocument Spreadsheet (data import)", &["ods"])
+                .add_filter("CSV", &["csv"])
+                .pick_file()
+                .and_then(|p| p.to_str().map(str::to_string))
+        })),
+        pick_template: Some(Box::new(|| {
+            rfd::FileDialog::new()
+                .add_filter("Excel Template", &["xltx", "xltm"])
+                .add_filter("Excel Workbook", &["xlsx", "xlsm"])
+                .pick_file()
+                .and_then(|p| p.to_str().map(str::to_string))
+        })),
+        pick_text: Some(Box::new(|| {
+            rfd::FileDialog::new()
+                .add_filter("Text files", &["csv", "tsv", "txt", "json"])
                 .add_filter("CSV", &["csv"])
                 .pick_file()
                 .and_then(|p| p.to_str().map(str::to_string))
@@ -495,6 +516,38 @@ impl std::fmt::Debug for DesktopArgs {
     }
 }
 
+/// The app uses the host's numeric conventions, not the translated interface language.
+/// `os_marks`: Windows and macOS report the user's own decimal and grouping marks. Elsewhere the
+/// only such overrides come from the C locale, which states no regional preference.
+fn grid_region(settings: &craft_i18n::Region, os_marks: bool) -> gridcraft_engine::core::Region {
+    use gridcraft_engine::core::region;
+    let base = region::lookup(&settings.numbers);
+    let (os_decimal, os_grouping) = if os_marks { (settings.decimal, settings.grouping) } else { (None, None) };
+    // GridCraft's own table is authoritative for its regions (fr-CH writes 1'234.5 where CLDR has a
+    // decimal comma). CLDR, as the other Craft apps use it, covers locales the table lacks.
+    if os_decimal.is_none() && os_grouping.is_none() && region::find(&settings.numbers).is_some() {
+        return *base;
+    }
+    let defaults = craft_i18n::Region::from_tag(&settings.numbers);
+    let format = craft_i18n::Format::new(&defaults, craft_i18n::Digits::Latin);
+    let decimal_text = format.number_ungrouped(1.5, 1);
+    let group_text = format.number(1_234_567.5, 1);
+    let decimal = os_decimal.or_else(|| decimal_text.strip_prefix('1')?.strip_suffix('5')?.chars().next()).unwrap_or(base.decimal);
+    // Read marks off the formatted digits: the shared convenience `separators` omits whitespace,
+    // including the nonbreaking space that is a real grouping separator in France.
+    let group = os_grouping.unwrap_or_else(|| {
+        group_text
+            .split_once(decimal_text.chars().find(|c| !c.is_ascii_digit()).unwrap_or(base.decimal))
+            .and_then(|(whole, _)| whole.chars().find(|c| !c.is_ascii_digit()))
+    });
+    base.with_number_symbols(decimal, group)
+}
+
+fn system_grid_region() -> &'static gridcraft_engine::core::Region {
+    static REGION: std::sync::OnceLock<gridcraft_engine::core::Region> = std::sync::OnceLock::new();
+    REGION.get_or_init(|| grid_region(&craft_i18n::Region::system(), cfg!(any(windows, target_vendor = "apple"))))
+}
+
 fn desktop_args(args: &[String], control_port: Option<u16>, control_token: Option<String>) -> DesktopArgs {
     let mut parsed = DesktopArgs { control_port, control_token, ..DesktopArgs::default() };
     let mut i = 0;
@@ -671,10 +724,15 @@ fn main() -> eframe::Result<()> {
         tinta_report::install(dir, log_dir().map(|d| d.join(logging::LOG_FILE)), "release");
     }
     let mut app = SheetApp::new(Session::new(), services());
+    // Tinta Office: the built-in assistant (experimental; off until turned on in File › Options).
+    app.assist.driver = Some(Box::new(gridcraft_assist::Driver::default()));
     app.watch_desktop_theme();
     // Load the saved region and then the explicit override before a sample, blank workbook
     // or command-line file can perform its first recalculation.
     load_prefs(&mut app);
+    if prefs_enabled() {
+        app.session.set_system_region(system_grid_region());
+    }
     if let Some(region) = parsed.region {
         app.session.set_region_override(region);
     }
@@ -725,7 +783,19 @@ fn main() -> eframe::Result<()> {
     }
     // Linux/BSD: Excel's layout — no window-manager title bar above ours; our title bar carries the
     // window controls. `GRIDCRAFT_SYSTEM_TITLEBAR=1` keeps the system frame.
-    app.window_controls = cfg!(not(any(target_os = "macos", target_os = "windows"))) && std::env::var_os("GRIDCRAFT_SYSTEM_TITLEBAR").is_none();
+    // The desktop decides like in Tinta PDF (`craft_window::policy`): its own caption style and button order; a tiling
+    // window manager keeps the system frame. `GRIDCRAFT_TITLEBAR=system` (or the older `GRIDCRAFT_SYSTEM_TITLEBAR=1`)
+    // keeps the system frame everywhere.
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        use craft_window::policy::{Frame, TitleBarPref, decide_for};
+        let pref = if std::env::var_os("GRIDCRAFT_SYSTEM_TITLEBAR").is_some() { TitleBarPref::System } else { TitleBarPref::Integrated };
+        let decision = decide_for(craft_window::Prefix::new("GRIDCRAFT"), craft_window::desktop::Backend::from_env(), pref);
+        if let Frame::Integrated(captions) = decision.frame {
+            app.window_controls = true;
+            app.window_captions = Some(captions);
+        }
+    }
     // The window carries its channel's name and OS app id: a nightly window is never mistaken for
     // the stable one by a dock, a window manager rule or the taskbar (Windows AUMID above). A
     // Flatpak package carries its own id instead, which is what its .desktop file and portal name.
@@ -824,16 +894,70 @@ fn main() -> eframe::Result<()> {
     // where the event loop returns this is also the end of a clean exit. `finish_once` makes the
     // second of the two calls a no-op, so a successor's record is never touched.
     nightly_session::finish_once(&session_watch, nightly_notice_shown);
+    // Say why instead of exiting silently (`start_failure`).
+    if let Err(e) = &result {
+        start_failure::report(e);
+    }
     result
 }
 
 #[cfg(test)]
 mod region_tests {
-    use super::desktop_args;
+    use super::{desktop_args, grid_region};
 
     /// Build owned startup arguments for synthetic parser tests.
     fn args(values: &[&str]) -> Vec<String> {
         values.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn system_region_preserves_a_custom_separator_pair_and_disabled_grouping() {
+        use gridcraft_engine::core::{Value, date::DateSystem, parse::parse_input_in, region::Grouping};
+        let mut os = craft_i18n::Region::from_tag("en-US");
+        os.decimal = Some(',');
+        os.grouping = Some(Some('\u{202f}'));
+        let region = grid_region(&os, true);
+        assert_eq!((region.tag, region.decimal, region.group), ("en-US", ',', '\u{202f}'));
+        assert_eq!(parse_input_in("1\u{202f}234,50", DateSystem::D1900, &region).value, Value::Number(1234.5));
+        os.grouping = Some(Some(','));
+        let region = grid_region(&os, true);
+        assert_eq!(region.grouping, Grouping::None);
+        assert_eq!(parse_input_in("1,234", DateSystem::D1900, &region).value, Value::Number(1.234));
+    }
+
+    #[test]
+    fn locale_only_hosts_keep_the_table_and_treat_c_as_no_preference() {
+        use gridcraft_engine::core::region::Grouping;
+        // LC_NUMERIC=C states no preference: thousands stay grouped.
+        let c = grid_region(&craft_i18n::Region::from_tag("C"), false);
+        assert_eq!((c.decimal, c.group, c.grouping), ('.', ',', Grouping::Thousands));
+        // GridCraft's table writes Swiss French 1'234.5, as glibc does.
+        let ch = grid_region(&craft_i18n::Region::from_tag("fr-CH"), false);
+        assert_eq!((ch.decimal, ch.group), ('.', '\''));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_numeric_locale_survives_into_grid_formatting() {
+        // Run the same test in a clean process: never change the parent test runner's locale.
+        const CHILD: &str = "GRIDCRAFT_TEST_NUMERIC_LOCALE";
+        if std::env::var_os(CHILD).is_some() {
+            let region = super::system_grid_region();
+            assert_eq!(region.decimal, ',');
+            assert!(region.is_group('\u{202f}'));
+        } else {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "region_tests::linux_numeric_locale_survives_into_grid_formatting"])
+                .env(CHILD, "1")
+                .env_remove("LC_ALL")
+                .env("LC_NUMERIC", "fr_FR.UTF-8")
+                .env("LANG", "en_US.UTF-8")
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            // A renamed test would run nothing and still exit 0.
+            assert!(output.status.success() && stdout.contains("1 passed"), "{stdout}");
+        }
     }
 
     #[test]
@@ -888,7 +1012,7 @@ mod region_tests {
     fn native_region_override_does_not_persist_across_launches() {
         for saved in ["en-US", "en-GB"] {
             let mut s = gridcraft_engine::Session::new();
-            s.prefs = serde_json::from_value(serde_json::json!({"region": saved})).unwrap();
+            s.prefs = serde_json::from_value(serde_json::json!({"numberRegion": saved})).unwrap();
             let region = desktop_args(&args(&["--region=it_IT"]), None, None).region;
             s.set_region_override(region.unwrap());
             s.new_workbook();
@@ -915,7 +1039,7 @@ mod region_tests {
             s.set_region_override(region.unwrap());
             assert!(s.execute("app.region", serde_json::json!({"region":"unsupported"})).is_err());
             assert_eq!(s.region().tag, "it-IT");
-            assert_eq!(s.prefs.region, "en-US");
+            assert_eq!(s.prefs.region, "auto");
             s.execute("app.region", serde_json::json!({"region": chosen})).unwrap();
             s.new_workbook();
             assert_eq!(s.region().tag, chosen);

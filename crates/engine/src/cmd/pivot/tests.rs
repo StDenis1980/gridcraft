@@ -460,6 +460,39 @@ fn assert_values_on_rows_position(s: &mut Session) {
 }
 
 #[test]
+fn explicit_values_drop_position_is_atomic_and_validated() {
+    for command in ["pivot.addField", "pivot.moveField"] {
+        let mut s = sales();
+        s.execute("insert.pivotTable", json!({"rows":["Region"],"columns":["Product"],"values":["Sales","Units"]})).unwrap();
+        s.execute("pivot.moveField", json!({"field":"Σ Values","from":"columns","to":"rows","position":0})).unwrap();
+        let before = serde_json::to_value(pt(&s)).unwrap();
+        let undo = s.active().unwrap().undo.len();
+        let params = json!({"field":"Product","area":"rows","from":"columns","to":"rows","position":0,"valuesPosition":0});
+        for invalid in [json!(-1), json!(999), json!("0"), json!(null), json!(u64::MAX)] {
+            let mut bad = params.clone();
+            bad["valuesPosition"] = invalid;
+            assert!(s.execute(command, bad).is_err());
+            assert_eq!(serde_json::to_value(pt(&s)).unwrap(), before);
+            assert_eq!(s.active().unwrap().undo.len(), undo);
+        }
+        let mut wrong_area = params.clone();
+        wrong_area["area"] = json!("columns");
+        wrong_area["to"] = json!("columns");
+        assert!(s.execute(command, wrong_area).is_err());
+        assert_eq!(serde_json::to_value(pt(&s)).unwrap(), before);
+        assert_eq!(s.active().unwrap().undo.len(), undo);
+        s.execute(command, params).unwrap();
+        assert_eq!(pt(&s).values_position, Some(0));
+        assert_eq!(pt(&s).rows.iter().map(|f| f.source_col.as_str()).collect::<Vec<_>>(), ["Product", "Region"]);
+        assert_eq!(s.active().unwrap().undo.len(), undo + 1);
+        s.execute("edit.undo", json!({})).unwrap();
+        assert_eq!(serde_json::to_value(pt(&s)).unwrap(), before);
+        s.execute("edit.redo", json!({})).unwrap();
+        assert_eq!(pt(&s).values_position, Some(0));
+    }
+}
+
+#[test]
 fn values_on_rows_layouts() {
     let mut s = sales();
     s.execute("insert.pivotTable", json!({"rows": ["Region"], "values": ["Sales", "Units"]})).unwrap();
@@ -1283,6 +1316,33 @@ fn calculated_field_errors() {
     s.ui_requests.clear();
     s.execute("pivot.calculatedField", json!({})).unwrap();
     assert!(matches!(s.ui_requests.last(), Some(crate::UiRequest::Dialog(n, _)) if n == "pivotCalculatedField"));
+}
+
+#[test]
+fn the_generated_getpivotdata_formula_reads_back_the_cell_it_was_made_for() {
+    let mut s = sales();
+    s.execute("insert.pivotTable", json!({"rows": ["Region"], "columns": ["Product"], "values": ["Sales"]})).unwrap();
+    let report = pt(&s).last_range.unwrap();
+    let (mut made, mut refused) = (0, 0);
+    for row in report.start.row..=report.end.row {
+        for col in report.start.col..=report.end.col {
+            let at = gridcraft_core::CellRef::new(row, col);
+            let shown = val(&s, &at.a1());
+            match s.execute("pivot.getPivotDataFormula", json!({"cell": at.a1()})) {
+                Ok(r) => {
+                    let f = r["formula"].as_str().unwrap().to_string();
+                    assert!(f.starts_with("GETPIVOTDATA(") && !f.starts_with('='), "{f}");
+                    s.execute("cell.set", json!({"cell": "H20", "input": format!("={f}")})).unwrap();
+                    assert_eq!(val(&s, "H20"), shown, "{f} for {}", at.a1());
+                    made += 1;
+                }
+                Err(_) => refused += 1,
+            }
+        }
+    }
+    assert!(made >= 9, "every value, subtotal and the grand total gets one ({made})");
+    assert!(refused >= 4, "headers and labels get none ({refused})");
+    assert!(s.execute("pivot.getPivotDataFormula", json!({"cell": "J30"})).is_err(), "outside the report");
 }
 
 #[test]
@@ -2327,6 +2387,28 @@ fn enable_show_details_off_stops_show_details() {
     assert_eq!(s.execute("pivot.showDetails", json!({"cell": "B5"})).unwrap()["records"], 2);
 }
 
+/// PivotTable Options sets grand totals and field headers together with Enable show details, in
+/// one undo step; with nothing to set it only reads them and asks the window for its dialog.
+#[test]
+fn pivot_options_set_the_layout_options_and_open_the_dialog_when_empty() {
+    let mut s = sales();
+    s.execute("insert.pivotTable", json!({"rows": ["Region"], "columns": ["Product"], "values": ["Sales"]})).unwrap();
+    s.take_ui_requests();
+    let now = s.execute("pivot.options", json!({})).unwrap();
+    assert_eq!((now["grandTotalsRows"].clone(), now["grandTotalsCols"].clone(), now["showHeaders"].clone()), (json!(true), json!(true), json!(true)));
+    assert!(s.take_ui_requests().iter().any(|r| matches!(r, crate::UiRequest::Dialog(n, p) if n == "pivotOptions" && p["pivot"] == now["pivot"])));
+    let before = s.doc().unwrap().revision;
+    let r = s.execute("pivot.options", json!({"grandTotalsRows": false, "grandTotalsCols": false, "enableShowDetails": false})).unwrap();
+    assert_eq!(
+        (r["grandTotalsRows"].clone(), r["grandTotalsCols"].clone(), r["enableShowDetails"].clone()),
+        (json!(false), json!(false), json!(false))
+    );
+    assert!(!pt(&s).grand_totals_rows && !pt(&s).grand_totals_cols && !pt(&s).enable_show_details);
+    assert!(s.take_ui_requests().is_empty(), "setting options opens no dialog");
+    assert!(s.doc().unwrap().revision > before);
+    assert!(s.execute("pivot.options", json!({"showHeaders": "yes"})).is_err());
+}
+
 #[test]
 fn enable_show_details_off_is_reported_before_an_out_of_date_report() {
     let mut s = sales();
@@ -2675,4 +2757,73 @@ fn source_follows_a_renamed_sheet() {
     let pts = &back.sheet(si).unwrap().pivots;
     assert_eq!(pts.len(), 1);
     assert_eq!(crate::pivot::resolve_source(&back, &pts[0].source, si).map(|(i, _)| i), Ok(back.sheet_index("My Data").unwrap()));
+}
+
+fn make_pivot(s: &mut Session) {
+    s.execute(
+        "insert.pivotTable",
+        json!({"source": "Sheet1!$A$1:$E$13", "destination": "Sheet1!$H$3", "rows": ["Region"], "columns": ["Product"], "values": ["Sales", {"field": "Units", "func": "average"}]}),
+    )
+    .unwrap();
+}
+
+fn eval(s: &mut Session, cell: &str, formula: &str) -> Value {
+    s.execute("cell.set", json!({"cell": cell, "input": formula})).unwrap();
+    val(s, cell)
+}
+
+#[test]
+fn a_new_pivot_table_gets_the_regions_captions_and_getpivotdata_finds_them() {
+    let mut s = sales();
+    s.prefs.region = "es-ES".into();
+    s.set_region("es-ES").unwrap();
+    make_pivot(&mut s);
+    let p = pt(&s);
+    assert_eq!(p.values.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["Suma de Sales", "Promedio de Units"]);
+    assert_eq!(p.grand_total_caption.as_deref(), Some("Total general"));
+    assert_eq!(p.row_header_caption.as_deref(), Some("Etiquetas de fila"));
+    let r = p.last_range.unwrap();
+    let shown: Vec<String> = (r.start.row..=r.end.row)
+        .flat_map(|row| (r.start.col..=r.end.col).map(move |c| (row, c)))
+        .map(|(row, c)| val(&s, &CellRef::new(row, c).a1()).display())
+        .collect();
+    assert_eq!(p.data_caption.as_deref(), Some("Valores"));
+    for word in ["Etiquetas de fila", "Etiquetas de columna", "Total general"] {
+        assert!(shown.iter().any(|t| t == word), "{word} is shown: {shown:?}");
+    }
+    assert_eq!(eval(&mut s, "A20", r#"=GETPIVOTDATA("Suma de Sales",$H$3)"#), Value::Number(TOTAL));
+    // Every formula the click inserts reads back the cell it was made for.
+    let mut made = 0;
+    for row in r.start.row..=r.end.row {
+        for col in r.start.col..=r.end.col {
+            let at = CellRef::new(row, col);
+            let shown = val(&s, &at.a1());
+            if let Ok(j) = s.execute("pivot.getPivotDataFormula", json!({"cell": at.a1()})) {
+                let f = j["formula"].as_str().unwrap().to_string();
+                assert_eq!(eval(&mut s, "A21", &format!("={f}")), shown, "{f} for {}", at.a1());
+                made += 1;
+            }
+        }
+    }
+    assert!(made > 6, "formulas were made for the value cells");
+    // Changing the function renames an automatic caption in the same language.
+    s.execute("pivot.valueSettings", json!({"index": 1, "func": "max"})).unwrap();
+    assert_eq!(pt(&s).values[1].name, "Máx de Units");
+}
+
+#[test]
+fn a_pivot_table_made_in_english_keeps_its_names_when_the_region_changes() {
+    let mut s = sales();
+    make_pivot(&mut s);
+    assert_eq!(pt(&s).values[0].name, "Sum of Sales");
+    s.prefs.region = "es-ES".into();
+    s.set_region("es-ES").unwrap();
+    s.execute("pivot.refresh", json!({})).ok();
+    let p = pt(&s);
+    assert_eq!(p.values[0].name, "Sum of Sales");
+    assert!(p.grand_total_caption.is_none() && p.row_header_caption.is_none());
+    assert_eq!(eval(&mut s, "A20", r#"=GETPIVOTDATA("Sum of Sales",$H$3)"#), Value::Number(TOTAL));
+    // An automatic English name still follows the function, now in the region's language.
+    s.execute("pivot.valueSettings", json!({"index": 0, "func": "count"})).unwrap();
+    assert_eq!(pt(&s).values[0].name, "Cuenta de Sales");
 }

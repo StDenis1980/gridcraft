@@ -162,6 +162,46 @@ pub enum DataBarAxis {
     Midpoint,
 }
 
+/// Which way a data bar grows (`direction` of the Excel 2010 data bar).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DataBarDirection {
+    /// Follows the reading direction of the sheet (drawn left to right here).
+    #[default]
+    Context,
+    LeftToRight,
+    RightToLeft,
+}
+
+/// The Excel 2010 data bar settings beyond fill, negative colour and axis: borders, the shortest
+/// and longest bar, and the direction. The default is what a bar without them looks like.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DataBarExt {
+    /// Draw a border around each bar.
+    #[serde(default)]
+    pub border: bool,
+    /// Border colour of bars for positive values; `None` takes the bar's fill colour.
+    #[serde(default)]
+    pub border_color: Option<Color>,
+    /// Border colour of bars for negative values; `None` takes the positive border colour.
+    #[serde(default)]
+    pub negative_border_color: Option<Color>,
+    /// Shortest bar, in percent of the room it grows into; `None` keeps the built-in look.
+    #[serde(default)]
+    pub min_length: Option<u8>,
+    /// Longest bar, in percent of the room it grows into; `None` keeps the built-in look.
+    #[serde(default)]
+    pub max_length: Option<u8>,
+    #[serde(default)]
+    pub direction: DataBarDirection,
+}
+
+impl DataBarExt {
+    /// Whether every setting is the default (nothing to write to the x14 extension).
+    pub fn is_default(&self) -> bool {
+        *self == DataBarExt::default()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum CfValueKind {
     Min,
@@ -253,6 +293,9 @@ pub enum CfRule {
         /// Where the bars start: at the low end, or from an axis through zero or the middle.
         #[serde(default)]
         axis: DataBarAxis,
+        /// Borders, bar lengths and direction.
+        #[serde(default)]
+        ext: DataBarExt,
     },
     /// Icon set name (`3Arrows`, `3TrafficLights1`, `4Rating`, `5Quarters`…).
     IconSet {
@@ -260,6 +303,10 @@ pub enum CfRule {
         thresholds: Vec<CfValueKind>,
         reverse: bool,
         show_value: bool,
+        /// Custom icons of Excel 2010: for each of the set's icons, lowest first, the set and the
+        /// number of the icon to show instead (`NoIcons` for none). Empty for the set's own icons.
+        #[serde(default)]
+        custom: Vec<(String, u32)>,
     },
 }
 
@@ -664,6 +711,12 @@ pub struct Series {
     /// the slices of pie and doughnut charts; every other point keeps the series colour.
     #[serde(default)]
     pub point_colors: Vec<(u32, Color)>,
+    /// Width and dash of the series' line.
+    #[serde(default)]
+    pub line: SeriesLine,
+    /// Marker shape and size of the series.
+    #[serde(default)]
+    pub marker: SeriesMarker,
 }
 
 /// Which sides of a point an error bar reaches (`c:errBarType`).
@@ -743,6 +796,35 @@ pub enum LineDash {
     SysDot,
     SysDashDot,
     SysDashDotDot,
+}
+
+/// The line of a line, radar or scatter-with-lines series (`c:spPr/a:ln`): its width and dash.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SeriesLine {
+    /// Width in points; `None` keeps the chart's own.
+    pub width: Option<f32>,
+    pub dash: LineDash,
+}
+
+/// A marker shape of a line or scatter series (`c:marker/c:symbol`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MarkerSymbol {
+    #[default]
+    None,
+    Circle,
+    Square,
+    Diamond,
+    Triangle,
+    X,
+}
+
+/// A series' own marker. `symbol` `None` leaves the chart type's marker (circles on the marker
+/// kinds, none on the others); `Some(MarkerSymbol::None)` hides it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeriesMarker {
+    pub symbol: Option<MarkerSymbol>,
+    /// Size in points (2..=72); `None` is Excel's 5.
+    pub size: Option<u8>,
 }
 
 /// A chart trendline (Add Chart Element ▸ Trendline, Format Trendline pane).
@@ -854,6 +936,35 @@ impl Default for ChartDataTable {
     }
 }
 
+/// What a chart's data labels show besides (or instead of) the value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DataLabelParts {
+    pub value: bool,
+    pub category: bool,
+    pub series: bool,
+    /// The slice's share of the total (pie and doughnut).
+    pub percent: bool,
+}
+
+impl Default for DataLabelParts {
+    fn default() -> Self {
+        Self { value: true, category: false, series: false, percent: false }
+    }
+}
+
+/// The extra lines a line, area, stock or stacked column chart can draw between its points.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChartLines {
+    /// A line from each category's highest to its lowest value (line and stock charts).
+    pub high_low: bool,
+    /// A line from each point down to the category axis (line and area charts).
+    pub drop: bool,
+    /// Bars between the first and the last line series of each category (line charts).
+    pub up_down_bars: bool,
+    /// Lines joining each series to the next across stacked columns or bars.
+    pub series: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Chart {
     pub id: u32,
@@ -893,6 +1004,11 @@ pub struct Chart {
     /// saved.
     #[serde(default)]
     pub pivot_label_formats: Vec<(Vec<String>, String)>,
+    #[serde(default)]
+    pub chart_lines: ChartLines,
+    /// What the data labels show; only matters while `data_labels` is on.
+    #[serde(default)]
+    pub label_parts: DataLabelParts,
 }
 
 /// Whether a series of kind `b` can be drawn in a chart of kind `a` without making it a combo:
@@ -1611,6 +1727,27 @@ pub struct Slicer {
     pub selected: Option<Vec<String>>,
     /// Number of button columns in the layout (Excel default 1).
     pub columns: u32,
+    /// What a slicer read from an Excel file says beyond the above, written back as it was. Empty
+    /// for a slicer made here.
+    #[serde(default)]
+    pub file: SlicerFile,
+}
+
+/// The parts of a slicer's definition in an Excel file that GridCraft has no use for but keeps, so a
+/// save writes the slicer as it was read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlicerFile {
+    /// The slicer's own name (`name`), which its drawing object repeats. Empty: made up on save.
+    pub name: String,
+    /// The name of the slicer cache it reads (`cache`), which the workbook also defines as a name.
+    pub cache: String,
+    /// The `style` of the slicer (its look), if it names one.
+    pub style: Option<String>,
+    /// The height of one button in EMU (`rowHeight`).
+    pub row_height: Option<u32>,
+    /// Attributes it has that are not modelled (`showCaption`, `startItem`, `lockedPosition`…), in
+    /// source order, as `(name, value)`.
+    pub other: Vec<(String, String)>,
 }
 
 /// Work counters for growth tests here and in other crates (`test-support`; never in a shipped
@@ -1658,6 +1795,8 @@ mod series_kind_tests {
             axis_number_formats: Default::default(),
             axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
+            chart_lines: Default::default(),
+            label_parts: Default::default(),
         }
     }
 
@@ -1824,6 +1963,8 @@ mod tests {
             axis_number_formats: Default::default(),
             axis_scaling: Default::default(),
             pivot_label_formats: Vec::new(),
+            chart_lines: Default::default(),
+            label_parts: Default::default(),
         };
         let mut json = serde_json::to_value(&chart).expect("serialize chart");
         json.as_object_mut().expect("chart object").remove("hole_size");

@@ -133,3 +133,29 @@ fn show_details_in_an_out_of_date_report_asks_for_a_refresh() {
     assert!(app.message.as_ref().is_some_and(|(_, m)| m.contains("out of date")), "{:?}", app.message);
     assert_eq!(app.session.active().unwrap().wb.sheets.len(), 1);
 }
+
+#[test]
+fn the_cell_menu_of_a_pivot_table_offers_options_and_other_cells_do_not() {
+    let mut h = harness();
+    right_click(&mut h, "D4");
+    // The field pane and the cell menu both offer it; the menu's is the one drawn last.
+    let entries: Vec<_> = h.query_all_by_label("PivotTable Options…").collect();
+    assert_eq!(entries.len(), 2, "the pane's button and the menu entry");
+    entries[1].click();
+    h.run_steps(6);
+    assert!(h.state().dialog.as_ref().is_some_and(|d| d.name == "pivotOptions"), "the entry opens the PivotTable Options dialog");
+
+    let mut h = harness();
+    right_click(&mut h, "A2");
+    assert!(h.query_by_label("PivotTable Options…").is_none());
+}
+
+#[test]
+fn the_pivot_field_pane_has_a_button_for_the_options() {
+    let mut h = harness();
+    h.state_mut().run("selection.set", json!({"cell": "D4"})).unwrap();
+    h.run_steps(4);
+    h.query_all_by_label("PivotTable Options…").next().expect("the pane's button").click();
+    h.run_steps(6);
+    assert!(h.state().dialog.as_ref().is_some_and(|d| d.name == "pivotOptions"));
+}

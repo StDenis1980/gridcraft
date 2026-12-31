@@ -1458,7 +1458,9 @@ fn a_web_page_saved_as_xls_opens_its_table() {
     assert_eq!(v("A1"), gridcraft_core::Value::text("Item"));
     assert_eq!(v("A2"), gridcraft_core::Value::text("Kiwi & Lime"));
     assert_eq!(v("B2"), gridcraft_core::Value::number(12.0));
-    assert_eq!(v("C2"), gridcraft_core::Value::number(7.0), "read like typed input, as Excel does");
+    // A code with a leading zero stays as written (typed input, and Excel, would make it 7).
+    assert_eq!(v("C2"), gridcraft_core::Value::text("007"));
+    assert_eq!(v("C3"), gridcraft_core::Value::text("042"));
     assert_eq!(v("B3"), gridcraft_core::Value::number(4.5), "the number the page recorded");
     let style = |a: &str| wb.styles.get(sh.style_id(CellRef::parse(a).unwrap())).clone();
     assert!(style("A1").font.bold && style("A1").align.h == gridcraft_model::HAlign::Center);
@@ -1493,6 +1495,35 @@ fn a_web_page_table_keeps_its_characters_text_and_header_formats() {
 }
 
 #[test]
+fn a_web_page_table_uses_the_declared_charset() {
+    for (declaration, bytes, expected) in [
+        (
+            r#"<meta http-equiv="Content-Type" content="text/html; charset=Shift_JIS">"#,
+            b"\x93\xfa\x96\x7b\x8c\xea\x82\xcc\x95\x5c".as_slice(),
+            "日本語の表",
+        ),
+        (r#"<meta charset="windows-1250">"#, b"P\xf8\xedli\x9a".as_slice(), "Příliš"),
+        (r#"<!-- charset=windows-1252 --><meta charset="windows-1250">"#, b"P\xf8\xedli\x9a".as_slice(), "Příliš"),
+        (r#"<meta charset="utf-8">"#, b"caf\xe9".as_slice(), "caf\u{e9}"),
+    ] {
+        let mut page = format!("<html><head>{declaration}</head><body><table><tr><td>").into_bytes();
+        page.extend_from_slice(bytes);
+        page.extend_from_slice(b"</td><td>sentinel</td></tr></table></body></html>");
+        let (book, _) = open_bytes("table.htm", &page).unwrap();
+        let sheet = book.sheet(0).unwrap();
+        assert_eq!(sheet.value(CellRef::new(0, 0)), gridcraft_core::Value::text(expected));
+        assert_eq!(sheet.value(CellRef::new(0, 1)), gridcraft_core::Value::text("sentinel"));
+    }
+}
+
+#[test]
+fn a_web_page_table_bom_overrides_a_conflicting_declaration() {
+    let page = "\u{feff}<html><head><meta charset=\"windows-1252\"></head><body><table><tr><td>caf\u{e9}</td></tr></table></body></html>";
+    let (book, _) = open_bytes("table.htm", page.as_bytes()).unwrap();
+    assert_eq!(book.sheet(0).unwrap().value(CellRef::new(0, 0)), gridcraft_core::Value::text("caf\u{e9}"));
+}
+
+#[test]
 fn a_web_page_table_opens_after_a_leading_comment_and_keeps_nonbreaking_spaces() {
     // An exporter's comment before <html> still makes a web page; `&nbsp;` stays a non-breaking
     // space, as Excel keeps it, while ordinary whitespace collapses.
@@ -1502,6 +1533,22 @@ fn a_web_page_table_opens_after_a_leading_comment_and_keeps_nonbreaking_spaces()
     let sh = wb.sheet(0).unwrap();
     assert_eq!(sh.value(CellRef::parse("A1").unwrap()), gridcraft_core::Value::text("New\u{a0}\u{a0}York"));
     assert_eq!(sh.value(CellRef::parse("B1").unwrap()), gridcraft_core::Value::text("a b"));
+}
+
+#[test]
+fn html_import_preserves_outer_cells_and_rows_after_nested_table() {
+    let page = "<!doctype html>\n<table>\n  <tr><td>Start</td><td>11</td></tr>\n  <tr><td>Container<table><tr><td>Inner</td></tr></table></td><td>22</td></tr>\n  <tr><td>After inner table</td><td>33</td></tr>\n</table>";
+    let (wb, warnings) = open_bytes("nested.html", page.as_bytes()).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let sh = wb.sheet(0).unwrap();
+    let v = |a: &str| sh.value(CellRef::parse(a).unwrap());
+    assert_eq!(v("A1"), gridcraft_core::Value::text("Start"));
+    assert_eq!(v("B1"), gridcraft_core::Value::number(11.0));
+    assert_eq!(v("A2"), gridcraft_core::Value::text("Container"));
+    assert_eq!(v("B2"), gridcraft_core::Value::number(22.0));
+    assert_eq!(v("A3"), gridcraft_core::Value::text("Inner"));
+    assert_eq!(v("A4"), gridcraft_core::Value::text("After inner table"));
+    assert_eq!(v("B4"), gridcraft_core::Value::number(33.0));
 }
 
 /// A small SYLK file written the way spreadsheets export one: a header, number formats, column
@@ -1938,4 +1985,15 @@ fn html_export_spans_a_merge_over_the_rows_the_table_keeps() {
     let mut shown = table_slots(&to_html(&book(false), 0).unwrap());
     assert_eq!(shown.split_off(4), after(3), "{shown:?}");
     assert_eq!(shown.len(), 4, "A1:B4 as a browser lays it out: {shown:?}");
+}
+
+#[test]
+fn an_xml_spreadsheet_2003_file_opens_as_an_import_and_other_xml_is_refused() {
+    let xml = r#"<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Stock"><Table><Row><Cell><Data ss:Type="String">Pen</Data></Cell><Cell><Data ss:Type="Number">12</Data></Cell></Row></Table></Worksheet></Workbook>"#;
+    let (wb, warnings) = open_bytes("export.xml", xml.as_bytes()).unwrap();
+    assert_eq!(wb.sheets[0].name, "Stock");
+    assert_eq!(wb.sheets[0].value(gridcraft_core::CellRef::new(0, 1)), gridcraft_core::Value::Number(12.0));
+    assert!(warnings.iter().any(|w| w.contains("not written")), "the file says it is import only");
+    assert!(open_bytes("other.xml", b"<config><a/></config>").is_err());
+    assert!(save_bytes(&wb, "again.xml").is_err(), "saving back to the import format is refused");
 }

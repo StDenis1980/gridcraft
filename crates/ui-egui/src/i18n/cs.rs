@@ -3,6 +3,69 @@
 /// Returns the Czech translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Změnit klávesové zkratky",
+        "Click Change, then press the keys you want. Esc cancels." => "Klikněte na „Změnit“ a stiskněte požadované klávesy. Esc zruší změnu.",
+        "Export and import settings" => "Export a import nastavení",
+        "Export settings…" => "Exportovat nastavení…",
+        "Import settings…" => "Importovat nastavení…",
+        "Keyboard shortcuts" => "Klávesové zkratky",
+        "No key" => "Žádná klávesa",
+        "Press the new keys…" => "Stiskněte nové klávesy…",
+        "Reset" => "Obnovit",
+        "Reset all" => "Obnovit vše",
+        "Settings loaded." => "Nastavení bylo načteno.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Nastavení bylo načteno; {n} hodnot nevyhovovalo a zůstalo beze změny."
+        }
+        "Settings saved to {file}." => "Nastavení bylo uloženo do {file}.",
+        "The settings could not be saved: {error}" => "Nastavení se nepodařilo uložit: {error}",
+        "The settings were not loaded: {error}" => "Nastavení nebylo načteno: {error}",
+        "Use it here" => "Použít zde",
+        "{key} already belongs to {action}." => "{key} je již přiřazena akci „{action}“.",
+        "is password-protected. Enter its password to open it." => "je chráněn heslem. Zadejte heslo pro otevření.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Heslo není správné. Zkontrolujte, zda je vypnutý Caps Lock, a zkuste to znovu."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "je zamčen autorem. Zadejte heslo pro úpravy nebo jej otevřete jen pro čtení."
+        }
+        "Agent Control (MCP)…" => "Řízení agenty (MCP)…",
+        "Cells…" => "Buňky…",
+        "Check for Updates…" => "Zkontrolovat aktualizace…",
+        "Collapse Ribbon" => "Sbalit pás karet",
+        "Command Palette…" => "Paleta příkazů…",
+        "Conditional Formatting…" => "Podmíněné formátování…",
+        "Contributors…" => "Přispěvatelé…",
+        "Display Theme" => "Motiv zobrazení",
+        "Error Checking…" => "Kontrola chyb…",
+        "Evaluate Formula…" => "Vyhodnotit vzorec…",
+        "Fill Down" => "Vyplnit dolů",
+        "Fill Right" => "Vyplnit doprava",
+        "Function…" => "Funkce…",
+        "Get help and support…" => "Nápověda a podpora…",
+        "Help" => "Nápověda",
+        "Name…" => "Název…",
+        "New Window" => "Nové okno",
+        "New from Sample…" => "Nový ze vzorku…",
+        "Next Sheet" => "Další list",
+        "Picture…" => "Obrázek…",
+        "Previous Sheet" => "Předchozí list",
+        "Properties…" => "Vlastnosti…",
+        "Quit {name}" => "Ukončit {name}",
+        "About {name}" => "O aplikaci {name}",
+        "Record Actions" => "Zaznamenat akce",
+        "Remove Duplicates…" => "Odebrat duplicity…",
+        "Rename Sheet…" => "Přejmenovat list…",
+        "Save as Web Page…" => "Uložit jako webovou stránku…",
+        "Sheet" => "List",
+        "Sort…" => "Seřadit…",
+        "Sparklines…" => "Mikrografy…",
+        "Spelling…" => "Pravopis…",
+        "Subtotal…" => "Mezisoučet…",
+        "Text to Columns…" => "Text do sloupců…",
+        "Tools" => "Nástroje",
+        "Website" => "Web",
+        "Window" => "Okno",
         "Linear Trend" => "Lineární trend",
         "Growth Trend" => "Exponenciální trend",
         "Diagram" => "Diagram",
@@ -169,6 +232,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Custom Sort…" => "Vlastní řazení…",
         "Filter" => "Filtr",
         "Reapply" => "Použít znovu",
+        "Advanced" => "Upřesnit",
+        "Settings" => "Nastavení",
         "Get Data\n(Text/CSV)" => "Načíst data\n(text/CSV)",
         "Remove\nDuplicates" => "Odebrat\nduplicity",
         "Data\nValidation" => "Ověření\ndat",
@@ -1412,6 +1477,67 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Text to Columns|Comma" => "Čárka",
         "Display options for this worksheet" => "Možnosti zobrazení pro tento list",
         "Show page breaks" => "Zobrazit konce stránek",
+        "100% Stacked Line" => "100% skládaný spojnicový",
+        "100% Stacked Line with Markers" => "100% skládaný spojnicový se značkami",
+        "A clean-room, open-source, Rust-native spreadsheet. Part of ArtCraft." => {
+            "Tabulkový procesor s otevřeným kódem, napsaný od základu v jazyce Rust. Součást ArtCraft."
+        }
+        "Automation in this workbook. GridCraft runs its own scripts; a file's VBA project is preserved but not executed." => {
+            "Automatizace v tomto sešitu. GridCraft spouští vlastní skripty; projekt VBA v souboru se zachová, ale nespustí."
+        }
+        "By Column" => "Podle sloupců",
+        "By Row" => "Podle řádků",
+        "Clear recent files" => "Vymazat nedávné soubory",
+        "Click to copy" => "Kliknutím zkopírujete",
+        "Constraint Operator" => "Operátor omezení",
+        "Currency position" => "Umístění měny",
+        "Default currency" => "Výchozí měna",
+        "Default zoom for new workbooks" => "Výchozí lupa pro nové sešity",
+        "Edit cells on double-click" => "Upravovat buňky dvojitým kliknutím",
+        "Formula result =" => "Výsledek vzorce =",
+        "GRG Nonlinear: a local optimum of a smooth model, from the current values." => {
+            "GRG nelineární: lokální optimum hladkého modelu, vycházející z aktuálních hodnot."
+        }
+        "GridCraft is fully drivable by agents. Every menu item, button and gesture is a command:" => {
+            "GridCraft mohou plně ovládat agenti. Každá položka nabídky, tlačítko i gesto je příkaz:"
+        }
+        "Insert Function…" => "Vložit funkci…",
+        "Locking cells or hiding formulas has no effect until you protect the worksheet (Review › Protect Sheet)." => {
+            "Zamknutí buněk nebo skrytí vzorců nemá žádný účinek, dokud list nezabezpečíte (Revize › Zamknout list)."
+        }
+        "Named ranges and recent references" => "Pojmenované oblasti a nedávné odkazy",
+        "No functions match." => "Žádná funkce neodpovídá.",
+        "Or select a category:" => "Nebo vyberte kategorii:",
+        "Page numbers and ranges to print, such as 2-4, 7. Leave empty to print every page." => {
+            "Čísla stránek a rozsahy k tisku, například 2-4, 7. Ponechte prázdné pro tisk všech stránek."
+        }
+        "Pages" => "Stránky",
+        "Paste List" => "Vložit seznam",
+        "Paste Names…" => "Vložit názvy…",
+        "Paste name" => "Vložit název",
+        "Quick Analysis (Ctrl+Q)" => "Rychlá analýza (Ctrl+Q)",
+        "Reading direction" => "Směr čtení",
+        "Return to the original worksheet to insert this picture, or cancel and choose another cell." => {
+            "Vraťte se na původní list a vložte tento obrázek, nebo akci zrušte a vyberte jinou buňku."
+        }
+        "Save your settings, including keyboard shortcuts, to a file and load them after reinstalling. Passwords and sign-in data are never saved." => {
+            "Uložte nastavení včetně klávesových zkratek do souboru a po přeinstalaci je načtěte. Hesla a přihlašovací údaje se nikdy neukládají."
+        }
+        "Simplex LP: for linear models; integer and binary constraints by branch and bound." => {
+            "Simplex LP: pro lineární modely; celočíselná a binární omezení metodou větví a mezí."
+        }
+        "Split tabs" => "Rozdělit karty",
+        "There's a problem with this formula: “{formula}”. At character {position}, use “{separator}” between function arguments." => {
+            "S tímto vzorcem je problém: „{formula}“. Na znaku {position} použijte mezi argumenty funkce „{separator}“."
+        }
+        "There's a problem with this formula: “{formula}”. Check the formula near character {position}." => {
+            "S tímto vzorcem je problém: „{formula}“. Zkontrolujte vzorec poblíž znaku {position}."
+        }
+        "This function takes no arguments." => "Tato funkce nemá žádné argumenty.",
+        "Visible sheets" => "Viditelné listy",
+        "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
+            "K dispozici je {count} příkazů jádra. Viz docs/mcp.md a docs/control-protocol.md."
+        }
         _ => return None,
     })
 }

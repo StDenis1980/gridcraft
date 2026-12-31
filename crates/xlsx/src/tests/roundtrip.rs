@@ -178,12 +178,14 @@ pub(super) fn sample() -> Workbook {
             show_value: false,
             negative: Some(Color::Rgb(0xC00000)),
             axis: DataBarAxis::Midpoint,
+            ext: DataBarExt::default(),
         },
         CfRule::IconSet {
             set: "3Arrows".into(),
             thresholds: vec![CfValueKind::Percent(0.0), CfValueKind::Percent(33.0), CfValueKind::Percent(67.0)],
             reverse: true,
             show_value: false,
+            custom: vec![],
         },
     ];
     for (i, rule) in cfs.into_iter().enumerate() {
@@ -483,6 +485,8 @@ pub(super) fn sample() -> Workbook {
             innermost_categories: false,
             error_bars: Default::default(),
             point_colors: Default::default(),
+            line: Default::default(),
+            marker: Default::default(),
         }],
         legend: LegendPos::Bottom,
         data_labels: true,
@@ -499,6 +503,8 @@ pub(super) fn sample() -> Workbook {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     };
     for kind in [
         ChartKind::ColumnClustered,
@@ -591,6 +597,28 @@ fn full_roundtrip() {
     assert_table_roundtrip(a, b);
     assert_drawing_and_chart_roundtrip(a, b);
     assert_eq!(back.sheet(1).unwrap().value(at("A1")), Value::Number(5.0));
+}
+
+/// The Insert hyperlinks permission survives a save: Excel reads a missing `insertHyperlinks`
+/// as "not allowed", so dropping it locks users out of inserting links on a protected sheet.
+#[test]
+fn insert_hyperlinks_permission_roundtrips() {
+    for allowed in [true, false] {
+        let mut wb = Workbook::new();
+        if let Some(s) = wb.sheet_mut(0) {
+            s.protection = Some(SheetProtection {
+                select_locked: true,
+                select_unlocked: true,
+                format_rows: true,
+                insert_hyperlinks: allowed,
+                ..Default::default()
+            });
+        }
+        let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+        let p = back.sheet(0).and_then(|s| s.protection.clone()).unwrap();
+        assert_eq!(p.insert_hyperlinks, allowed);
+        assert!(p.format_rows, "other permissions are kept");
+    }
 }
 
 fn assert_workbook_metadata_roundtrip(wb: &Workbook, back: &Workbook) {
@@ -1133,7 +1161,7 @@ fn icon_sets_always_write_one_cfvo_per_icon() {
     {
         s.cond_formats.push(CondFormat {
             ranges: vec![rr(&format!("A{}", i + 1))],
-            rule: CfRule::IconSet { set: set.into(), thresholds, reverse: false, show_value: true },
+            rule: CfRule::IconSet { set: set.into(), thresholds, reverse: false, show_value: true, custom: vec![] },
             priority: i as u32 + 1,
             stop_if_true: false,
         });
@@ -1257,8 +1285,7 @@ fn x14_only_rules_are_read() {
         r => panic!("{r:?}"),
     }
     assert!(matches!(&icons.rule, CfRule::IconSet { set, thresholds, .. } if set == "3Triangles" && thresholds.len() == 3), "{icons:?}");
-    assert_eq!(rep.warnings.iter().filter(|w| w.contains("conditional format")).count(), 1, "{:?}", rep.warnings);
-    assert!(rep.warnings.iter().any(|w| w.contains("custom icons")), "{:?}", rep.warnings);
+    assert!(rep.warnings.iter().all(|w| !w.contains("conditional format")), "{:?}", rep.warnings);
     // They survive a save and read back.
     let bytes = write_xlsx(&wb).unwrap();
     let (back, _) = read_xlsx(&bytes).unwrap();
@@ -2203,6 +2230,7 @@ fn solid_data_bar_survives_with_sparklines_and_gradient_neighbours() {
         show_value: true,
         negative: None,
         axis: DataBarAxis::None,
+        ext: DataBarExt::default(),
     };
     let rules = [(true, "A1", CfValueKind::Max), (false, "B1", CfValueKind::Formula("$C$1".into())), (false, "D1:D3", CfValueKind::Number(9.0))];
     for (i, (gradient, range, max)) in rules.into_iter().enumerate() {
@@ -2247,6 +2275,7 @@ fn data_bar_axis_and_negative_colour_round_trip() {
         show_value: true,
         negative,
         axis,
+        ext: DataBarExt::default(),
     };
     let rules = [
         ("A1", Some(Color::Rgb(0xC00000)), DataBarAxis::Automatic),
@@ -2257,6 +2286,49 @@ fn data_bar_axis_and_negative_colour_round_trip() {
         s.cond_formats.push(CondFormat { ranges: vec![rr(range)], rule: bar(neg, axis), priority: i as u32 + 1, stop_if_true: false });
     }
     let bytes = write_xlsx(&wb).unwrap();
+    let (back, rep) = read_xlsx(&bytes).unwrap();
+    assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);
+    assert_eq!(back.sheets[0].cond_formats, wb.sheets[0].cond_formats);
+}
+
+/// Borders, bar lengths and direction of an x14 data bar are read and written back without a
+/// warning, in the child order the schema requires.
+#[test]
+fn data_bar_borders_lengths_and_direction_round_trip() {
+    let mut wb = Workbook::new();
+    let s = wb.sheet_mut(0).unwrap();
+    s.set_value(at("A1"), Value::Number(-1.0));
+    let ext = DataBarExt {
+        border: true,
+        border_color: Some(Color::Rgb(0x1F4E79)),
+        negative_border_color: Some(Color::Rgb(0x7F0000)),
+        min_length: Some(5),
+        max_length: Some(80),
+        direction: DataBarDirection::RightToLeft,
+    };
+    s.cond_formats.push(CondFormat {
+        ranges: vec![rr("A1:A5")],
+        rule: CfRule::DataBar {
+            min: CfValueKind::Min,
+            max: CfValueKind::Max,
+            color: Color::Rgb(0x638EC6),
+            gradient: true,
+            show_value: true,
+            negative: Some(Color::Rgb(0xC00000)),
+            axis: DataBarAxis::Automatic,
+            ext,
+        },
+        priority: 1,
+        stop_if_true: false,
+    });
+    let bytes = write_xlsx(&wb).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    let mut xml = String::new();
+    z.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut xml).unwrap();
+    let at_of = |t: &str| xml.find(t).unwrap_or_else(|| panic!("{t} missing: {xml}"));
+    assert!(at_of("<x14:borderColor") < at_of("<x14:negativeFillColor"));
+    assert!(at_of("<x14:negativeFillColor") < at_of("<x14:negativeBorderColor"));
+    assert!(at_of("<x14:negativeBorderColor") < at_of("<x14:axisColor"));
     let (back, rep) = read_xlsx(&bytes).unwrap();
     assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);
     assert_eq!(back.sheets[0].cond_formats, wb.sheets[0].cond_formats);
@@ -2722,6 +2794,47 @@ fn remove_personal_information_is_kept_and_honoured() {
     assert!(String::from_utf8(pkg.read("docProps/core.xml").unwrap().unwrap()).unwrap().contains("Jane Example"));
 }
 
+#[test]
+fn protection_edit_objects_and_scenarios_roundtrip() {
+    for (objects, scenarios) in [(true, true), (true, false), (false, true), (false, false)] {
+        let mut wb = Workbook::new();
+        wb.sheet_mut(0).unwrap().protection = Some(SheetProtection {
+            select_locked: true,
+            select_unlocked: true,
+            edit_objects: objects,
+            edit_scenarios: scenarios,
+            ..Default::default()
+        });
+        let saved = write_xlsx(&wb).unwrap();
+        // In the file, `1` prohibits editing: the attribute is written only when it is not allowed.
+        let mut pkg = Package::open(&saved).unwrap();
+        let sheet = pkg.read_xml("xl/worksheets/sheet1.xml").unwrap().unwrap();
+        let prot = sheet.child("sheetProtection").unwrap();
+        assert_eq!(prot.attr("objects"), if objects { None } else { Some("1") });
+        assert_eq!(prot.attr("scenarios"), if scenarios { None } else { Some("1") });
+        let (back, _) = read_xlsx(&saved).unwrap();
+        let p = back.sheet(0).unwrap().protection.clone().unwrap();
+        assert_eq!((p.edit_objects, p.edit_scenarios), (objects, scenarios));
+    }
+}
+
+#[test]
+fn protection_reads_explicit_objects_and_scenarios() {
+    // `1` prohibits editing, `0` allows it, and an absent attribute allows it.
+    for (attrs, objects, scenarios) in [
+        (r#" objects="1" scenarios="1""#, false, false),
+        (r#" objects="0" scenarios="0""#, true, true),
+        (r#" objects="1" scenarios="0""#, false, true),
+        (r#" objects="0" scenarios="1""#, true, false),
+        ("", true, true),
+    ] {
+        let bytes = super::minimal(&format!(r#"<sheetData/><sheetProtection sheet="1"{attrs}/>"#), &[], "", "");
+        let (wb, _) = read_xlsx(&bytes).unwrap();
+        let p = wb.sheet(0).unwrap().protection.clone().unwrap();
+        assert_eq!((p.edit_objects, p.edit_scenarios), (objects, scenarios), "{attrs}");
+    }
+}
+
 /// A password set in GridCraft (both forms) is written as its Excel form, which reads back and
 /// verifies; a SHA-256 digest alone has no XLSX form, so its protection is kept without it.
 #[test]
@@ -2855,6 +2968,8 @@ fn issue_778_xlsx_xml_import_save_reopen_roundtrip() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets[0] = Arc::new(s);
 
@@ -2999,4 +3114,41 @@ fn filter_mode_roundtrips_without_criteria() {
     let back = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap().0;
     let sh = back.sheet(0).unwrap();
     assert!(sh.filter_mode && sh.is_row_filtered(2));
+}
+
+/// A sheet AutoFilter is written with the hidden `_FilterDatabase` name that Excel writes beside
+/// it and that LibreOffice needs to show the filter buttons; reading it back adds no user name.
+#[test]
+fn sheet_autofilter_gets_the_hidden_filter_database_name() {
+    let mut wb = Workbook::new();
+    wb.sheet_mut(0).unwrap().autofilter = Some(AutoFilter { range: rr("A1:C5"), criteria: vec![] });
+    let bytes = write_xlsx(&wb).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    let mut xml = String::new();
+    z.by_name("xl/workbook.xml").unwrap().read_to_string(&mut xml).unwrap();
+    assert!(xml.contains("name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\""), "{xml}");
+    let (back, _) = read_xlsx(&bytes).unwrap();
+    assert!(back.names.iter().all(|n| !n.name.contains("FilterDatabase")), "{:?}", back.names);
+    assert_eq!(back.sheet(0).unwrap().autofilter.as_ref().map(|a| a.range), Some(rr("A1:C5")));
+}
+
+/// An icon set with custom icons: the main rule links to its Excel 2010 rule by `x14:id`, which
+/// names the icon to show for each of the set's icons. They are read, and written back the same.
+#[test]
+fn custom_icons_of_an_icon_set_are_kept() {
+    let sheet = r#"<sheetData/>
+  <conditionalFormatting sqref="A1:A5"><cfRule type="iconSet" priority="1"><iconSet iconSet="3Arrows"><cfvo type="percent" val="0"/><cfvo type="percent" val="33"/><cfvo type="percent" val="67"/></iconSet><extLst><ext uri="{B025F937-C7B1-47D3-B67F-A62EFF666E3E}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:id>{AAAAAAAA-0000-0000-0000-000000000001}</x14:id></ext></extLst></cfRule></conditionalFormatting>
+  <extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:conditionalFormattings>
+    <x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:cfRule type="iconSet" priority="1" id="{AAAAAAAA-0000-0000-0000-000000000001}"><x14:iconSet iconSet="3Arrows" custom="1"><x14:cfvo type="percent"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>67</xm:f></x14:cfvo><x14:cfIcon iconSet="3Flags" iconId="0"/><x14:cfIcon iconSet="NoIcons" iconId="0"/><x14:cfIcon iconSet="3Stars" iconId="2"/></x14:iconSet></x14:cfRule><xm:sqref>A1:A5</xm:sqref></x14:conditionalFormatting>
+  </x14:conditionalFormattings></ext></extLst>"#;
+    let (wb, rep) = read_xlsx(&super::minimal(sheet, &[], "", "")).unwrap();
+    let expected = vec![("3Flags".to_string(), 0), ("NoIcons".to_string(), 0), ("3Stars".to_string(), 2)];
+    let custom_of = |wb: &Workbook| match &wb.sheet(0).unwrap().cond_formats[..] {
+        [CondFormat { rule: CfRule::IconSet { custom, .. }, .. }] => custom.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(custom_of(&wb), expected);
+    assert!(rep.warnings.iter().all(|w| !w.contains("conditional format")), "{:?}", rep.warnings);
+    let (back, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
+    assert_eq!(custom_of(&back), expected, "kept through a save");
 }

@@ -280,8 +280,13 @@ impl SheetApp {
                 Ok(Json::Null)
             }
             "data.fromClipboard" => self.import_clipboard_text(p),
-            "ui.printSettings" => printing::settings(&mut self.printing, p, self.services.printers.as_ref()),
-            "ui.printSubmit" => self.submit_print(p.clone()),
+            "ui.printSettings" => printing::settings(&mut self.printing, &mut self.print_pages, p, self.services.printers.as_ref()),
+            "ui.printSubmit" => {
+                // The Print view's page range applies unless the call names its own.
+                let mut params = p.clone();
+                self.print_pages.apply(&mut params);
+                self.submit_print(params)
+            }
             "ui.ribbonTab" => {
                 self.ui.ribbon_tab = p.get("tab").and_then(Json::as_str).unwrap_or("Home").to_string();
                 Ok(Json::Null)
@@ -344,6 +349,10 @@ impl SheetApp {
                 self.ui.english_function_names = p.get("on").and_then(Json::as_bool).unwrap_or(!self.ui.english_function_names);
                 Ok(json!({"on": self.ui.english_function_names}))
             }
+            "options.getPivotData" => {
+                self.ui.use_get_pivot_data = p.get("on").and_then(Json::as_bool).unwrap_or(!self.ui.use_get_pivot_data);
+                Ok(json!({"on": self.ui.use_get_pivot_data}))
+            }
             "view.interfaceScale" => {
                 // `{"percent": 125}` or `{"percent": "auto"}`; out-of-range values are clamped.
                 let percent = match p.get("percent") {
@@ -362,7 +371,7 @@ impl SheetApp {
             "app.language.set" => {
                 // `{"language": "ja"}`; `code` is accepted as an alias.
                 let code = p.get("language").or_else(|| p.get("code")).and_then(Json::as_str).unwrap_or("");
-                match i18n::Language::parse(code) {
+                match i18n::Language::parse(code).filter(|l| i18n::Language::offered().contains(l)) {
                     Some(l) => Ok(self.set_language(l)),
                     None => Err(format!("unknown language {code:?} (use one of {})", i18n::Language::code_list(", "))),
                 }
@@ -395,6 +404,14 @@ impl SheetApp {
                 // Tinta Office: Share Tinta Office (the link is copied on the next frame).
                 self.tinta_share.request();
                 Ok(json!({"url": crate::tinta_share::URL}))
+            }
+            "ui.assistant" => {
+                // Tinta Office: the built-in assistant's panel (experimental, off until turned on in Options).
+                #[cfg(not(target_arch = "wasm32"))]
+                if crate::assist::toggle(self) {
+                    return Some(Ok(json!({"open": self.assist.open})));
+                }
+                return Some(Err("The built-in assistant is not in this build".into()));
             }
             "ui.whatsNew" => {
                 // Tinta Office: the What's new window (it opens on the next frame).
@@ -542,6 +559,33 @@ impl SheetApp {
                     && let Some(path) = pick()
                 {
                     self.open_path(&path);
+                }
+            }
+            // Data › Get Data: pick a text file and import it into a new sheet of the open workbook
+            // (`file.open` would replace the workbook). Without a native picker, fall back to Open.
+            "getData" => {
+                if self.services.pick_text.is_some() {
+                    if !self.commit_edit(0, 0, false, false) {
+                        return;
+                    }
+                    if let Some(path) = self.services.pick_text.as_ref().and_then(|pick| pick()) {
+                        // Keep the caller's import options (delimiter, sheet) and add the picked file.
+                        let mut import = params;
+                        match import.as_object_mut() {
+                            Some(o) => {
+                                o.insert("path".into(), json!(path));
+                            }
+                            None => import = json!({"path": path}),
+                        }
+                        self.run_or_alert("data.getData", import);
+                    }
+                } else {
+                    self.open_dialog("open", json!({}));
+                }
+            }
+            "openTemplate" => {
+                if let Some(path) = self.services.pick_template.as_ref().and_then(|pick| pick()) {
+                    self.run_or_alert("file.newFromTemplate", json!({"path": path}));
                 }
             }
             "saveAs" => {

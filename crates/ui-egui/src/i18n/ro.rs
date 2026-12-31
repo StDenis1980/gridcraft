@@ -8,6 +8,69 @@
 /// Returns the Romanian translation for `text`, or `None` so callers fall back to English.
 pub(super) fn translate(text: &str) -> Option<&'static str> {
     Some(match text {
+        "Change keyboard shortcuts" => "Schimbă comenzile rapide de la tastatură",
+        "Click Change, then press the keys you want. Esc cancels." => "Faceți clic pe «Schimbă» și apăsați tastele dorite. Esc anulează.",
+        "Export and import settings" => "Exportă și importă setările",
+        "Export settings…" => "Exportă setările…",
+        "Import settings…" => "Importă setările…",
+        "Keyboard shortcuts" => "Comenzi rapide de la tastatură",
+        "No key" => "Nicio tastă",
+        "Press the new keys…" => "Apăsați tastele noi…",
+        "Reset" => "Resetează",
+        "Reset all" => "Resetează tot",
+        "Settings loaded." => "Setări încărcate.",
+        "Settings loaded; {n} values did not fit and were left as they were." => {
+            "Setări încărcate; {n} valori nu se potriveau și au rămas neschimbate."
+        }
+        "Settings saved to {file}." => "Setări salvate în {file}.",
+        "The settings could not be saved: {error}" => "Setările nu au putut fi salvate: {error}",
+        "The settings were not loaded: {error}" => "Setările nu au fost încărcate: {error}",
+        "Use it here" => "Folosește aici",
+        "{key} already belongs to {action}." => "{key} este deja atribuită pentru «{action}».",
+        "is password-protected. Enter its password to open it." => "este protejat prin parolă. Introduceți parola pentru a-l deschide.",
+        "The password is incorrect. Check that Caps Lock is off and try again." => {
+            "Parola este incorectă. Verificați dacă Caps Lock este dezactivat și încercați din nou."
+        }
+        "is reserved by its author. Enter the password to modify it, or open it read-only." => {
+            "este rezervat de autor. Introduceți parola pentru a-l modifica sau deschideți-l numai pentru citire."
+        }
+        "Agent Control (MCP)…" => "Control prin agenți (MCP)…",
+        "Cells…" => "Celule…",
+        "Check for Updates…" => "Căutare actualizări…",
+        "Collapse Ribbon" => "Restrânge panglica",
+        "Command Palette…" => "Paletă de comenzi…",
+        "Conditional Formatting…" => "Formatare condiționată…",
+        "Contributors…" => "Contribuitori…",
+        "Display Theme" => "Temă de afișare",
+        "Error Checking…" => "Verificare erori…",
+        "Evaluate Formula…" => "Evaluează formula…",
+        "Fill Down" => "Umple în jos",
+        "Fill Right" => "Umple la dreapta",
+        "Function…" => "Funcție…",
+        "Get help and support…" => "Ajutor și asistență…",
+        "Help" => "Ajutor",
+        "Name…" => "Nume…",
+        "New Window" => "Fereastră nouă",
+        "New from Sample…" => "Nou dintr-un exemplu…",
+        "Next Sheet" => "Foaia următoare",
+        "Picture…" => "Imagine…",
+        "Previous Sheet" => "Foaia anterioară",
+        "Properties…" => "Proprietăți…",
+        "Quit {name}" => "Ieșire din {name}",
+        "About {name}" => "Despre {name}",
+        "Record Actions" => "Înregistrează acțiuni",
+        "Remove Duplicates…" => "Elimină duplicatele…",
+        "Rename Sheet…" => "Redenumește foaia…",
+        "Save as Web Page…" => "Salvează ca pagină web…",
+        "Sheet" => "Foaie",
+        "Sort…" => "Sortează…",
+        "Sparklines…" => "Minigrafice…",
+        "Spelling…" => "Ortografie…",
+        "Subtotal…" => "Subtotal…",
+        "Text to Columns…" => "Text în coloane…",
+        "Tools" => "Instrumente",
+        "Website" => "Site web",
+        "Window" => "Fereastră",
         "Linear Trend" => "Tendință liniară",
         "Growth Trend" => "Tendință de creștere",
         "Diagram" => "Schemă",
@@ -190,6 +253,8 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Custom Sort…" => "Sortare particularizată…",
         "Filter" => "Filtrare",
         "Reapply" => "Reaplicare",
+        "Advanced" => "Avansat",
+        "Settings" => "Setări",
         "Get Data\n(Text/CSV)" => "Preluare date\n(text/CSV)",
         "Remove\nDuplicates" => "Eliminare\ndubluri",
         "Data\nValidation" => "Validare\ndate",
@@ -1407,6 +1472,79 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "More Rules…" => "Mai multe reguli…",
         "Display options for this worksheet" => "Opțiuni de afișare pentru această foaie",
         "Show page breaks" => "Afișare întreruperi de pagină",
+        "+ Add Level" => "+ Adăugare nivel",
+        "A clean-room, open-source, Rust-native spreadsheet. Part of ArtCraft." => {
+            "Un program de foi de calcul open source, scris de la zero în Rust. Parte din ArtCraft."
+        }
+        "Add or Remove Selection" => "Adăugare sau eliminare selecție",
+        "Automation in this workbook. GridCraft runs its own scripts; a file's VBA project is preserved but not executed." => {
+            "Automatizare în acest registru. GridCraft rulează propriile scripturi; proiectul VBA al unui fișier este păstrat, dar nu este executat."
+        }
+        "By Column" => "După coloană",
+        "By Row" => "După rând",
+        "Clear recent files" => "Golire fișiere recente",
+        "Click to copy" => "Faceți clic pentru a copia",
+        "Constraint Operator" => "Operator de restricție",
+        "Currency position" => "Poziția monedei",
+        "Default currency" => "Moneda implicită",
+        "Default zoom for new workbooks" => "Zoom implicit pentru registre noi",
+        "Display options for this workbook" => "Opțiuni de afișare pentru acest registru",
+        "Edit Hyperlink" => "Editare hyperlink",
+        "Edit Hyperlink…" => "Editare hyperlink…",
+        "Edit cells on double-click" => "Editare celule la dublu clic",
+        "Extend Selection" => "Extindere selecție",
+        "Formula result =" => "Rezultatul formulei =",
+        "GRG Nonlinear: a local optimum of a smooth model, from the current values." => {
+            "GRG neliniar: un optim local al unui model neted, pornind de la valorile curente."
+        }
+        "GridCraft is fully drivable by agents. Every menu item, button and gesture is a command:" => {
+            "GridCraft poate fi controlat integral de agenți. Fiecare element de meniu, buton și gest este o comandă:"
+        }
+        "Highlight the active cell's row" => "Evidențiere rând al celulei active",
+        "Insert Function…" => "Inserare funcție…",
+        "Locking cells or hiding formulas has no effect until you protect the worksheet (Review › Protect Sheet)." => {
+            "Blocarea celulelor sau ascunderea formulelor nu are efect până când protejați foaia de calcul (Revizuire › Protejare foaie)."
+        }
+        "Named ranges and recent references" => "Zone cu nume și referințe recente",
+        "No functions match." => "Nicio funcție nu corespunde.",
+        "Open Hyperlink" => "Deschidere hyperlink",
+        "Or select a category:" => "Sau selectați o categorie:",
+        "Page numbers and ranges to print, such as 2-4, 7. Leave empty to print every page." => {
+            "Numerele de pagină și zonele de imprimat, de exemplu 2-4, 7. Lăsați gol pentru a imprima toate paginile."
+        }
+        "Pages" => "Pagini",
+        "Paste List" => "Lipire listă",
+        "Paste Names…" => "Lipire nume…",
+        "Paste name" => "Lipire nume",
+        "Quick Analysis (Ctrl+Q)" => "Analiză rapidă (Ctrl+Q)",
+        "Reading direction" => "Direcția de citire",
+        "Remove Hyperlink" => "Eliminare hyperlink",
+        "Resize formula bar" => "Redimensionare bară de formule",
+        "Return to the original worksheet to insert this picture, or cancel and choose another cell." => {
+            "Reveniți la foaia de calcul inițială pentru a insera această imagine sau anulați și alegeți altă celulă."
+        }
+        "Save your settings, including keyboard shortcuts, to a file and load them after reinstalling. Passwords and sign-in data are never saved." => {
+            "Salvați setările, inclusiv comenzile rapide de la tastatură, într-un fișier și încărcați-le după reinstalare. Parolele și datele de autentificare nu sunt niciodată salvate."
+        }
+        "Show horizontal scroll bar" => "Afișare bară de derulare orizontală",
+        "Show sheet tabs" => "Afișare file de foi",
+        "Show vertical scroll bar" => "Afișare bară de derulare verticală",
+        "Simplex LP: for linear models; integer and binary constraints by branch and bound." => {
+            "Simplex LP: pentru modele liniare; restricții întregi și binare prin ramificare și limitare."
+        }
+        "Split tabs" => "Împărțire file",
+        "There's a problem with this formula: “{formula}”. At character {position}, use “{separator}” between function arguments." => {
+            "Această formulă are o problemă: „{formula}”. La caracterul {position}, folosiți „{separator}” între argumentele funcției."
+        }
+        "There's a problem with this formula: “{formula}”. Check the formula near character {position}." => {
+            "Această formulă are o problemă: „{formula}”. Verificați formula în apropierea caracterului {position}."
+        }
+        "This function takes no arguments." => "Această funcție nu primește argumente.",
+        "Use English function names" => "Folosire nume de funcții în engleză",
+        "Visible sheets" => "Foi vizibile",
+        "{count} engine commands are available. See docs/mcp.md and docs/control-protocol.md." => {
+            "Sunt disponibile {count} comenzi ale motorului. Consultați docs/mcp.md și docs/control-protocol.md."
+        }
         _ => return None,
     })
 }

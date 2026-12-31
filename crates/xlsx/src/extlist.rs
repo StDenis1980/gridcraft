@@ -205,7 +205,8 @@ pub(crate) fn keep_workbook(cx: &mut Ctx<'_>, data_model: Option<&str>, ext_lst:
     let mut lost = vec![];
     for ext in list.kids("ext") {
         let u = uri(ext);
-        if kept.iter().any(|k| k.eq_ignore_ascii_case(u)) {
+        // The table slicer caches are read through their part by `slicers`, which says when one is lost.
+        if kept.iter().any(|k| k.eq_ignore_ascii_case(u)) || u.eq_ignore_ascii_case(crate::slicers::EXT_BOOK) {
             continue;
         }
         // The data model's extension names the model's tables and relationships, which cannot be
@@ -501,7 +502,8 @@ pub(crate) fn read_sheet_ext(cx: &mut Ctx<'_>, ext: &El) {
         return;
     }
     let u = uri(ext);
-    if cx.sheet_exts.iter().any(|(k, _)| k.eq_ignore_ascii_case(u)) {
+    // The list of table slicers is read from the slicers part by `slicers`, which says when one is lost.
+    if u.eq_ignore_ascii_case(crate::slicers::EXT_SHEET) || cx.sheet_exts.iter().any(|(k, _)| k.eq_ignore_ascii_case(u)) {
         return;
     }
     match rebuild(ext, SHEET) {

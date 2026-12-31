@@ -1,17 +1,114 @@
 use super::{Key, Language, Modifiers, SheetApp, Ui, dim, i18n, json, section, vec2};
 
 /// Excel's File › Options page: General (display theme, interface language, default zoom for new
-/// workbooks, default Accounting currency and its position, and Show formula bar), Editing (Edit
-/// cells on double-click and AutoComplete) and Save (the autosave checkbox toggling
-/// `app.ui.autosave`), plus Formulas
-/// (calculation mode and iterative calculation) and the display options for this workbook (sheet
-/// tabs and scroll bars) when a document is active. Theme, language, default zoom, currency and
-/// position (`options.defaultAccounting`), formula bar, Edit cells on double-click, AutoComplete and
-/// calculation changes run their commands through `run_or_alert`; calculation settings are saved
-/// with the workbook.
+/// workbooks, default Accounting currency and its position, Show formula bar and the default column
+/// width for new workbooks), Editing (Edit cells on double-click and AutoComplete) and Save (the
+/// autosave checkbox toggling `app.ui.autosave`), plus Formulas (calculation mode and iterative
+/// calculation) and the display options for this workbook (sheet tabs and scroll bars) when a
+/// document is active. Theme, language, default zoom, currency and position
+/// (`options.defaultAccounting`), formula bar, new-workbook column width, Edit cells on
+/// double-click, AutoComplete and calculation changes run their commands through `run_or_alert`;
+/// calculation settings are saved with the workbook.
 pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
     let lang = app.ui.language;
+    if crate::tinta_theme::on() {
+        return tinta_options(app, ui, lang);
+    }
     section(ui, lang, "Options|General");
+    general_page(app, ui, lang);
+    ui.add_space(18.0);
+    section(ui, lang, "Options|Editing");
+    editing_page(app, ui, lang);
+    ui.add_space(18.0);
+    section(ui, lang, "Options|Save");
+    save_page(app, ui, lang);
+    if let Some((calc, view)) = app.session.active().map(|d| (d.wb.calc.clone(), d.wb.view)) {
+        ui.add_space(18.0);
+        // Excel's Advanced › Display options for this workbook: saved with the workbook (#3101).
+        section(ui, lang, "Display options for this workbook");
+        workbook_page(app, ui, lang, view);
+        ui.add_space(18.0);
+        section(ui, lang, "Display options for this worksheet");
+        worksheet_page(app, ui, lang);
+        ui.add_space(18.0);
+        section(ui, lang, "Formulas");
+        formulas_page(app, ui, lang, &calc);
+    }
+    // Last, so the rows above keep their places.
+    ui.add_space(18.0);
+    crate::user_keys_ui::page(app, ui);
+}
+
+/// The Tinta look of the Options page: a list of sections on the left and the chosen section on a
+/// card on the right, as the account settings of Tinta Correo are laid out.
+fn tinta_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let has_doc = app.session.active().is_some();
+    let mut sections: Vec<(&str, u8)> = vec![("Options|General", 0), ("Options|Editing", 1), ("Options|Save", 2)];
+    if has_doc {
+        sections.extend([("Display options for this workbook", 3), ("Display options for this worksheet", 4), ("Formulas", 5)]);
+    }
+    sections.push(("Keyboard shortcuts", 6));
+    let id = egui::Id::unique("gridcraft.options.section");
+    let mut current: u8 = ui.data(|d| d.get_temp(id)).unwrap_or(0);
+    if !sections.iter().any(|(_, n)| *n == current) {
+        current = 0;
+    }
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing = vec2(24.0, 0.0);
+        ui.allocate_ui_with_layout(vec2(LIST_W, 10.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.spacing_mut().item_spacing.y = 4.0;
+            for (title, n) in &sections {
+                let selected = *n == current;
+                let label = lang.tr(title);
+                let (rect, r) = ui.allocate_exact_size(vec2(LIST_W, 34.0), egui::Sense::click());
+                r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+                if selected || r.hovered() {
+                    ui.painter().rect_filled(rect, 8.0, if selected { t.accent_soft } else { t.hover });
+                }
+                if r.has_focus() {
+                    ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+                }
+                let color = if selected { t.accent } else { t.text };
+                let font = if selected { crate::theme::ui_bold(14.0) } else { crate::theme::ui_font(14.0) };
+                let galley = ui.painter().layout(label.to_string(), font, color, LIST_W - 28.0);
+                let pos = egui::pos2(rect.left() + 14.0, rect.center().y - galley.size().y / 2.0);
+                ui.painter().galley(pos, galley, color);
+                if r.clicked() {
+                    current = *n;
+                }
+            }
+        });
+        egui::Frame::NONE.fill(if ui.visuals().dark_mode { t.window } else { t.menu_bg }).corner_radius(14).inner_margin(24).show(ui, |ui| {
+            ui.set_width(CARD_W);
+            ui.vertical(|ui| {
+                let title = sections.iter().find(|(_, n)| *n == current).map(|(s, _)| *s).unwrap_or("");
+                section(ui, lang, title);
+                ui.spacing_mut().item_spacing.y = 10.0;
+                match current {
+                    0 => general_page(app, ui, lang),
+                    1 => editing_page(app, ui, lang),
+                    2 => save_page(app, ui, lang),
+                    6 => crate::user_keys_ui::page(app, ui),
+                    n => {
+                        let Some((calc, view)) = app.session.active().map(|d| (d.wb.calc.clone(), d.wb.view)) else { return };
+                        match n {
+                            3 => workbook_page(app, ui, lang, view),
+                            4 => worksheet_page(app, ui, lang),
+                            _ => formulas_page(app, ui, lang, &calc),
+                        }
+                    }
+                }
+            });
+        });
+    });
+    ui.data_mut(|d| d.insert_temp(id, current));
+}
+
+const CARD_W: f32 = 440.0;
+const LIST_W: f32 = 290.0;
+
+fn general_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     general_options(app, ui, lang);
     ui.add_space(6.0);
     let mut formula_bar = app.session.prefs.formula_bar;
@@ -23,8 +120,11 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
     if ui.checkbox(&mut highlight_row, lang.tr("Highlight the active cell's row")).changed() {
         app.run_or_alert("options.highlightActiveRow", json!({"on": highlight_row}));
     }
-    ui.add_space(18.0);
-    section(ui, lang, "Options|Editing");
+}
+
+fn editing_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
+    new_workbook_width_option(app, ui, lang);
+    ui.add_space(14.0);
     let mut edit_directly = app.ui.edit_directly_in_cells;
     if ui.checkbox(&mut edit_directly, lang.tr("Edit cells on double-click")).changed() {
         app.run_or_alert("options.editDirectlyInCells", json!({"on": edit_directly}));
@@ -40,22 +140,20 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
             app.run_or_alert("options.englishFunctionNames", json!({"on": english}));
         }
     }
-    ui.add_space(18.0);
-    section(ui, lang, "Options|Save");
+}
+
+fn save_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     let mut autosave = app.ui.autosave;
     if ui.checkbox(&mut autosave, lang.tr("Save .xlsx workbooks automatically after every change")).changed() {
         app.toggle_autosave();
     }
     #[cfg(not(target_arch = "wasm32"))]
+    crate::assist::options_section(app, ui);
+    #[cfg(not(target_arch = "wasm32"))]
     agents_options(app, ui, lang);
-    let Some((calc, view)) = app.session.active().map(|d| (d.wb.calc.clone(), d.wb.view)) else {
-        ui.add_space(18.0);
-        crate::user_keys_ui::page(app, ui);
-        return;
-    };
-    ui.add_space(18.0);
-    // Excel's Advanced › Display options for this workbook: saved with the workbook (#3101).
-    section(ui, lang, "Display options for this workbook");
+}
+
+fn workbook_page(app: &mut SheetApp, ui: &mut Ui, lang: Language, view: gridcraft_engine::model::WorkbookView) {
     for (on, label, id) in [
         (view.show_horizontal_scroll, "Show horizontal scroll bar", "view.showHorizontalScrollBar"),
         (view.show_vertical_scroll, "Show vertical scroll bar", "view.showVerticalScrollBar"),
@@ -66,21 +164,87 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
             app.run_or_alert(id, json!({"on": on}));
         }
     }
-    ui.add_space(18.0);
-    section(ui, lang, "Display options for this worksheet");
+}
+
+fn worksheet_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
     let mut page_breaks = app.session.active().and_then(|d| d.wb.active().map(|s| s.show_page_breaks)).unwrap_or(false);
     if ui.checkbox(&mut page_breaks, lang.tr("Show page breaks")).changed() {
         app.run_or_alert("view.showPageBreaks", json!({"on": page_breaks}));
     }
-    ui.add_space(18.0);
-    section(ui, lang, "Formulas");
+}
+
+fn formulas_page(app: &mut SheetApp, ui: &mut Ui, lang: Language, calc: &gridcraft_engine::model::CalcSettings) {
+    let mut get_pivot_data = app.ui.use_get_pivot_data;
+    if ui.checkbox(&mut get_pivot_data, lang.tr("Use GetPivotData functions for PivotTable references")).changed() {
+        app.run_or_alert("options.getPivotData", json!({"on": get_pivot_data}));
+    }
+    ui.add_space(8.0);
     ui.label(lang.tr("Workbook calculation"));
-    calc_options(app, ui, lang, &calc);
+    calc_options(app, ui, lang, calc);
     ui.add_space(6.0);
     dim(ui, lang.tr("Calculation settings are saved with the workbook."));
-    // Last, so the rows above keep their places.
-    ui.add_space(18.0);
-    crate::user_keys_ui::page(app, ui);
+}
+
+/// Set the column width for future blank workbooks without changing open files.
+fn new_workbook_width_option(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
+    let width = app.session.prefs.new_workbook_column_width();
+    let separator = lang.ui_decimal_separator();
+    let display_width = width.to_string().replace('.', &separator.to_string());
+    ui.horizontal(|ui| {
+        let label = ui.label(lang.tr("Default column width for new workbooks (pixels)"));
+        let id = ui.make_persistent_id("backstage_new_workbook_default_width");
+        let draft_id = id.with("draft");
+        let edited_id = id.with("edited");
+        let drawn_id = id.with("drawn");
+        // A draft is only live while the field was drawn in the previous pass; egui can drop focus
+        // without the field seeing it (the page closed), which would leave a stale draft behind.
+        let pass = ui.ctx().cumulative_pass_nr();
+        let drawn_last_pass = ui.data_mut(|d| d.get_temp::<u64>(drawn_id)).is_some_and(|p| p + 1 >= pass);
+        ui.data_mut(|d| d.insert_temp(drawn_id, pass));
+        if !drawn_last_pass {
+            ui.data_mut(|d| {
+                d.remove::<String>(draft_id);
+                d.remove::<bool>(edited_id);
+            });
+        }
+        let mut text = ui.data_mut(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| display_width.clone());
+        let response = ui.add(egui::TextEdit::singleline(&mut text).id(id).desired_width(80.0)).labelled_by(label.id);
+        let edited = ui.data_mut(|d| d.get_temp::<bool>(edited_id)).unwrap_or(false) || response.changed();
+        if response.lost_focus() {
+            ui.data_mut(|d| {
+                d.remove::<String>(draft_id);
+                d.remove::<bool>(edited_id);
+            });
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) || !edited {
+                return;
+            }
+            let trimmed = text.trim();
+            let parsed = if separator == ',' && trimmed.contains('.') {
+                None
+            } else {
+                trimmed.replace(separator, ".").parse::<f64>().ok().filter(|w| w.is_finite() && (0.0..=1800.0).contains(w))
+            };
+            match parsed {
+                Some(w) if (w as f32) != width => {
+                    app.run_or_alert("options.newWorkbookColumnWidth", json!({"width": w}));
+                }
+                Some(_) => {}
+                None => refuse(app, ui, "Default column width must be a number from 0 to 1800 pixels."),
+            }
+        } else if response.has_focus() {
+            ui.data_mut(|d| {
+                d.insert_temp(draft_id, text);
+                if edited {
+                    d.insert_temp(edited_id, true);
+                }
+            });
+        } else {
+            ui.data_mut(|d| {
+                d.remove::<String>(draft_id);
+                d.remove::<bool>(edited_id);
+            });
+        }
+    });
 }
 
 /// The Agents section: the shared Agents page over the saved agent settings, with the suite's
@@ -156,6 +320,8 @@ fn general_options(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
             .response
             .labelled_by(label.id);
         ui.end_row();
+        #[cfg(not(target_arch = "wasm32"))]
+        regional_format(app, ui, lang);
         let label = ui.label(lang.tr("Default zoom for new workbooks"));
         let mut zoom = app.session.prefs.default_zoom.clamp(10, 400);
         if ui.add(egui::DragValue::new(&mut zoom).range(10..=400).suffix("%")).labelled_by(label.id).changed() {
@@ -306,4 +472,31 @@ pub(super) fn platform() -> String {
         other => other,
     };
     format!("{os} ({})", std::env::consts::ARCH)
+}
+
+/// The application format can follow the system or choose a separate region, without changing
+/// the interface language. Only the choice is stored; System reads this machine at startup.
+#[cfg(not(target_arch = "wasm32"))]
+fn regional_format(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
+    use gridcraft_engine::core::region;
+    let label = ui.label(lang.tr("Regional format"));
+    let current = app.session.region_choice().to_owned();
+    let system = lang.tr("System");
+    let selected = region::find(&current).map_or_else(|| system.to_owned(), |r| format!("{} ({})", r.name, r.tag));
+    egui::ComboBox::from_id_salt("backstage_region")
+        .width(160.0)
+        .selected_text(selected)
+        .show_ui(ui, |ui| {
+            if ui.selectable_label(current == "auto", system).clicked() {
+                app.run_or_alert("app.region", json!({"region": "auto"}));
+            }
+            for r in region::all() {
+                if ui.selectable_label(current == r.tag, format!("{} ({})", r.name, r.tag)).clicked() {
+                    app.run_or_alert("app.region", json!({"region": r.tag}));
+                }
+            }
+        })
+        .response
+        .labelled_by(label.id);
+    ui.end_row();
 }

@@ -142,7 +142,7 @@ pub(super) fn new_formatting_rule(ui: &mut egui::Ui, d: &mut Dialog, confirm: &m
         "formula" => {
             ui.label(lang.tr("Format values where this formula is true:"));
             let mut formula = d.values.get("formula").and_then(Json::as_str).unwrap_or("").to_string();
-            let r = ui.add(egui::TextEdit::singleline(&mut formula).desired_width(360.0));
+            let r = crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut formula).desired_width(360.0));
             if r.changed() {
                 d.values.insert("formula".into(), json!(formula.clone()));
             }
@@ -347,7 +347,7 @@ fn colour_scale_editor(ui: &mut egui::Ui, d: &mut Dialog, lang: crate::i18n::Lan
                 }
                 "formula" => {
                     let mut f = obj.get("value").and_then(Json::as_str).unwrap_or("").to_string();
-                    ui.add(egui::TextEdit::singleline(&mut f).desired_width(120.0).hint_text(lang.tr("Formula")));
+                    crate::dialogs::tf(ui, egui::TextEdit::singleline(&mut f).desired_width(120.0).hint_text(lang.tr("Formula")));
                     // Store what the field shows as a string even when it was not edited: a
                     // stop switched from Number still holds that number, which is no formula.
                     obj.insert("value".into(), json!(f));

@@ -18,11 +18,13 @@ use gridcraft_model::{
 
 use crate::pivot_calc::CalcSet;
 
+mod captions;
 mod charts;
 mod compute;
 mod items;
 mod output;
 
+pub use captions::{set_captions, value_name, value_names};
 pub use charts::{chart_link, chart_series, clear_output, links_to, parse_chart_link};
 use compute::compute_from;
 pub use compute::{NOT_A_VALUE_CELL, detail_cells, detail_records};
@@ -421,6 +423,37 @@ pub fn index_cells(wb: &Workbook, sheet: usize, pt: &PivotTable) -> Result<Vec<P
         }
     }
     Ok(out.data)
+}
+
+/// The `GETPIVOTDATA` formula Excel inserts when a PivotTable value cell is clicked while a
+/// formula is typed: `=GETPIVOTDATA("Sum of Sales",$A$3,"Region","East")`, without the `=`. The
+/// report's top-left cell is the second argument, with the sheet's name when the formula lives on
+/// another sheet (`from_sheet`). `None` when `at` is no value, subtotal or grand total cell of a
+/// report, or the report can't be indexed (a stored report that no longer matches its source).
+pub fn getpivotdata_text(wb: &Workbook, sheet: usize, at: CellRef, from_sheet: usize) -> Option<String> {
+    let sh = wb.sheet(sheet)?;
+    let pt = sh.pivots.iter().find(|p| p.last_range.is_some_and(|r| r.contains(at)))?;
+    let report = pt.last_range?;
+    if pt.data_index.cells().is_none() {
+        let cells = index_cells(wb, sheet, pt).ok()?;
+        pt.data_index.set_cells(cells);
+    }
+    let (row, col) = (at.row - report.start.row, at.col - report.start.col);
+    let cell = pt.data_index.cells()?.iter().find(|c| c.row == row && c.col == col)?;
+    let quote = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
+    let anchor = format!("${}${}", gridcraft_core::col_to_letters(report.start.col), report.start.row + 1);
+    let anchor = if sheet == from_sheet { anchor } else { format!("{}!{anchor}", crate::formula::quote_sheet(&sh.name)) };
+    let mut out = format!("GETPIVOTDATA({},{anchor}", quote(&cell.data_field));
+    for it in &cell.items {
+        let item = match &it.value {
+            Value::Number(n) => number_to_text(*n),
+            Value::Bool(b) => if *b { "TRUE" } else { "FALSE" }.to_string(),
+            _ => quote(&it.label),
+        };
+        out.push_str(&format!(",{},{item}", quote(&it.field)));
+    }
+    out.push(')');
+    Some(out)
 }
 
 #[cfg(test)]

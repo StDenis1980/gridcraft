@@ -2075,7 +2075,9 @@ fn an_edited_kept_chart_is_written_from_the_model() {
         let u = Unpacked::new(&out);
         u.assert_valid();
         let written = u.text(&written_chart(&u));
-        assert!(!written.contains("prstDash") && !written.contains("Notes!"), "{what}: {written}");
+        // The series' own dash is part of the model now, so it is written once; the source's
+        // other dashes (axis, gridlines, ...) are not.
+        assert!(written.matches("prstDash").count() <= 1 && !written.contains("Notes!"), "{what}: {written}");
         assert!(u.find(CHART_STYLE.as_bytes()).is_empty() && u.find(CHART_SHAPES.as_bytes()).is_empty(), "{what}");
         let (wb2, _) = read_xlsx(&out).unwrap();
         let back = &wb2.sheet(0).unwrap().charts[0];
@@ -2231,6 +2233,42 @@ fn drawing_package() -> (Vec<u8>, Vec<u8>) {
         ("xl/diagrams/drawing1.xml", b"<drawing/>"),
     ]);
     (zip, group_png)
+}
+
+/// A package with a slicer and a timeline: the parts exist, but nothing GridCraft reads points at them.
+fn slicer_package(with_slicers: bool) -> Vec<u8> {
+    let types = r#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"#;
+    let workbook = format!(
+        r#"<?xml version="1.0"?><workbook xmlns="{NS_MAIN}" xmlns:r="{NS_R}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+    );
+    let sheet =
+        format!(r#"<?xml version="1.0"?><worksheet xmlns="{NS_MAIN}"><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>"#);
+    let root_rels = rels(&[("rId1", "officeDocument", "xl/workbook.xml")]);
+    let wb_rels = rels(&[("rId1", "worksheet", "worksheets/sheet1.xml")]);
+    let mut parts: Vec<(&str, &[u8])> = vec![
+        ("[Content_Types].xml", types.as_bytes()),
+        ("_rels/.rels", root_rels.as_bytes()),
+        ("xl/workbook.xml", workbook.as_bytes()),
+        ("xl/_rels/workbook.xml.rels", wb_rels.as_bytes()),
+        ("xl/worksheets/sheet1.xml", sheet.as_bytes()),
+    ];
+    if with_slicers {
+        parts.push(("xl/slicers/slicer1.xml", b"<slicers/>"));
+        parts.push(("xl/slicerCaches/slicerCache1.xml", b"<slicerCacheDefinition/>"));
+        parts.push(("xl/timelines/timeline1.xml", b"<timelines/>"));
+    }
+    make_zip(&parts)
+}
+
+/// Slicers and timelines are not kept, so the workbook says so: a save can then tell the user it
+/// removes them instead of dropping them without a word.
+#[test]
+fn slicers_and_timelines_that_cannot_be_kept_are_remembered() {
+    let (wb, _) = read_xlsx(&slicer_package(true)).unwrap();
+    assert!(wb.unkept_content.iter().any(|w| w == "slicers"), "{:?}", wb.unkept_content);
+    assert!(wb.unkept_content.iter().any(|w| w == "timelines"), "{:?}", wb.unkept_content);
+    let (plain, _) = read_xlsx(&slicer_package(false)).unwrap();
+    assert!(plain.unkept_content.is_empty(), "nothing was lost from a plain file: {:?}", plain.unkept_content);
 }
 
 #[test]

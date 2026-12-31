@@ -15,6 +15,7 @@ mod chart_svg;
 mod clip_html;
 pub mod cmd;
 pub mod display;
+pub mod draft;
 pub mod file_access;
 pub mod fill;
 pub mod io;
@@ -156,6 +157,18 @@ pub struct Clipboard {
     pub areas: Vec<RangeRef>,
     /// Trust of the source document: pasting content from a file someone else made carries it.
     pub trust: Trust,
+}
+
+impl Clipboard {
+    /// Where the copied sheet sits in `wb` now. `sheet` is its index when copied, and moving,
+    /// inserting or deleting tabs changes that, so a paste into the source workbook finds the
+    /// sheet by identity (#3867). `None` when the sheet is gone. Callers must pass the source
+    /// document's workbook (check `doc_uid` first): sheets are matched by uid alone, which a
+    /// clone of a workbook keeps, so this does not tell one workbook from another.
+    pub fn live_sheet(&self, wb: &Workbook) -> Option<usize> {
+        let uid = self.wb.sheet(self.sheet)?.uid.get();
+        wb.sheets.iter().position(|sh| sh.uid.get() == uid)
+    }
 }
 
 /// Whether a document's active content (macros) may run without asking the person first. There
@@ -517,6 +530,8 @@ pub struct Prefs {
     pub user_name: String,
     pub default_font: String,
     pub default_font_size: f32,
+    #[serde(deserialize_with = "deserialize_default_col_width")]
+    pub default_column_width: f32,
     /// Zoom percentage for sheets in a newly created blank workbook.
     /// This application preference is not applied to workbooks opened from files.
     pub default_zoom: u16,
@@ -532,8 +547,11 @@ pub struct Prefs {
     pub user_dictionary: Vec<String>,
     /// View › Show › Formula Bar (an application option in Excel, not saved in the file).
     pub formula_bar: bool,
-    /// The region used by DATEVALUE and TIMEVALUE, independent of interface language.
-    /// An unknown preference tag reads as en-US; this runtime option is not saved in XLSX.
+    /// The formatting and date-text region, independent of interface language. `auto` uses the
+    /// host default, or en-US in headless mode. This runtime option is not saved in XLSX.
+    /// Stored as `numberRegion`: builds before System existed wrote `region: "en-US"` for everyone,
+    /// which would otherwise pin those users to en-US.
+    #[serde(rename = "numberRegion")]
     pub region: String,
     /// The statistics the status bar shows for a selection (right-click the status bar).
     pub status_bar: StatusBarStats,
@@ -590,6 +608,7 @@ impl Default for Prefs {
             user_name: format!("{} User", brand::NAME),
             default_font: gridcraft_model::DEFAULT_FONT.into(),
             default_font_size: gridcraft_model::DEFAULT_FONT_SIZE,
+            default_column_width: gridcraft_model::DEFAULT_COL_WIDTH,
             default_zoom: 100,
             default_accounting_currency: "USD".into(),
             accounting_symbol_position: "auto".into(),
@@ -597,7 +616,7 @@ impl Default for Prefs {
             r1c1: false,
             user_dictionary: vec![],
             formula_bar: true,
-            region: gridcraft_core::region::default_region().tag.into(),
+            region: "auto".into(),
             status_bar: StatusBarStats::default(),
             tinta_reports: tinta_reports::ReportsPrefs::default(),
             recent_functions: recent::defaults(),
@@ -605,6 +624,28 @@ impl Default for Prefs {
     }
 }
 
+impl Prefs {
+    /// The width applied when a blank workbook is created, in 96-dpi pixels.
+    /// Invalid values from hand-edited preferences fall back to the default.
+    pub fn new_workbook_column_width(&self) -> f32 {
+        let width = self.default_column_width;
+        if width.is_finite() && (0.0..=1800.0).contains(&width) { width } else { gridcraft_model::DEFAULT_COL_WIDTH }
+    }
+}
+
+/// Deserializes `defaultColumnWidth` leniently so an invalid hand-edited preference falls back to
+/// [`gridcraft_model::DEFAULT_COL_WIDTH`] without discarding sibling settings. Malformed JSON
+/// syntax errors, and numbers outside the `f64` range (such as `1e400`) that `serde_json` refuses
+/// while parsing, still fail the whole preferences parse.
+fn deserialize_default_col_width<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<f32, D::Error> {
+    use serde::Deserialize;
+    let val = serde_json::Value::deserialize(d)?;
+    Ok(val
+        .as_f64()
+        .filter(|w| w.is_finite() && (0.0..=1800.0).contains(w))
+        .map(|w| if w == 0.0 { 0.0 } else { w as f32 })
+        .unwrap_or(gridcraft_model::DEFAULT_COL_WIDTH))
+}
 /// Requests from commands to the UI (open a dialog, show a message…).
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub enum UiRequest {
@@ -641,6 +682,8 @@ pub struct Session {
     pub prefs: Prefs,
     /// Per-launch selection; serialized preferences retain the user's deliberate choice.
     region_override: Option<&'static gridcraft_core::Region>,
+    /// A native host's effective settings. Headless sessions leave this unset.
+    system_region: Option<&'static gridcraft_core::Region>,
     /// Running commands' content snapshots, rebound when only their runtime region changes.
     /// One entry per active execute call; released as that call returns, including on panic.
     region_frames: Vec<Option<(u64, Arc<Workbook>)>>,
@@ -658,6 +701,8 @@ pub struct Session {
     pub format_painter: Option<(Arc<Workbook>, usize, RangeRef, bool)>,
     /// Find state (last search).
     pub last_find: Option<Json>,
+    /// The last command that changed the workbook, with its params, for Edit › Repeat.
+    last_repeat: Option<(String, Json)>,
     /// View › Show › Ruler is off (rulers in Page Layout view; an application option).
     pub hide_ruler: bool,
     /// Journal position where Automate › Record Actions started.
@@ -728,20 +773,38 @@ impl Session {
     pub fn new() -> Session {
         Session::default()
     }
-    /// Effective formula region: a launch override, the saved preference, then en-US.
+    /// Effective region: a launch override, an explicit preference, then system or canonical defaults.
     pub fn region(&self) -> &'static gridcraft_core::Region {
         self.region_override
-            .unwrap_or_else(|| gridcraft_core::region::find(&self.prefs.region).unwrap_or_else(gridcraft_core::region::default_region))
+            .or_else(|| gridcraft_core::region::find(&self.prefs.region))
+            .or(self.system_region)
+            .unwrap_or_else(gridcraft_core::region::default_region)
+    }
+
+    /// The active choice for the regional-format picker, including a one-launch override.
+    pub fn region_choice(&self) -> &str {
+        self.region_override.map_or(self.prefs.region.as_str(), |region| region.tag)
+    }
+
+    /// Supplies a host formatting default without persisting it in preferences or workbook files.
+    pub fn set_system_region(&mut self, region: &'static gridcraft_core::Region) {
+        self.system_region = Some(region);
+        self.apply_region();
+    }
+
+    /// Whether an interactive editor uses the region's numeric marks, not the formula dialect.
+    pub fn regional_number_entry(&self) -> bool {
+        self.system_region.is_some() || self.region_override.is_some() || self.prefs.region != "auto"
     }
     /// Sets the region (a tag such as `pt-BR`) and recalculates every open document.
     /// This leaves source formulas, workbook dirty state and PivotTable reports unchanged;
     /// refresh PivotTables separately after changing their calculated source dates.
     pub fn set_region(&mut self, tag: &str) -> Result<&'static gridcraft_core::Region> {
-        let region = find_region(tag)?;
+        let setting = if tag.eq_ignore_ascii_case("auto") { "auto" } else { find_region(tag)?.tag };
         self.region_override = None;
-        self.prefs.region = region.tag.into();
+        self.prefs.region = setting.into();
         self.apply_region();
-        Ok(region)
+        Ok(self.region())
     }
     /// Selects a per-launch region without changing serialized preferences.
     /// A later deliberate [`Session::set_region`] choice replaces this override and is persisted.
@@ -892,13 +955,21 @@ impl Session {
         let n = (1..).find(|n| !self.docs.iter().any(|d| d.title == format!("{book}{n}") && d.path.is_none())).unwrap_or(1);
         let mut wb = Workbook::new();
         wb.region = self.region();
+        wb.set_default_paper();
         wb.props.author = self.prefs.user_name.clone();
+        // A new workbook uses the application preference; existing workbooks
+        // retain the widths stored in their own sheets.
+        let width = self.prefs.new_workbook_column_width();
         if let Some(first) = wb.sheets.first_mut() {
-            Arc::make_mut(first).name = display::next_sheet_name(&Workbook { sheets: vec![], ..Workbook::new() });
+            let sheet = Arc::make_mut(first);
+            sheet.name = display::next_sheet_name(&Workbook { sheets: vec![], ..Workbook::new() });
+            sheet.default_col_width = width;
         }
         for _ in 1..self.prefs.sheets_in_new_workbook.clamp(1, 255) {
             let name = display::next_sheet_name(&wb);
-            wb.sheets.push(Arc::new(gridcraft_model::Sheet::new(name)));
+            let mut sheet = gridcraft_model::Sheet::new(name);
+            sheet.default_col_width = width;
+            wb.sheets.push(Arc::new(sheet));
         }
         // Apply the preference only when creating a blank workbook.
         // Opening an existing workbook must preserve its saved sheet zooms.
@@ -959,6 +1030,11 @@ impl Session {
         }
         self.journal.truncate(keep);
         self.recording = self.recording.map(|r| r.min(self.journal.len()));
+    }
+
+    /// Whether Edit › Repeat has a change to run again.
+    pub fn can_repeat(&self) -> bool {
+        self.last_repeat.is_some() && self.active().is_some()
     }
 
     pub fn commands(&self) -> Vec<CommandInfo> {
@@ -1036,6 +1112,7 @@ impl Session {
     /// unless an undo group is open on the document (the group then makes the step).
     /// Panics inside commands are caught and reported; the workbook is restored.
     pub fn execute(&mut self, id: &str, params: Json) -> Result<Json> {
+        gridcraft_core::value::set_spanish_order(self.region().tag.starts_with("es"));
         let (spec, query) = self.prepare_command(id)?;
         // Independent preference commands during a paused debug run must survive
         // a later macro rollback. Steps execute with the debugger's machine out.
@@ -1173,6 +1250,7 @@ impl Session {
         // it leaves the group its step and makes one of its own for what it changed after the end.
         // A command that opened and closed its own groups makes one step of its own, which
         // replaces the steps those groups made.
+        let mut repeat_note = false;
         let epoch_changed = self.group_epoch != group_epoch;
         let in_group_now = before.as_ref().is_some_and(|(uid, ..)| self.in_group(*uid));
         let was_open = start.is_some_and(|(was_open, _)| was_open);
@@ -1227,10 +1305,19 @@ impl Session {
                 }
                 push_entry(&mut d.undo, label, wb, &d.wb, sel);
                 d.redo.clear();
+                repeat_note = true;
             }
             // Inside a group the redo history waits for the group: `group_end` clears it when the
             // group becomes a step, and `group_rollback` puts it back as it was.
             d.revision += 1;
+        }
+        if repeat_note
+            && self.depth == 0
+            && !matches!(id, "edit.repeat" | "edit.undo" | "edit.redo")
+            && !id.starts_with("macro.")
+            && !id.starts_with("automate.")
+        {
+            self.last_repeat = Some((id.to_string(), params.clone()));
         }
         // The history limit applies once the outermost command has collapsed its steps, so the
         // lengths it compared stay true. Meanwhile the steps made inside it are bounded on their own.
@@ -1484,7 +1571,8 @@ impl Session {
     pub fn execute_headless(&mut self, id: &str, params: Json) -> Result<Json> {
         let r = self.execute(id, params);
         let requests = self.take_ui_requests();
-        let asked_for_file = requests.iter().any(|q| matches!(q, UiRequest::Dialog(name, _) if name == "open" || name == "saveAs"));
+        let file_dialog = |name: &str| matches!(name, "open" | "saveAs" | "getData");
+        let asked_for_file = requests.iter().any(|q| matches!(q, UiRequest::Dialog(name, _) if file_dialog(name.as_str())));
         // A call that only opened a dialog is not recorded (see `execute`), so the recording
         // has no step to take back here.
         if r.is_ok() && asked_for_file {

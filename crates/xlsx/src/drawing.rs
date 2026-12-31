@@ -144,8 +144,8 @@ fn mime_for(name: &str) -> &'static str {
 
 /// Whether an anchor holds something GridCraft has no model for, which is kept as it is instead: a
 /// grouped shape, or a graphic frame that is neither a chart nor a slicer or timeline (SmartArt
-/// diagrams, tables…). Slicers and timelines depend on the PivotTable cache ids and item numbers
-/// GridCraft rewrites, so they stay dropped.
+/// diagrams, tables…). Table slicers are modelled (`slicers.rs`); slicers on PivotTables and timelines
+/// depend on the PivotTable cache ids and item numbers GridCraft rewrites, so they stay dropped.
 fn is_unmodelled(a: &CraftAnchor) -> bool {
     match a.kind() {
         craft_xlsx::ObjectKind::Group => true,
@@ -279,7 +279,11 @@ pub fn read_drawing(cx: &mut Ctx<'_>, part: &str, sheet: &mut Sheet) -> Result<(
                         }
                     } else if uri.contains("chartex") || uri.contains("chartEx") {
                         cx.warn(format!("a histogram, waterfall, treemap… chart without its chart part was skipped ({part}, object {n})"));
+                    } else if let Some(name) = gd.child("slicer").and_then(|s| s.attr("name")).filter(|_| uri.contains("slicer")) {
+                        // A slicer: kept when it is a table slicer (see `slicers`), found by its name.
+                        cx.slicers.anchor(&sheet.name, name, anchor);
                     } else if uri.contains("slicer") || uri.contains("timeline") {
+                        cx.slicers.other_objects = true;
                         cx.warn(format!(
                             "a slicer or timeline was dropped: it depends on a PivotTable cache GridCraft rewrites ({part}, object {n})"
                         ));
@@ -684,6 +688,8 @@ pub enum Obj<'a> {
     Image(&'a Image, String),
     Chart(&'a gridcraft_model::Chart, String),
     Shape(&'a Shape),
+    /// A table slicer, with the name its slicer part gives it.
+    Slicer(&'a gridcraft_model::Slicer, String),
 }
 
 /// The drawing part for a sheet's objects (relationship ids already assigned).
@@ -725,6 +731,13 @@ pub fn write_drawing(sheet: &Sheet, theme: &Theme, objs: &[Obj<'_>], kept: &[Str
                     ext.set_attr("cy", e(ch.anchor.height));
                 }
                 items.push(CraftItem::Anchor(anchor));
+            }
+            Obj::Slicer(sl, name) => {
+                let placement = to_placement(sheet, &sl.anchor);
+                let xml = crate::slicers::drawing_xml(name, id, &xfrm(&sl.anchor, "xdr:xfrm"), &xfrm(&sl.anchor, "a:xfrm"));
+                if let Some(object) = parse_craft_fragment(&xml) {
+                    items.push(CraftItem::Anchor(CraftAnchor { placement, object, client_data: None }));
+                }
             }
             Obj::Shape(sh) if sh.kind == ShapeKind::Equation => {
                 let placement = to_placement(sheet, &sh.anchor);

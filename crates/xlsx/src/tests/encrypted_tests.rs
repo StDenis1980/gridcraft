@@ -55,3 +55,19 @@ fn schemes_no_password_opens_are_named_before_asking_for_one() {
     assert_eq!(check_encryption(&irm), unsupported("rights-management"));
     assert_eq!(decrypt(&irm, "pw"), Err(DecryptError::Unsupported("rights-management".into())));
 }
+
+#[test]
+fn a_password_protected_xls_opens_only_with_its_password() {
+    use crate::{XlsOpenError, read_xls_with_password};
+    let file = crate::testing::password_protected_xls(&[&["secret", "42"]], "Tinta 1");
+    let read = |pw: Option<&str>| read_xls_with_password(&file, Default::default(), pw);
+    assert!(matches!(read(None), Err(XlsOpenError::PasswordRequired)));
+    assert!(matches!(read(Some("tinta 1")), Err(XlsOpenError::Decrypt(DecryptError::WrongPassword))));
+    let (wb, _, encrypted) = read(Some("Tinta 1")).unwrap();
+    assert!(encrypted);
+    let a1 = gridcraft_core::CellRef::parse("A1").unwrap();
+    assert_eq!(wb.sheet(0).unwrap().value(a1), gridcraft_core::Value::Text("secret".into()));
+    // A workbook without a password ignores the one given and says it was not needed.
+    let plain = craft_xls::testing::workbook(&[("Sheet1", vec![vec!["x".into()]])]).unwrap();
+    assert!(!read_xls_with_password(&plain, Default::default(), Some("anything")).unwrap().2);
+}

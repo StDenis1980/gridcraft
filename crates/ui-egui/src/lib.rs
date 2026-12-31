@@ -17,6 +17,8 @@ pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agents;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod assist;
 pub mod backstage;
 mod border_preview;
 mod capture;
@@ -51,6 +53,8 @@ pub mod keymap;
 pub mod keytips;
 pub mod macro_editor;
 pub mod macro_ui;
+mod metafile_raster;
+mod metafile_text;
 mod namevolatile;
 pub mod objects;
 pub mod outline;
@@ -67,6 +71,7 @@ pub mod tabs;
 pub mod text_box;
 mod text_direction;
 pub mod theme;
+mod tinta_consent_card;
 pub mod tinta_feedback;
 mod tinta_reports_ui;
 pub mod tinta_share;
@@ -170,6 +175,9 @@ pub struct UiState {
     /// (File ▸ Options ▸ Formulas). Only the names: the separators still follow the language's
     /// region. A preference: files always store the English names.
     pub english_function_names: bool,
+    /// Clicking a PivotTable value while typing a formula inserts a GETPIVOTDATA call instead of
+    /// the cell's address (File ▸ Options ▸ Formulas); on, as in Excel.
+    pub use_get_pivot_data: bool,
     /// Interface size in percent on top of the desktop's scale (100 = Auto), applied as egui's
     /// zoom factor so the ribbon, menus, dialogs and grid grow together. Kept within
     /// [`INTERFACE_SCALE_MIN`]..=[`INTERFACE_SCALE_MAX`]; a malformed saved value reads as 100.
@@ -213,6 +221,7 @@ impl Default for UiState {
             keytip_invoke_next: None,
             language: i18n::Language::En,
             english_function_names: false,
+            use_get_pivot_data: true,
             interface_scale: 100,
         }
     }
@@ -299,6 +308,9 @@ pub struct SheetApp {
     pub tinta_feedback: tinta_feedback::Feedback,
     /// Tinta Office: File › Share Tinta Office copies the website's link ([`tinta_share`]).
     pub tinta_share: tinta_share::Share,
+    /// The built-in assistant's panel and state ([`assist`]); the app sets its driver.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub assist: assist::AssistUi,
     /// The File tab's Backstage view, when open (UI-only; replaces the ribbon, grid and tabs).
     pub backstage: Option<backstage::Backstage>,
     pub message: Option<(String, String)>,
@@ -309,6 +321,9 @@ pub struct SheetApp {
     /// Tinta Office: the keyboard-shortcuts page's state (recording, clash prompt).
     pub(crate) keys_ui: user_keys_ui::State,
     pub printing: printing::State,
+    /// File › Print's page range (Pages … to …), set there or by `ui.printSettings`. Each window
+    /// has its own, parked with its other interface state while another window is active.
+    pub print_pages: printing::PageRange,
     print_feedback_seen: Option<printing::Feedback>,
     /// Synthetic input from agents, one batch per step (drags need several steps).
     pub synthetic: std::collections::VecDeque<Vec<egui::Event>>,
@@ -423,6 +438,9 @@ pub struct SheetApp {
     /// Linux/BSD: the window has no system frame; the title bar draws minimize, maximize and
     /// close, and the window resizes from its edges (`ribbon::window_frame`).
     pub window_controls: bool,
+    /// Which window buttons the title bar draws on which end, as the desktop lays them out (GNOME's
+    /// `button-layout`, KDE's order): `None` draws all three on the right.
+    pub window_captions: Option<craft_window::policy::Captions>,
     viewport_commands: Vec<egui::ViewportCommand>,
     /// A quit question is waiting in the active window: [`doc_windows`] brings its native window
     /// to the front, also when the app is hidden or the window minimized (a Dock quit).

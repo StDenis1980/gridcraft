@@ -537,6 +537,10 @@ pub struct Workbook {
     /// workbook never had one. Not in JSON.
     #[serde(skip)]
     pub dropped_model: Option<crate::preserved::DroppedPart>,
+    /// Kinds of content the file had that GridCraft cannot keep (`"slicers"`, `"timelines"`), so a save
+    /// can say that it removes them. Empty when nothing was lost. Not in JSON.
+    #[serde(skip)]
+    pub unkept_content: Vec<String>,
     /// The folder the workbook was read from, which relative paths to linked workbooks in
     /// `preserved` are relative to. Saving into another folder rewrites them from there. Not in JSON.
     #[serde(skip)]
@@ -883,6 +887,7 @@ impl Workbook {
             preserved_table_styles: None,
             phonetics: vec![],
             vba_project: None,
+            unkept_content: Vec::new(),
             csv_delimiter: None,
             macros: crate::macros::Macros::default(),
             macros_read: vec![],
@@ -930,6 +935,17 @@ impl Workbook {
         self.sheet(self.active_sheet())
     }
     /// A fresh sheet name `SheetN` not in use.
+    /// Puts every sheet that is still on the built-in Letter on the region's paper (a new or
+    /// sample workbook; a file's own paper is never touched).
+    pub fn set_default_paper(&mut self) {
+        let paper = crate::paper::default_for_region(self.region.tag);
+        for sh in &mut self.sheets {
+            if sh.print.paper == "Letter" {
+                std::sync::Arc::make_mut(sh).print.paper = paper.into();
+            }
+        }
+    }
+
     pub fn next_sheet_name(&self) -> String {
         (1..).map(|n| format!("Sheet{n}")).find(|n| self.sheet_index(n).is_none()).unwrap_or_else(|| "Sheet".into())
     }

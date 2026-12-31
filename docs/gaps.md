@@ -1,6 +1,6 @@
 # Gaps
 
-> **Last reviewed:** 2026-10-11 · **Last updated:** 2026-12-10 · **Change:** minor (§2: defined names are static precedents; earlier: §14: page breaks in Normal view; earlier: `cargo xtask bench`: measured recalc baselines; earlier: File › Print › Settings: Print Selection; earlier: §5: Arabic PDF output preserves cell direction, joined glyphs and RTL sheet geometry; earlier: §17: equations; earlier: §13: Solver Sensitivity report; earlier: §4: chart resizing is no longer a gap; earlier: §13: Analysis ToolPak has all 19 tools; earlier: §4: chart data tables implemented with XLSX round-trip and print/PDF; earlier: §13: Solver Options; earlier: §13: Solver Load/Save Model and Reset All) · **Target:** Microsoft Excel (Microsoft 365)
+> **Last reviewed:** 2026-10-11 · **Last updated:** 2026-12-20 · **Change:** minor (§14: page ranges in File › Print and Export › Create PDF; earlier: §2: defined names are static precedents; earlier: §14: page breaks in Normal view; earlier: `cargo xtask bench`: measured recalc baselines; earlier: File › Print › Settings: Print Selection; earlier: §5: Arabic PDF output preserves cell direction, joined glyphs and RTL sheet geometry; earlier: §17: equations; earlier: §13: Solver Sensitivity report; earlier: §4: chart resizing is no longer a gap; earlier: §13: Analysis ToolPak has all 19 tools; earlier: §4: chart data tables implemented with XLSX round-trip and print/PDF; earlier: §13: Solver Options; earlier: §13: Solver Load/Save Model and Reset All) · **Target:** Microsoft Excel (Microsoft 365)
 
 
 Every known shortfall against Excel, one entry each, ranked by user impact (what blocks someone
@@ -66,8 +66,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
 - **Estimate:** 25–40 h. [target-app-parity.md](target-app-parity.md#performance), [hardware-parity.md](hardware-parity.md)
 
 ### 3. Some unmodelled XLSX content is dropped on save (FF)
-- **Missing:** slicers and their caches, timelines, unmodelled `extLst` entries (among them x14 data bar borders, bar lengths and axis colour (the fill style, negative colour and axis are kept)
-  and custom icons of x14 icon sets), chart details. Pass-through (#330) keeps custom XML, external links, connections,
+- **Missing:** slicers and their caches, timelines, unmodelled `extLst` entries (among them the x14 data bar axis colour (the fill style, negative colour, axis, borders, bar lengths and direction are kept)), chart details. Pass-through (#330) keeps custom XML, external links, connections,
   sheet query tables and supported table-linked query parts, printer settings, form and ActiveX controls, OLE objects and sheet
   backgrounds; the Excel 2010 conditional format rules (colour scales, data bars, icon sets and the text
   rules that exist only in the extension too, cross-sheet cell-value and expression rules) are read and written; a
@@ -75,7 +74,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
   synthetic files, Excel for Mac 16.114 stored cross-sheet expression and `cfvo` rules in x14;
   GridCraft-written main-section cfvo files opened without a repair prompt.
 - **Evidence:** `crates/xlsx/src/passthrough.rs` (what is kept, and why the rest isn't).
-- **Impact:** open-edit-save still simplifies workbooks with slicers, timelines or Power Pivot.
+- **Impact:** open-edit-save still simplifies workbooks with slicers, timelines or Power Pivot. Slicers on a table are read and written (`slicers.rs`, built from the format's description, not yet opened in Excel). Slicers on PivotTables and timelines are not kept, but the workbook remembers that it had them (`Workbook::unkept_content`), and saving as .xlsx or in GridCraft's own format says it removes them. Keeping them needs the PivotTable cache ids and item numbers they name, and a real Excel file to check against.
 - **Estimate:** 6–10 h. [file-format-parity.md](file-format-parity.md)
 
 ### 4. Charts lose options on round trip; shallow chart model (F, FF)
@@ -86,17 +85,17 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
 - **Estimate:** 25–35 h for beta (40–60 h full). [chart-parity.md](chart-parity.md)
 
 ### 5. Text in non-Latin scripts doesn't render or export (L)
-- **Missing:** cross-platform script coverage, Devanagari/Thai shaping verification, non-Latin PDF outside Arabic and Arabic UI layout.
+- **Missing:** cross-platform script coverage, Devanagari/Thai shaping verification, non-Latin PDF outside Arabic, Devanagari and Gujarati, and Arabic UI layout.
 - **Evidence:** system-font fallback for CJK, Thai and Hebrew landed in #38 (closed #32); #142
   (Chinese text) awaits confirmation; #54 (symbols as boxes on Fedora). Arabic shared shaping/bidi,
   editing and cell Context/LTR/RTL now have focused regressions and full gates. Arabic font
   delivery and PDF output are separate PRs; other script shaping still needs verification.
-- **Missing:** CJK font fallback, complex shaping (Arabic, Devanagari, Thai), bidi, non-Latin PDF outside Arabic.
+- **Missing:** CJK font fallback, Thai shaping verification, bidi, non-Latin PDF outside Arabic, Devanagari and Gujarati.
 - **Evidence:** system-font fallback for CJK, Thai and Hebrew landed in #38 (closed #32), and for
   Arabic (system, fontconfig and craft-fonts faces); a UI font with Arabic of its own (DejaVu Sans
   in the Flatpak) still draws interface Arabic ahead of fontconfig's choice (#229); #142
-  (Chinese text) awaits confirmation; #54 (symbols as boxes on Fedora); no shaping for Arabic or
-  Devanagari in the UI. PDF now shapes Arabic with licensed glyph outlines, preserves cell reading direction, and mirrors RTL sheets. PDF export also embeds installed system fonts for Thai, Devanagari, Chinese, Japanese and Korean text (up to six fallback fonts, found by file name); these scripts are drawn character by character, without Devanagari conjuncts or Thai mark positioning, and a Han character takes the first CJK font that has it.
+  (Chinese text) awaits confirmation; #54 (symbols as boxes on Fedora); the UI shapes Arabic and
+  Indian scripts (#4908). PDF now shapes Arabic, Devanagari and Gujarati with licensed glyph outlines, preserves cell reading direction, and mirrors RTL sheets.
 - **Impact:** blocks most of the world's users even with an English UI.
 - **Estimate:** 12–20 h. [localization-parity.md](localization-parity.md)
 
@@ -112,22 +111,24 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
 
 ### 7. Legacy `.xls` only partly read (FF)
 - **Evidence:** #121: Excel 97-2003 (BIFF8) `.xls` files now open (values, formulas, number
-  formats, merges, sizes, names, and cell formatting: fonts, fills, borders, alignment); comments (with their box), pictures (PNG, JPEG, BMP, EMF, WMF), simple shapes (rectangle, ellipse, triangle, line, text box), "cell value is"/formula conditional formats and the AutoFilter range are read too; exact theme colours (XFExt), charts, hyperlinks, freeze panes, newer conditional formats and BIFF5 files are not read, and `.xls` is never written. Password-encrypted
+  formats, merges, sizes, names, and cell formatting: fonts, fills, borders, alignment); comments (with their box), pictures (PNG, JPEG, BMP, EMF, WMF), simple shapes (rectangle, ellipse, triangle, line, text box), "cell value is"/formula conditional formats and the AutoFilter range are read too; exact cell colours come from the XFExt records and the workbook theme (checked on Apache POI test files and against the published Excel 2007 palette, not against a real Excel); charts, hyperlinks, newer conditional formats and BIFF5 files are not read, and `.xls` is never written. Password-encrypted
   `.xlsx` workbooks (Agile and Standard encryption) open with their password since #11 and save
   back with it (Agile, AES-256, as Excel writes by default); File › Info › Encrypt with Password
-  sets, changes or removes it. Encrypted `.xls` (FILEPASS) and RC4-encrypted files are still
-  refused with a message. Our encrypted output opens in Excel (checked 2026-11-01).
+  sets, changes or removes it. A password-protected `.xls` (RC4, RC4 CryptoAPI; checked on a file
+  LibreOffice wrote) opens with its password, which is used for that open only and not kept; XOR-obfuscated
+  `.xls` and other schemes are refused with a message. Our encrypted output opens in Excel (checked 2026-11-01).
 - **Impact:** common in finance, government and anything older than 2007; encrypted files are
   routine in business.
-- **Estimate:** 6–10 h (`.xls` hyperlinks, freeze panes, charts, XFExt colours). [file-format-parity.md](file-format-parity.md)
+- **Estimate:** 6–10 h (`.xls` hyperlinks, charts). [file-format-parity.md](file-format-parity.md)
 
 ### 8. PivotTables: no slicers, calculated items, PivotCharts; unverified in Excel (F)
 - **Evidence:** `parity-checklist.md` missing `insert.slicer`, `insert.timeline`,
-  `insert.pivotChart`, `table.insertSlicer`; calculated items and Generate GetPivotData missing (calculated fields,
+  `insert.pivotChart`, `table.insertSlicer`; calculated items missing (clicking a value, subtotal or grand total cell of a PivotTable while typing a formula inserts its GETPIVOTDATA call (File › Options › Formulas › "Use GetPivotData functions for PivotTable references" turns it off; `options.getPivotData`; the choice is in the settings export), and `pivot.getPivotDataFormula` returns it; calculated fields,
   values on rows and GETPIVOTDATA done). Show Details (double-click a value, subtotal or grand total cell) lists
   its source records on a new sheet. The "Enable show details" option (`pivot.options`
-  `enableShowDetails`, saved as `enableDrill`) turns it off; it has no PivotTable Options dialog
-  yet (command only). Refreshing a file's pivot keeps its sort-by-value, captions, item order and layout settings; Excel's order among items with equal sort values is not reproduced.
+  `enableShowDetails`, saved as `enableDrill`) turns it off; PivotTable Options (the ribbon button,
+  or `pivot.options` with no settings) opens a small dialog with it, the grand totals and the field
+  captions; the dialog has no name, layout, update or printing options yet. Refreshing a file's pivot keeps its sort-by-value, captions, item order and layout settings; Excel's order among items with equal sort values is not reproduced.
 - **Impact:** pivots are the analyst's main tool.
 - **Estimate:** 20–30 h for beta (25–40 h full).
 
@@ -170,10 +171,10 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
 
 ### 14. Page Layout view and print polish (U, F)
 - Page Layout view landed (#329): paper view with rulers and in-place header/footer editing.
-  Margins are dragged on the rulers (#792). Normal view shows dashed page breaks after Page Break Preview or with File › Options › Show page breaks (#2474). Remaining: pictures in headers/footers, Different First Page / Odd & Even pages. Desktop now submits directly through craft-print with printer choice, copies, duplex and grayscale; browser printing stays available. Print Selection landed (File › Print › Settings); Set Print Area is in Page Layout. Driver tray/options UI remains. **Estimate:** 5–10 h.
+  Margins are dragged on the rulers (#792). Normal view shows dashed page breaks after Page Break Preview or with File › Options › Show page breaks (#2474). Remaining: pictures in headers/footers, Different First Page / Odd & Even pages. Desktop now submits directly through craft-print with printer choice, copies, duplex and grayscale; browser printing stays available. Print Selection landed (File › Print › Settings); Set Print Area is in Page Layout. Page ranges (Pages … to …) are in File › Print and Export › Create PDF (#3016). Driver tray/options UI remains. **Estimate:** 5–10 h.
 
 ### 15. Remaining functions and an oracle suite (F)
-- 9 missing, 9 stubs; no Excel-computed oracle corpus; #137, #138. **Estimate:** 15–25 h.
+- 9 missing, 8 stubs; no Excel-computed oracle corpus; #137, #138. **Estimate:** 15–25 h.
   [function-parity.md](function-parity.md)
 
 ### 16. Collaboration and review (F)
@@ -192,7 +193,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
   [ui-parity.md](ui-parity.md#accessibility)
 
 ### 19. XLSB/ODS beyond values; minor formats (FF)
-- XLSB and ODS import values only, no write; no `.prn`, `.dif` or XML Spreadsheet 2003; `.slk` imports values, formulas, number formats and widths. CSV writes displayed values. `.xltx`/`.xltm` save with their template content types, but “new from template” is missing.
+- XLSB and ODS import values only, no write; no `.prn` or `.dif`; XML Spreadsheet 2003 (`.xml`) imports values, merges, column widths, number formats, bold and fills (formulas stay as their results); `.slk` imports values, formulas, number formats and widths. CSV writes displayed values. `.xltx`/`.xltm` save with their template content types; File › New › Browse for a template (`file.newFromTemplate`) opens one as a new untitled workbook (`Budget1.xlsx`) that Save never writes back to the template.
   **Estimate:** 15–23 h.
 
 ### 20. Multiple windows; pen pressure (H)
@@ -227,6 +228,7 @@ No alpha blockers: every core workflow passes the [alpha gate](roadmap.md#alpha-
 | 2026-11-02 | minor | §4: charts, like every floating object, move and resize from eight handles (#190), so resizing is no longer listed as missing; the evidence is one paragraph again, without the stale "PRs #158, #161 open" |
 | 2026-11-01 | minor | §13: the Analysis ToolPak has all 19 of Excel's tools (two-factor Anova with and without replication, z-Test, Fourier Analysis, Random Number Generation, Sampling); its chart output remains. The stale "`data.solver`, `data.analysisToolPak` missing" and "no Forecast Start" sentences removed |
 | 2026-11-01 | minor | §4: chart data tables implemented for column, bar, line, area and compatible combo charts, with legend keys and border settings, live source values, XLSX round-trip and print/PDF; other chart gaps remain. |
+| 2026-10-31 | minor | §14: page ranges (Pages … to …) in File › Print and Export › Create PDF, and `from`/`to` on `file.print`, `file.exportPdf` and `file.printPreview` (#3016) |
 | 2026-10-31 | minor | §13: Solver Options (Max Evaluations, Integer Optimality and the Evolutionary options), saved with the model |
 | 2026-10-31 | minor | §13: Solver Load/Save Model (`data.solverSaveModel`, `data.solverLoadModel`) and Reset All (`data.solverReset`), with buttons in the Solver Parameters dialog |
 | 2026-10-26 | minor | §1: `packaging/windows/excel-open-check` opens saved workbooks in real Excel and records pass or the exact failure; first run: 24 of 25 open cleanly |

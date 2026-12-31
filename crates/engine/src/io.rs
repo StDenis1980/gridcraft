@@ -30,6 +30,8 @@ pub enum FileKind {
     Html,
     /// SYLK symbolic link text (import only).
     Sylk,
+    /// Excel's XML Spreadsheet 2003 (import only).
+    SpreadsheetMl,
 }
 
 impl FileKind {
@@ -45,6 +47,7 @@ impl FileKind {
             ext if craft_gridcraft_format::is_extension(ext) => FileKind::Json,
             "html" | "htm" => FileKind::Html,
             "slk" => FileKind::Sylk,
+            "xml" => FileKind::SpreadsheetMl,
             _ => return None,
         })
     }
@@ -62,6 +65,15 @@ pub const WRONG_PASSWORD: &str = "The password is incorrect.";
 /// The first open warning of a workbook decrypted with its password.
 pub const DECRYPTED_NOTICE: &str =
     "This workbook is password-protected. Saving it keeps the password; File › Info › Encrypt with Password changes or removes it.";
+
+/// The first open warning of an .xls workbook opened with its password. A save writes .xlsx, which
+/// is not encrypted, and the password is not kept.
+pub fn xls_decrypted_notice() -> String {
+    format!(
+        "This .xls workbook was password-protected. {} did not keep the password, so saving it does not protect the file; File › Info › Encrypt with Password adds one.",
+        crate::brand::NAME
+    )
+}
 
 /// How the open warning about Google Sheets formulas that kept their saved values begins.
 pub use gridcraft_xlsx::GOOGLE_SHEETS_ADVISORY_PREFIX;
@@ -83,7 +95,7 @@ pub fn open_bytes_with_password(name: &str, bytes: &[u8], password: Option<&str>
 /// and ZIP codes survive). It does not apply to other formats.
 pub fn open_bytes_with(name: &str, bytes: &[u8], password: Option<&str>, csv_as_text: bool) -> Result<(Workbook, Vec<String>)> {
     if gridcraft_xlsx::sniff(bytes) != gridcraft_xlsx::Format::Encrypted {
-        let (mut wb, warnings) = open_plain(name, bytes, csv_as_text)?;
+        let (mut wb, warnings) = open_plain(name, bytes, csv_as_text, password)?;
         fit_imported_rows(&mut wb);
         return Ok((wb, warnings));
     }
@@ -97,7 +109,7 @@ pub fn open_bytes_with(name: &str, bytes: &[u8], password: Option<&str>, csv_as_
     if gridcraft_xlsx::sniff(&plain) == gridcraft_xlsx::Format::Encrypted {
         return Err(EngineError::Other(format!("We can't open '{name}': the encrypted file is damaged (it holds another encrypted file).")));
     }
-    let (mut wb, mut warnings) = open_plain(name, &plain, csv_as_text)?;
+    let (mut wb, mut warnings) = open_plain(name, &plain, csv_as_text, None)?;
     fit_imported_rows(&mut wb);
     warnings.insert(0, DECRYPTED_NOTICE.into());
     Ok((wb, warnings))
@@ -152,8 +164,8 @@ fn decrypt_message(name: &str, e: gridcraft_xlsx::DecryptError) -> String {
 /// Parses bytes that aren't encrypted, then takes the workbook's macros, and the button actions
 /// xlsx has no place for, out of their hidden names, and adopts the Python cells they hold (see
 /// [`adopt_python`]) within the limits of [`enforce_python_limits`].
-fn open_plain(name: &str, bytes: &[u8], csv_as_text: bool) -> Result<(Workbook, Vec<String>)> {
-    let (mut wb, mut warnings) = read_plain(name, bytes, csv_as_text)?;
+fn open_plain(name: &str, bytes: &[u8], csv_as_text: bool, xls_password: Option<&str>) -> Result<(Workbook, Vec<String>)> {
+    let (mut wb, mut warnings) = read_plain(name, bytes, csv_as_text, xls_password)?;
     warnings.extend(crate::macros::load(&mut wb));
     crate::cmd::controls::load_action_names(&mut wb);
     warnings.extend(adopt_python(&mut wb));
@@ -321,13 +333,22 @@ fn drop_damaged_values(wb: &mut Workbook) -> Vec<String> {
 }
 
 /// Parses bytes that aren't encrypted, as they are.
-fn read_plain(name: &str, bytes: &[u8], csv_as_text: bool) -> Result<(Workbook, Vec<String>)> {
+fn read_plain(name: &str, bytes: &[u8], csv_as_text: bool, xls_password: Option<&str>) -> Result<(Workbook, Vec<String>)> {
     let kind = FileKind::from_path(name);
     let sniffed = gridcraft_xlsx::sniff(bytes);
     if sniffed == gridcraft_xlsx::Format::Xls {
-        let (wb, report) =
-            gridcraft_xlsx::read_xls_with(bytes, XLSX_FUNCTIONS).map_err(|e| EngineError::Other(format!("We can't open '{name}': {e}")))?;
-        return Ok((wb, report.warnings));
+        let (wb, report, encrypted) = gridcraft_xlsx::read_xls_with_password(bytes, XLSX_FUNCTIONS, xls_password).map_err(|e| {
+            EngineError::Other(match e {
+                gridcraft_xlsx::XlsOpenError::PasswordRequired => format!("'{name}' {PASSWORD_REQUIRED}"),
+                gridcraft_xlsx::XlsOpenError::Decrypt(e) => decrypt_message(name, e),
+                gridcraft_xlsx::XlsOpenError::Io(e) => format!("We can't open '{name}': {e}"),
+            })
+        })?;
+        let mut warnings = report.warnings;
+        if encrypted {
+            warnings.insert(0, xls_decrypted_notice());
+        }
+        return Ok((wb, warnings));
     }
     if sniffed == gridcraft_xlsx::Format::LegacyBinary {
         return Err(EngineError::Other(format!(
@@ -395,6 +416,11 @@ fn read_plain(name: &str, bytes: &[u8], csv_as_text: bool) -> Result<(Workbook, 
             warnings.extend(drop_damaged_values(&mut wb));
             normalize_json_calculation_settings(name, &mut wb.calc, &mut warnings);
             Ok((wb, warnings))
+        }
+        Some(FileKind::SpreadsheetMl) => {
+            let (wb, report) = gridcraft_xlsx::read_spreadsheetml(bytes)
+                .map_err(|_| EngineError::Other(format!("We can't open '{name}': it isn't an Excel XML Spreadsheet 2003 workbook.")))?;
+            Ok((wb, report.warnings))
         }
         Some(FileKind::Sylk) => {
             let (mut wb, warnings) = sylk::read(name, bytes)?;
@@ -489,8 +515,21 @@ fn read_html_table(name: &str, kind: Option<FileKind>, bytes: &[u8], csv_as_text
     if !["<!doctype html", "<html", "<table", "<head", "<body", "<meta"].iter().any(|t| head.starts_with(t)) {
         return None;
     }
-    // Decoded as a CSV is (BOM, UTF-8, else Windows-1252/1256), so a legacy page keeps its letters.
-    let text = gridcraft_xlsx::decode_text(bytes);
+    // A BOM wins over a declaration. Keep the existing plain-text fallback for unlabelled
+    // pages and unknown charsets.
+    let encoding = if encoding_rs::Encoding::for_bom(bytes).is_none() {
+        craft_html::declared_charset(bytes).and_then(|label| encoding_rs::Encoding::for_label_no_replacement(label.as_bytes()))
+    } else {
+        None
+    };
+    // A stale declaration must not replace recoverable text with U+FFFD.
+    let text = encoding
+        .and_then(|encoding| {
+            // The HTML prescan treats a UTF-16 declaration without a BOM as UTF-8.
+            let encoding = if encoding == encoding_rs::UTF_16LE || encoding == encoding_rs::UTF_16BE { encoding_rs::UTF_8 } else { encoding };
+            encoding.decode_without_bom_handling_and_without_replacement(bytes)
+        })
+        .map_or_else(|| gridcraft_xlsx::decode_text(bytes), std::borrow::Cow::into_owned);
     let rows = crate::clip_html::table_cells(&text, gridcraft_core::MAX_ROWS as usize, gridcraft_core::MAX_COLS as usize);
     if rows.iter().all(Vec::is_empty) {
         return None;
@@ -612,6 +651,9 @@ pub fn save_bytes_as(wb: &Workbook, path: &str, kind: FileKind) -> Result<Vec<u8
         }
         FileKind::Xlsb => Err(EngineError::Other("XLSB is supported for data import only. Save as .xlsx or another supported export format.".into())),
         FileKind::Ods => Err(EngineError::Other("ODS is supported for data import only. Save as .xlsx or another supported export format.".into())),
+        FileKind::SpreadsheetMl => Err(EngineError::Other(
+            "XML Spreadsheet 2003 (.xml) is supported for import only. Save as .xlsx or another supported export format.".into(),
+        )),
         FileKind::Sylk => {
             Err(EngineError::Other("SYLK (.slk) is supported for import only. Save as .xlsx or another supported export format.".into()))
         }

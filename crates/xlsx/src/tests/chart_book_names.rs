@@ -51,6 +51,8 @@ fn series(name: &str, values: &str) -> Series {
         innermost_categories: false,
         error_bars: Default::default(),
         point_colors: Default::default(),
+        line: Default::default(),
+        marker: Default::default(),
     }
 }
 
@@ -92,6 +94,8 @@ fn chart_names_are_written_qualified() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets = vec![Arc::new(s), Arc::new(Sheet::new("My Data"))];
     *wb.names_mut() = vec![
@@ -176,6 +180,8 @@ fn chart_names_keep_spaces_around_a_quoted_sheet_name() {
         axis_number_formats: Default::default(),
         axis_scaling: Default::default(),
         pivot_label_formats: Vec::new(),
+        chart_lines: Default::default(),
+        label_parts: Default::default(),
     });
     wb.sheets = vec![Arc::new(s), Arc::new(Sheet::new(" Sales "))];
     *wb.names_mut() = vec![

@@ -10,8 +10,8 @@ use craft_drawingml::style::{ColorBase, ColorRef as DmlColor, Fill as DmlFill};
 use gridcraft_core::{CellRef, RangeRef, Value, category_levels};
 use gridcraft_formula::Expr;
 use gridcraft_model::{
-    AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, Color, ErrorBarAmount, ErrorBarDirection, ErrorBars, LegendPos,
-    LineDash, Series, Trendline, TrendlineKind, Workbook,
+    AxisNumberFormats, AxisScaling, AxisScalings, Chart, ChartDataTable, ChartKind, ChartLines, Color, DataLabelParts, ErrorBarAmount,
+    ErrorBarDirection, ErrorBars, LegendPos, LineDash, MarkerSymbol, Series, SeriesLine, SeriesMarker, Trendline, TrendlineKind, Workbook,
 };
 
 use crate::drawing::{dml_color, srgb};
@@ -738,7 +738,20 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
                 .flat_map(|e| e.kids("trendline").take(16))
                 .filter(|e| e.child("trendlineType").and_then(|c| c.attr("val")).and_then(TrendlineType::from_xml).is_some());
             let values_el = sel.and_then(|e| e.child("val").or_else(|| e.child("yVal")));
+            let ser_ln = sel.and_then(|e| e.path(&["spPr", "ln"]));
             let series = Series {
+                marker: read_marker(sel),
+                line: SeriesLine {
+                    width: ser_ln
+                        .and_then(|l| l.attr_f64("w"))
+                        .map(|w| (w / EMU_PER_PT) as f32)
+                        .filter(|w| w.is_finite() && *w > 0.0 && *w <= 1584.0),
+                    dash: ser_ln
+                        .and_then(|l| l.child("prstDash"))
+                        .and_then(|d| d.attr("val"))
+                        .and_then(|v| DASHES.iter().find(|(_, n)| *n == v).map(|(d, _)| *d))
+                        .unwrap_or_default(),
+                },
                 name: s.refs.name.as_deref().map(chart_ref_from_file).or_else(|| (!s.name.is_empty()).then(|| literal_name_from_file(s.name))),
                 categories: s
                     .refs
@@ -820,6 +833,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
         },
         None => dc.title,
     };
+    let label_parts = read_label_parts(plot);
     let mut ch = Chart {
         id: 0,
         kind: first_kind,
@@ -827,7 +841,7 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
         title,
         series,
         legend,
-        data_labels: dc.data_labels || series_labels,
+        data_labels: dc.data_labels || series_labels || label_parts != DataLabelParts::default(),
         data_table: dc.data_table.map(|t| ChartDataTable {
             show_keys: t.show_keys,
             horizontal_border: t.horizontal_border,
@@ -857,10 +871,81 @@ pub(crate) fn from_dml_chart(dc: DmlChart, root: Option<&El>, budget: &mut Chart
         axis_number_formats,
         axis_scaling,
         pivot_label_formats: Vec::new(),
+        chart_lines: read_chart_lines(plot),
+        label_parts,
     };
     // Series of one family are one chart; series of other families make a combination chart.
     ch.set_drawn_kinds(&drawn, first_kind);
     (ch, caches)
+}
+
+const MARKER_SYMBOLS: [(MarkerSymbol, &str); 6] = [
+    (MarkerSymbol::None, "none"),
+    (MarkerSymbol::Circle, "circle"),
+    (MarkerSymbol::Square, "square"),
+    (MarkerSymbol::Diamond, "diamond"),
+    (MarkerSymbol::Triangle, "triangle"),
+    (MarkerSymbol::X, "x"),
+];
+
+/// A series' own marker shape and size. `none` is the chart type's doing (it writes one for kinds
+/// without markers), so only a drawn shape counts as the series' own.
+fn read_marker(ser: Option<&El>) -> SeriesMarker {
+    let m = ser.and_then(|e| e.child("marker"));
+    let symbol = m
+        .and_then(|m| m.child_val("symbol"))
+        .and_then(|v| MARKER_SYMBOLS.iter().find(|(_, n)| *n == v))
+        .map(|(s, _)| *s)
+        .filter(|s| *s != MarkerSymbol::None);
+    let size = m.and_then(|m| m.child_val("size")).and_then(|v| v.trim().parse::<u8>().ok()).filter(|s| (2..=72).contains(s));
+    SeriesMarker { symbol, size: symbol.and(size) }
+}
+
+/// `<c:marker>` for a series with a marker of its own, in the series' colour.
+fn marker_xml(m: &SeriesMarker, color: Option<&str>) -> String {
+    let Some(sym) = m.symbol else { return String::new() };
+    let name = MARKER_SYMBOLS.iter().find(|(s, _)| *s == sym).map_or("circle", |(_, n)| n);
+    if sym == MarkerSymbol::None {
+        return "<c:marker><c:symbol val=\"none\"/></c:marker>".into();
+    }
+    let fill = color
+        .map_or(String::new(), |c| format!("<c:spPr><a:solidFill>{c}</a:solidFill><a:ln w=\"9525\"><a:solidFill>{c}</a:solidFill></a:ln></c:spPr>"));
+    format!("<c:marker><c:symbol val=\"{name}\"/><c:size val=\"{}\"/>{fill}</c:marker>", m.size.unwrap_or(5).clamp(2, 72))
+}
+
+/// What the data labels of the plot area show: a part counts when any group's or series' labels
+/// show it. Labels showing no value but another part drop the value.
+fn read_label_parts(plot: Option<&El>) -> DataLabelParts {
+    let Some(plot) = plot else { return DataLabelParts::default() };
+    let mut any = false;
+    let (mut value, mut category, mut series, mut percent) = (false, false, false, false);
+    for g in &plot.children {
+        let own = g.children.iter().filter(|c| c.name == "ser").filter_map(|s| s.child("dLbls"));
+        for d in g.child("dLbls").into_iter().chain(own) {
+            any = true;
+            value |= shows(d, "showVal");
+            category |= shows(d, "showCatName");
+            series |= shows(d, "showSerName");
+            percent |= shows(d, "showPercent");
+        }
+    }
+    if !any || !(category || series || percent) {
+        return DataLabelParts::default();
+    }
+    DataLabelParts { value, category, series, percent }
+}
+
+/// The high-low, drop, up/down and series lines any group of the plot area draws.
+fn read_chart_lines(plot: Option<&El>) -> ChartLines {
+    let Some(plot) = plot else { return ChartLines::default() };
+    let mut lines = ChartLines::default();
+    for g in plot.children.iter() {
+        lines.high_low |= g.child("hiLowLines").is_some();
+        lines.drop |= g.child("dropLines").is_some();
+        lines.up_down_bars |= g.child("upDownBars").is_some();
+        lines.series |= g.child("serLines").is_some();
+    }
+    lines
 }
 
 /// A chart part, with the cached points of each series when it is a PivotChart (empty otherwise),
@@ -1183,7 +1268,7 @@ fn multi_level_cat(f: &str, values: &str, wb: &Workbook, si: usize) -> Option<St
 
 /// Series `s` in group `g`, drawn as kind `own`: a line or scatter series keeps its own markers
 /// or lines within its group.
-fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &Workbook, si: usize) -> String {
+fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: (bool, DataLabelParts), wb: &Workbook, si: usize) -> String {
     let g = match (g, group_for(own)) {
         (G::Line { grouping, .. }, G::Line { markers, .. }) => G::Line { grouping, markers },
         (G::Scatter { .. }, mine @ G::Scatter { .. }) => mine,
@@ -1201,22 +1286,45 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
     let line_like = matches!(g, G::Line { .. } | G::Radar | G::Scatter { lines: true });
     match (&color, line_like) {
         (Some(c), true) => {
-            let _ = write!(x, "<c:spPr><a:ln w=\"28575\" cap=\"rnd\"><a:solidFill>{c}</a:solidFill><a:round/></a:ln></c:spPr>");
+            let w = s
+                .line
+                .width
+                .filter(|w| w.is_finite() && *w > 0.0)
+                .map_or(28575, |w| (f64::from(w) * EMU_PER_PT).round().clamp(1.0, 20_116_800.0) as i64);
+            let dash = DASHES
+                .iter()
+                .find(|(k, _)| *k == s.line.dash && *k != LineDash::Solid)
+                .map_or(String::new(), |(_, n)| format!("<a:prstDash val=\"{n}\"/>"));
+            let _ = write!(x, "<c:spPr><a:ln w=\"{w}\" cap=\"rnd\"><a:solidFill>{c}</a:solidFill>{dash}<a:round/></a:ln></c:spPr>");
         }
         (Some(c), false) if g == (G::Scatter { lines: false }) => {
-            let _ = write!(
-                x,
-                "<c:spPr><a:ln w=\"19050\"><a:noFill/></a:ln></c:spPr><c:marker><c:symbol val=\"circle\"/><c:size val=\"5\"/><c:spPr><a:solidFill>{c}</a:solidFill></c:spPr></c:marker>"
-            );
+            let own = SeriesMarker { symbol: Some(s.marker.symbol.unwrap_or(MarkerSymbol::Circle)), size: s.marker.size };
+            let _ = write!(x, "<c:spPr><a:ln w=\"19050\"><a:noFill/></a:ln></c:spPr>{}", marker_xml(&own, Some(c)));
         }
         (Some(c), false) => {
             let _ = write!(x, "<c:spPr><a:solidFill>{c}</a:solidFill></c:spPr>");
         }
+        // A styled line of a series that has no colour of its own: the colour stays automatic.
+        (None, true) if s.line != SeriesLine::default() => {
+            let w = s
+                .line
+                .width
+                .filter(|w| w.is_finite() && *w > 0.0)
+                .map_or(28575, |w| (f64::from(w) * EMU_PER_PT).round().clamp(1.0, 20_116_800.0) as i64);
+            let dash = DASHES
+                .iter()
+                .find(|(k, _)| *k == s.line.dash && *k != LineDash::Solid)
+                .map_or(String::new(), |(_, n)| format!("<a:prstDash val=\"{n}\"/>"));
+            let _ = write!(x, "<c:spPr><a:ln w=\"{w}\" cap=\"rnd\">{dash}<a:round/></a:ln></c:spPr>");
+        }
         (None, _) if g == (G::Scatter { lines: false }) || g == G::Stock => x.push_str("<c:spPr><a:ln w=\"19050\"><a:noFill/></a:ln></c:spPr>"),
         _ => {}
     }
+    let own_marker = marker_xml(&s.marker, color.as_deref());
+    let scatter_marker_done = g == (G::Scatter { lines: false }) && color.is_some();
     match g {
         G::Bar { .. } => x.push_str("<c:invertIfNegative val=\"0\"/>"),
+        G::Line { .. } | G::Scatter { .. } | G::Radar if !own_marker.is_empty() && !scatter_marker_done => x.push_str(&own_marker),
         G::Line { markers: false, .. } | G::Scatter { lines: true } | G::Stock => x.push_str("<c:marker><c:symbol val=\"none\"/></c:marker>"),
         G::Bubble => x.push_str("<c:invertIfNegative val=\"0\"/>"),
         _ => {}
@@ -1233,7 +1341,7 @@ fn series_xml(s: &Series, idx: usize, g: G, own: ChartKind, labels: bool, wb: &W
     // A typed label format needs the series' own dLbls (after dPt, before trendline in every
     // series type written here).
     if let Some(f) = s.label_number_format.as_deref() {
-        x.push_str(&dlbls(labels, Some(f)));
+        x.push_str(&dlbls(labels.0, labels.1, Some(f)));
     }
     // Trendlines sit between dLbls and the data in CT_LineSer, CT_BarSer, CT_AreaSer,
     // CT_ScatterSer and CT_BubbleSer; pie and radar series have none.
@@ -1374,11 +1482,15 @@ fn num_fmt_xml(code: Option<&str>) -> String {
 }
 
 /// `<c:dLbls>`; a typed `fmt` comes first, as CT_DLbls orders it.
-fn dlbls(show: bool, fmt: Option<&str>) -> String {
+fn dlbls(show: bool, parts: DataLabelParts, fmt: Option<&str>) -> String {
+    let on = |p: bool| u8::from(show && p);
     format!(
-        "<c:dLbls>{}<c:showLegendKey val=\"0\"/><c:showVal val=\"{}\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"0\"/><c:showBubbleSize val=\"0\"/></c:dLbls>",
+        "<c:dLbls>{}<c:showLegendKey val=\"0\"/><c:showVal val=\"{}\"/><c:showCatName val=\"{}\"/><c:showSerName val=\"{}\"/><c:showPercent val=\"{}\"/><c:showBubbleSize val=\"0\"/></c:dLbls>",
         fmt.map(|f| num_fmt_xml(Some(f))).unwrap_or_default(),
-        show as u8
+        on(parts.value),
+        on(parts.category),
+        on(parts.series),
+        on(parts.percent)
     )
 }
 
@@ -1386,21 +1498,26 @@ fn dlbls(show: bool, fmt: Option<&str>) -> String {
 fn group_xml(g: G, series: &[(usize, &Series)], kinds: &[ChartKind], ch: &Chart, axes: (u32, u32), wb: &Workbook, si: usize) -> String {
     let sers: String = series
         .iter()
-        .map(|(i, s)| series_xml(s, *i, g, kinds.get(*i).copied().unwrap_or(ChartKind::ColumnClustered), ch.data_labels, wb, si))
+        .map(|(i, s)| series_xml(s, *i, g, kinds.get(*i).copied().unwrap_or(ChartKind::ColumnClustered), (ch.data_labels, ch.label_parts), wb, si))
         .collect();
-    let dl = dlbls(ch.data_labels, None);
+    let dl = dlbls(ch.data_labels, ch.label_parts, None);
     let ax = format!("<c:axId val=\"{}\"/><c:axId val=\"{}\"/>", axes.0, axes.1);
+    let cl = ch.chart_lines;
+    let hi_low = if cl.high_low { "<c:hiLowLines/>" } else { "" };
+    let drop = if cl.drop { "<c:dropLines/>" } else { "" };
+    let up_down = if cl.up_down_bars { "<c:upDownBars><c:gapWidth val=\"150\"/></c:upDownBars>" } else { "" };
     match g {
         G::Bar { bar, grouping } => {
+            let ser_lines = if cl.series && grouping != "clustered" { "<c:serLines/>" } else { "" };
             let overlap = if grouping == "clustered" { String::new() } else { "<c:overlap val=\"100\"/>".into() };
             format!(
-                "<c:barChart><c:barDir val=\"{}\"/><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}<c:gapWidth val=\"150\"/>{overlap}{ax}</c:barChart>",
+                "<c:barChart><c:barDir val=\"{}\"/><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}<c:gapWidth val=\"150\"/>{overlap}{ser_lines}{ax}</c:barChart>",
                 if bar { "bar" } else { "col" }
             )
         }
         // Each series states its own markers; an empty group's say whether the chart has them.
         G::Line { grouping, markers } => format!(
-            "<c:lineChart><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}<c:marker val=\"{}\"/>{ax}</c:lineChart>",
+            "<c:lineChart><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}{drop}{hi_low}{up_down}<c:marker val=\"{}\"/>{ax}</c:lineChart>",
             u8::from(markers || !series.is_empty())
         ),
         G::Pie => format!("<c:pieChart><c:varyColors val=\"1\"/>{sers}{dl}<c:firstSliceAng val=\"{}\"/></c:pieChart>", ch.first_slice_angle % 360),
@@ -1409,7 +1526,7 @@ fn group_xml(g: G, series: &[(usize, &Series)], kinds: &[ChartKind], ch: &Chart,
             ch.first_slice_angle % 360,
             ch.hole_size.clamp(10, 90)
         ),
-        G::Area { grouping } => format!("<c:areaChart><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}{ax}</c:areaChart>"),
+        G::Area { grouping } => format!("<c:areaChart><c:grouping val=\"{grouping}\"/><c:varyColors val=\"0\"/>{sers}{dl}{drop}{ax}</c:areaChart>"),
         // Each series states its own lines; an empty group's style says whether the chart has them.
         G::Scatter { lines } => {
             let style = if lines || !series.is_empty() { "lineMarker" } else { "marker" };
@@ -1419,7 +1536,7 @@ fn group_xml(g: G, series: &[(usize, &Series)], kinds: &[ChartKind], ch: &Chart,
             format!("<c:bubbleChart><c:varyColors val=\"0\"/>{sers}{dl}<c:bubbleScale val=\"100\"/><c:showNegBubbles val=\"0\"/>{ax}</c:bubbleChart>")
         }
         G::Radar => format!("<c:radarChart><c:radarStyle val=\"marker\"/><c:varyColors val=\"0\"/>{sers}{dl}{ax}</c:radarChart>"),
-        G::Stock => format!("<c:stockChart>{sers}{dl}<c:hiLowLines/>{ax}</c:stockChart>"),
+        G::Stock => format!("<c:stockChart>{sers}{dl}{drop}<c:hiLowLines/>{up_down}{ax}</c:stockChart>"),
     }
 }
 

@@ -110,6 +110,11 @@ fn table_style_strip(app: &mut SheetApp, ui: &mut Ui, tname: &str, current: &str
 
 pub(super) fn chart_design(app: &mut SheetApp, ui: &mut Ui) {
     let Some(id) = app.selected_chart() else { return };
+    let lines = app
+        .session
+        .active()
+        .and_then(|d| d.wb.active().and_then(|s| s.charts.iter().find(|c| c.id == id).map(|c| c.chart_lines)))
+        .unwrap_or_default();
     let ae = big_button(ui, Icon::Chart, "Add Chart\nElement", "Add Chart Element", true);
     for sequence in keytip_table::group_extension(app.keytips.prefix().unwrap_or_default(), &["chart.set"]) {
         keytip(app, ui, sequence, ae.rect.center_bottom());
@@ -131,6 +136,11 @@ pub(super) fn chart_design(app: &mut SheetApp, ui: &mut Ui) {
                 ("Data Table: None", "chart.addElement", json!({"chart": id, "element": "dataTable", "on": false})),
                 ("Gridlines: Show", "chart.set", json!({"chart": id, "gridlines": true})),
                 ("Gridlines: None", "chart.set", json!({"chart": id, "gridlines": false})),
+                ("-", "", json!(null)),
+                ("Lines: Drop Lines", "chart.addElement", json!({"chart": id, "element": "dropLines", "on": !lines.drop})),
+                ("Lines: High-Low Lines", "chart.addElement", json!({"chart": id, "element": "highLowLines", "on": !lines.high_low})),
+                ("Lines: Up/Down Bars", "chart.addElement", json!({"chart": id, "element": "upDownBars", "on": !lines.up_down_bars})),
+                ("Lines: Series Lines", "chart.addElement", json!({"chart": id, "element": "seriesLines", "on": !lines.series})),
             ],
         );
     });
@@ -182,6 +192,70 @@ pub(super) fn chart_design(app: &mut SheetApp, ui: &mut Ui) {
     control_keytip(app, ui, &__k, "chart.delete");
     if __k.clicked() {
         act(app, "chart.delete", json!({"chart": id}));
+        app.selected_object = None;
+    }
+}
+
+/// Draws the Picture Format and Shape Format tabs for the selected picture or shape: stacking
+/// order, rotation, the shape's fill and outline, the Selection Pane and Delete.
+pub(super) fn object_format(app: &mut SheetApp, ui: &mut Ui) {
+    let Some(o) = app.selected_object else { return };
+    let kind = o.kind.name();
+    let (id, is_shape) = (o.id, matches!(o.kind, gridcraft_engine::model::ObjKind::Shape));
+    let fwd = big_button(ui, Icon::Plus, "Bring\nForward", "Bring Forward", true);
+    egui::Popup::menu(&fwd).show(|ui| {
+        menu_items(
+            app,
+            ui,
+            &[
+                ("Bring Forward", "arrange.bringForward", json!({"kind": kind, "id": id})),
+                ("Bring to Front", "arrange.bringForward", json!({"kind": kind, "id": id, "toFront": true})),
+            ],
+        );
+    });
+    let back = big_button(ui, Icon::Minus, "Send\nBackward", "Send Backward", true);
+    egui::Popup::menu(&back).show(|ui| {
+        menu_items(
+            app,
+            ui,
+            &[
+                ("Send Backward", "arrange.sendBackward", json!({"kind": kind, "id": id})),
+                ("Send to Back", "arrange.sendBackward", json!({"kind": kind, "id": id, "toBack": true})),
+            ],
+        );
+    });
+    if is_shape {
+        if big_button(ui, Icon::Orientation, "Rotate\n90°", "Rotate 90°", false).clicked() {
+            act(app, "arrange.rotate", json!({"kind": kind, "id": id}));
+        }
+        const COLOURS: [(&str, &str); 8] = [
+            ("Black", "000000"),
+            ("White", "FFFFFF"),
+            ("Red", "C00000"),
+            ("Orange", "ED7D31"),
+            ("Yellow", "FFC000"),
+            ("Green", "70AD47"),
+            ("Blue", "4472C4"),
+            ("Purple", "7030A0"),
+        ];
+        for (label, tip, command, icon) in
+            [("Shape\nFill", "Shape Fill", "chart.shapeFill", Icon::Fill), ("Shape\nOutline", "Shape Outline", "chart.shapeOutline", Icon::Borders)]
+        {
+            let b = big_button(ui, icon, label, tip, true);
+            egui::Popup::menu(&b).show(|ui| {
+                for (name, hex) in COLOURS {
+                    if ui.button(app.ui.language.tr(name)).clicked() {
+                        act(app, command, json!({"kind": "shape", "id": id, "color": hex}));
+                    }
+                }
+            });
+        }
+    }
+    if big_button(ui, Icon::Table, "Selection\nPane", "Selection Pane", false).clicked() {
+        app.open_dialog("selectionPane", json!({}));
+    }
+    if big_button(ui, Icon::Delete, "Delete", "Delete object", false).clicked() {
+        act(app, "object.delete", json!({"kind": kind, "id": id}));
         app.selected_object = None;
     }
 }

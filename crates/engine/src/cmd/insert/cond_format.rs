@@ -285,12 +285,26 @@ fn cf_rule(rule: &Json, cmd: &str) -> Result<CfRule> {
                 Some("middle") => gridcraft_model::DataBarAxis::Midpoint,
                 Some(other) => return Err(bad(cmd, format!("unknown data bar axis `{other}` (none, automatic or middle)"))),
             },
+            ext: gridcraft_model::DataBarExt {
+                border: rule.get("border").and_then(Json::as_bool).unwrap_or(false),
+                border_color: crate::cmd::format::color_param(rule.get("borderColor").filter(|v| !v.is_null())),
+                negative_border_color: crate::cmd::format::color_param(rule.get("negativeBorderColor").filter(|v| !v.is_null())),
+                min_length: bar_length(rule.get("minLength"), cmd)?,
+                max_length: bar_length(rule.get("maxLength"), cmd)?,
+                direction: match rule.get("direction").and_then(Json::as_str) {
+                    None | Some("context") => gridcraft_model::DataBarDirection::Context,
+                    Some("leftToRight") => gridcraft_model::DataBarDirection::LeftToRight,
+                    Some("rightToLeft") => gridcraft_model::DataBarDirection::RightToLeft,
+                    Some(other) => return Err(bad(cmd, format!("unknown data bar direction `{other}` (context, leftToRight or rightToLeft)"))),
+                },
+            },
         }),
         "iconSet" => Ok(CfRule::IconSet {
             set: g("set").unwrap_or_else(|| "3TrafficLights1".into()),
             thresholds: vec![],
             reverse: rule.get("reverse").and_then(Json::as_bool).unwrap_or(false),
             show_value: true,
+            custom: vec![],
         }),
         other => Err(bad(cmd, format!("unknown rule type `{other}`"))),
     }
@@ -305,6 +319,7 @@ pub(super) fn add_cf(s: &mut Session, p: &Json) -> Result<Json> {
     };
     let rule = cf_rule(rule, "home.conditionalFormat")?;
     check_cf_rule("home.conditionalFormat", &rule)?;
+    crate::cmd::refuse_unless_allowed(s, sheet, "Changing conditional formatting", |p| p.format_cells)?;
     edit(s, |cx| {
         let sh = cx.sheet_mut(sheet)?;
         let priority = sh.cond_formats.iter().map(|c| c.priority).max().unwrap_or(0) + 1;
@@ -322,6 +337,7 @@ pub(super) fn clear_cf(s: &mut Session, p: &Json) -> Result<Json> {
     let sheet = target_sheet(s, p)?;
     let whole = bool_param(p, "sheet").unwrap_or(false);
     let ranges = target_ranges(s, p)?;
+    crate::cmd::refuse_unless_allowed(s, sheet, "Changing conditional formatting", |p| p.format_cells)?;
     edit(s, |cx| {
         let sh = cx.sheet_mut(sheet)?;
         if whole {
@@ -362,6 +378,7 @@ pub(super) fn manage_cf(s: &mut Session, p: &Json) -> Result<Json> {
             Some((i, rule))
         }
     };
+    crate::cmd::refuse_unless_allowed(s, sheet, "Changing conditional formatting", |p| p.format_cells)?;
     edit(s, |cx| {
         let sh = cx.sheet_mut(sheet)?;
         // The count is taken again after each step: a delete shortens the list.
@@ -415,4 +432,15 @@ pub(super) fn insert_icon(s: &mut Session, p: &Json) -> Result<Json> {
         cx.sheet_mut(sheet)?.shapes.push(shape);
         Ok(json!({"shape": id}))
     })
+}
+
+/// A data bar's shortest or longest length in percent (0 to 100); `None` when not given.
+fn bar_length(v: Option<&Json>, cmd: &str) -> Result<Option<u8>> {
+    match v {
+        None | Some(Json::Null) => Ok(None),
+        Some(x) => match x.as_f64() {
+            Some(n) if (0.0..=100.0).contains(&n) => Ok(Some(n.round() as u8)),
+            _ => Err(bad(cmd, "a data bar length is a number from 0 to 100")),
+        },
+    }
 }
