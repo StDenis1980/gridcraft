@@ -2,7 +2,7 @@
 //! `CRAFT_I18N_DIR`. They answer for labels GridCraft's own catalogs in this directory lack; a build
 //! without them has GridCraft's own catalogs only.
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use craft_i18n::I18n;
 
@@ -10,13 +10,23 @@ use super::Language;
 
 include!(concat!(env!("OUT_DIR"), "/craft_i18n.rs"));
 
-static CATALOGS: LazyLock<I18n> = LazyLock::new(|| {
-    let (catalogs, problems) = I18n::new(CRAFT_I18N, CRAFT_I18N_OFFERED);
+static CATALOGS: LazyLock<Arc<I18n>> = LazyLock::new(|| {
+    let (catalogs, problems) = I18n::new(crate::tinta_updates::with_words(CRAFT_I18N), CRAFT_I18N_OFFERED);
     for problem in problems {
         log::warn!("craft-i18n: {problem}");
     }
-    catalogs
+    Arc::new(catalogs)
 });
+
+/// The catalogs for the framework's host, whose dialogs (the update ones) look their own words up in them.
+pub(crate) fn catalogs() -> Arc<I18n> {
+    Arc::clone(&CATALOGS)
+}
+
+/// `language` as the framework's host knows it; English when no catalog has it.
+pub(crate) fn host_lang(language: Language) -> craft_i18n::Lang {
+    CATALOGS.from_code(locale(language)).unwrap_or(craft_i18n::Lang::EN)
+}
 
 /// The craft-i18n locale of a language, where it is not GridCraft's own code.
 fn locale(language: Language) -> &'static str {

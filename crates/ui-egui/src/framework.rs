@@ -171,6 +171,8 @@ pub(crate) fn host() -> Arc<Host> {
     Arc::new(
         Host::builder(AppInfo { id: gridcraft_engine::brand::SLUG, name: gridcraft_engine::brand::NAME, version: env!("CARGO_PKG_VERSION") })
             .icon_png(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.gridcraft.png"))
+            .i18n(crate::i18n::shared::catalogs())
+            .lang(craft_i18n::Lang::EN)
             .build(),
     )
 }
@@ -239,6 +241,10 @@ impl SheetApp {
         // GridCraft's rule for every text field, the framework's ones included (the print page's Copies): Escape
         // leaves the field, and only the next Escape reaches the view (it closes File).
         root.escape_leaves_fields = true;
+        let lang = crate::i18n::shared::host_lang(self.ui.language);
+        if self.framework_host.lang() != lang {
+            self.framework_host = Arc::new(self.framework_host.with_lang(lang));
+        }
         FrameInput::new(root).commands(CommandInput::new().overrides(command_overrides())).host(Arc::clone(&self.framework_host))
     }
 

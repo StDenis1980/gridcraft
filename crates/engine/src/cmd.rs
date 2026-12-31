@@ -194,6 +194,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(analysis::specs());
         v.extend(print::specs());
         v.extend(crate::tinta_reports::specs());
+        v.extend(crate::tinta_updates::specs());
         v.extend(quick_analysis::specs());
         v
     })

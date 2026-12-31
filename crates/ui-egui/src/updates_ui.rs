@@ -4,7 +4,7 @@
 //! [`DialogHost`](craft_ui::dialog::DialogHost).
 
 use craft_ui::dialog::DialogResult;
-use craft_update::stack_dialogs::{CheckChoice, UpdateCheckDialog};
+use craft_update::stack_dialogs::{CheckChoice, UpdateCheckDialog, UpdatePromptDialog};
 use craft_update::updater::{Action, Status, Updater};
 
 use crate::SheetApp;
@@ -24,7 +24,14 @@ pub fn update_app() -> &'static craft_update::App {
         }
         // A rebranded build without a GitHub repository has no releases to check: the empty repo
         // makes every check fail, so nothing is ever downloaded from the release's.
-        craft_update::App { name: brand::NAME, repo: brand::github_repo().unwrap_or(""), former_ids: &[], former_names: &[], ..release }
+        craft_update::App {
+            name: brand::NAME,
+            repo: brand::github_repo().unwrap_or(""),
+            former_ids: &[],
+            former_names: &[],
+            developer: brand::PUBLISHER.unwrap_or(release.developer),
+            ..release
+        }
     })
 }
 
@@ -34,11 +41,16 @@ pub(crate) struct Runtime {
     startup: bool,
     /// Help ▸ Check for Updates… was chosen; the next `tick` starts it.
     manual: bool,
+    /// The prompt was on screen since the start.
+    offered: bool,
+    /// See [`crate::tinta_updates::download_only`].
+    download_only: bool,
 }
 
 impl Default for Runtime {
     fn default() -> Self {
-        Self { updater: Updater::new(update_app(), VERSION), startup: false, manual: false }
+        let updater = crate::tinta_updates::with_check(Updater::new(update_app(), VERSION));
+        Self { updater, startup: false, manual: false, offered: false, download_only: false }
     }
 }
 
@@ -55,8 +67,13 @@ pub(crate) fn tick(app: &mut SheetApp, ctx: &egui::Context) {
     let rt = &mut app.updates_rt;
     if std::mem::take(&mut rt.manual) {
         rt.updater.check_now();
-    } else if rt.startup {
-        rt.updater.check_at_start();
+        rt.startup = false;
+    } else if std::mem::take(&mut rt.startup) {
+        if app.session.prefs.tinta_updates.due(craft_update::now()) {
+            rt.updater.check_at_start();
+        } else {
+            rt.updater.read_last_update();
+        }
     }
     rt.updater.tick(ctx);
 }
@@ -87,23 +104,31 @@ pub(crate) fn show(app: &mut SheetApp, ctx: &egui::Context) {
         Some(DialogResult::Ok(CheckChoice::Update)) => {
             app.updates_rt.updater.request_install(clean);
         }
-        Some(DialogResult::Ok(CheckChoice::Download)) => open_url(app, &update_app().releases_url()),
+        Some(DialogResult::Ok(CheckChoice::Download)) => {
+            open_url(app, &crate::tinta_updates::download_url(update_app().releases_url(), app.ui.language.code()));
+        }
         // Closing the dialog dismisses the outcome it showed.
         Some(_) => app.updates_rt.updater.dismiss_status(),
         None => {}
     }
     match app.updates_rt.updater.run(&mut app.framework_dialogs, clean) {
-        Action::OpenUrl(url) => open_url(app, &url),
+        Action::OpenUrl(url) => open_url(app, &crate::tinta_updates::download_url(url, app.ui.language.code())),
         // Quit closes every workbook window. The install helper starts once the app exits.
         Action::Close => app.request_quit(ctx),
         _ => {}
+    }
+    let rt = &mut app.updates_rt;
+    crate::tinta_updates::download_only(&mut app.framework_dialogs, &rt.updater, update_app(), &mut rt.download_only);
+    // Offered now: the next offer by itself comes a day later.
+    if app.framework_dialogs.is_open::<UpdatePromptDialog>() && !std::mem::replace(&mut app.updates_rt.offered, true) {
+        app.session.prefs.tinta_updates.last_offer = craft_update::now();
     }
     let updater = &app.updates_rt.updater;
     let shows = result_window_shows(updater.status(), updater.prompt_open());
     let (status, installing, message) = (updater.status().clone(), updater.is_installing(), updater.status_message());
     let dialogs = &mut app.framework_dialogs;
     if shows && !dialogs.is_open::<UpdateCheckDialog>() {
-        dialogs.open(UpdateCheckDialog::new(VERSION));
+        dialogs.open(crate::tinta_updates::check_dialog());
     } else if !shows && dialogs.is_open::<UpdateCheckDialog>() {
         dialogs.cancel::<UpdateCheckDialog>(ctx);
     }
@@ -128,7 +153,7 @@ mod tests {
     use std::time::Duration;
 
     use craft_ui::dialog::StartupStage;
-    use craft_update::{CheckError, release::Release, stack_dialogs::UpdatePromptDialog};
+    use craft_update::{CheckError, release::Release};
     use egui::accesskit::{Action, ActionRequest, Role};
     use egui::{Event, Modifiers, PointerButton};
     use egui_kittest::kittest::{NodeT as _, Queryable as _};

@@ -116,10 +116,25 @@ fn general_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
         app.run_or_alert("view.formulaBar", json!({"on": formula_bar}));
     }
     crate::tinta_reports_ui::options(app, ui);
+    #[cfg(not(target_arch = "wasm32"))]
+    update_option(app, ui, lang);
     let mut highlight_row = app.ui.highlight_active_row;
     if ui.checkbox(&mut highlight_row, lang.tr("Highlight the active cell's row")).changed() {
         app.run_or_alert("options.highlightActiveRow", json!({"on": highlight_row}));
     }
+}
+
+/// Tinta Office: whether the app looks for a new version when it starts.
+#[cfg(not(target_arch = "wasm32"))]
+fn update_option(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
+    use crate::tinta_updates::{AT_START, NOTE, SECTION, tr};
+    ui.add_space(12.0);
+    ui.label(egui::RichText::new(tr(lang.code(), SECTION)).strong());
+    let mut on = app.session.prefs.tinta_updates.at_start;
+    if ui.checkbox(&mut on, tr(lang.code(), AT_START)).changed() {
+        app.run_or_alert("file.updateCheck", json!({"value": on}));
+    }
+    ui.label(egui::RichText::new(tr(lang.code(), NOTE)).small().weak());
 }
 
 fn editing_page(app: &mut SheetApp, ui: &mut Ui, lang: Language) {
