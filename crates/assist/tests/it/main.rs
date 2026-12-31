@@ -167,7 +167,17 @@ fn listed_commands_exist_and_unlisted_ones_stay_out() {
         assert!(all.contains(id), "{id} is listed but is not a command");
     }
     // What reaches files, the web, scripts, the clipboard or the app is not among them.
-    for id in ["file.saveAs", "data.fromWeb", "insert.picture", "python.set", "edit.paste", "review.protectSheet", "home.addIns", "window.new"] {
+    for id in [
+        "file.saveAs",
+        "data.fromWeb",
+        "insert.picture",
+        "python.set",
+        "edit.paste",
+        "review.protectSheet",
+        "home.addIns",
+        "document.inspect",
+        "window.new",
+    ] {
         assert!(!allowed.contains(&id), "{id} must stay out of the draft");
     }
 }

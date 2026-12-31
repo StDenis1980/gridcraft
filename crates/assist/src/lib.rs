@@ -59,7 +59,6 @@ const ALLOWED_PREFIXES: &[&str] = &[
     "shape.",
     "equation.",
     "history.",
-    "document.",
 ];
 
 /// Single commands of families that are only partly safe: no clipboard (it is the person's),
@@ -152,8 +151,9 @@ const ALLOWED_IDS: &[&str] = &[
     "pageLayout.pageSetup",
 ];
 
-/// Commands of an allowed family that are still kept out.
-const DENIED_IDS: &[&str] = &["home.addIns"];
+/// Commands of an allowed family that are still kept out. `document.inspect` is not allowed
+/// because it returns the open file's path, which can hold the person's name.
+const DENIED_IDS: &[&str] = &["home.addIns", "document.inspect"];
 
 /// Whether a draft may run the command `id`.
 fn is_allowed(id: &str) -> bool {
