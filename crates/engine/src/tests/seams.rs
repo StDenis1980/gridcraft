@@ -1376,6 +1376,10 @@ fn autofill_continues_regional_weekday_and_month_names() {
         ("es-ES", "Lunes", ["Martes", "Miércoles"]),
         ("es-ES", "enero", ["febrero", "marzo"]),
         ("uk-UA", "Січень", ["Лютий", "Березень"]),
+        ("ca-ES", "gener", ["febrer", "març"]),
+        ("ca-ES", "Dilluns", ["Dimarts", "Dimecres"]),
+        ("gl-ES", "xaneiro", ["febreiro", "marzo"]),
+        ("eu-ES", "urtarrila", ["otsaila", "martxoa"]),
         ("en-US", "Monday", ["Tuesday", "Wednesday"]),
     ] {
         let mut s = Session::new();

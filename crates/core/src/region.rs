@@ -216,7 +216,8 @@ static EN_CH: Region = Region {
     currency_format_int: "\"CHF\" #,##0",
 };
 
-static ES_ES: Region = Region {
+/// Spain's number, date and currency conventions, which the other languages of Spain share.
+const SPAIN: Region = Region {
     tag: "es-ES",
     name: "Español (España)",
     lcid: 0x0C0A,
@@ -240,6 +241,47 @@ static ES_ES: Region = Region {
     currency: "€",
     currency_format: "#,##0.00 \"€\"",
     currency_format_int: "#,##0 \"€\"",
+};
+
+static ES_ES: Region = SPAIN;
+
+// Catalan, Galician and Basque write numbers, dates and money as Spain does, with their own month
+// and weekday names. The names are Tinta Office's own wording (not copied from a product) and have
+// not been compared with Excel in these languages.
+static CA_ES: Region = Region {
+    tag: "ca-ES",
+    name: "Català (Espanya)",
+    lcid: 0x0403,
+    long_date: "dddd, d mmmm yyyy",
+    months: ["gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre", "novembre", "desembre"],
+    months_abbr: ["gen", "febr", "març", "abr", "maig", "juny", "jul", "ag", "set", "oct", "nov", "des"],
+    weekdays: ["diumenge", "dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte"],
+    weekdays_abbr: ["dg", "dl", "dt", "dc", "dj", "dv", "ds"],
+    am_pm: ["a. m.", "p. m."],
+    ..SPAIN
+};
+
+static GL_ES: Region = Region {
+    tag: "gl-ES",
+    name: "Galego (España)",
+    lcid: 0x0456,
+    months: ["xaneiro", "febreiro", "marzo", "abril", "maio", "xuño", "xullo", "agosto", "setembro", "outubro", "novembro", "decembro"],
+    months_abbr: ["xan", "feb", "mar", "abr", "mai", "xuñ", "xul", "ago", "set", "out", "nov", "dec"],
+    weekdays: ["domingo", "luns", "martes", "mércores", "xoves", "venres", "sábado"],
+    weekdays_abbr: ["dom", "lun", "mar", "mér", "xov", "ven", "sáb"],
+    ..SPAIN
+};
+
+static EU_ES: Region = Region {
+    tag: "eu-ES",
+    name: "Euskara (Espainia)",
+    lcid: 0x042D,
+    long_date: "yyyy mmmm d, dddd",
+    months: ["urtarrila", "otsaila", "martxoa", "apirila", "maiatza", "ekaina", "uztaila", "abuztua", "iraila", "urria", "azaroa", "abendua"],
+    months_abbr: ["urt", "ots", "mar", "api", "mai", "eka", "uzt", "abu", "ira", "urr", "aza", "abe"],
+    weekdays: ["igandea", "astelehena", "asteartea", "asteazkena", "osteguna", "ostirala", "larunbata"],
+    weekdays_abbr: ["ig", "al", "ar", "az", "og", "ol", "lr"],
+    ..SPAIN
 };
 
 static DE_DE: Region = Region {
@@ -775,9 +817,9 @@ static ZH_TW: Region = Region {
     currency_format_int: "\"NT$\"#,##0",
 };
 
-static ALL: [&Region; 24] = [
-    &EN_US, &EN_GB, &EN_IN, &EN_CH, &ES_ES, &DE_DE, &DE_CH, &FR_FR, &FR_CH, &IT_IT, &IT_CH, &NL_NL, &PT_BR, &PT_PT, &RU_RU, &CS_CZ, &UK_UA, &PL_PL,
-    &RO_RO, &LT_LT, &JA_JP, &KO_KR, &ZH_CN, &ZH_TW,
+static ALL: [&Region; 27] = [
+    &EN_US, &EN_GB, &EN_IN, &EN_CH, &ES_ES, &CA_ES, &GL_ES, &EU_ES, &DE_DE, &DE_CH, &FR_FR, &FR_CH, &IT_IT, &IT_CH, &NL_NL, &PT_BR, &PT_PT, &RU_RU,
+    &CS_CZ, &UK_UA, &PL_PL, &RO_RO, &LT_LT, &JA_JP, &KO_KR, &ZH_CN, &ZH_TW,
 ];
 
 /// Every region, English (United States) first.
@@ -842,8 +884,11 @@ pub fn lookup(tag: &str) -> &'static Region {
             _ if script == "hant" => "zh-TW",
             _ => "zh-CN",
         },
-        // The other languages of Spain write numbers and dates the Spanish way.
-        "es" | "ca" | "gl" | "eu" => "es-ES",
+        "es" => "es-ES",
+        // The other languages of Spain write numbers and dates the Spanish way, with their own names.
+        "ca" => "ca-ES",
+        "gl" => "gl-ES",
+        "eu" => "eu-ES",
         "de" => match country.as_str() {
             "CH" | "LI" => "de-CH",
             _ => "de-DE",
@@ -951,7 +996,7 @@ impl Region {
         let lang = self.tag.split('-').next().unwrap_or("");
         // The letters this language types for a day code (d, dd, ddd, dddd) and a year code (yy, yyyy).
         let (day, year): (&[char], &[char]) = match lang {
-            "es" | "ca" | "gl" | "pt" => (&[], &['a', 'A']),
+            "es" | "ca" | "gl" | "eu" | "pt" => (&[], &['a', 'A']),
             "fr" => (&['j', 'J'], &['a', 'A']),
             "it" => (&['g', 'G'], &['a', 'A']),
             "de" => (&['t', 'T'], &['j', 'J']),
@@ -1054,6 +1099,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_languages_of_spain_share_spains_conventions_with_their_own_names() {
+        let es = lookup("es-ES");
+        for tag in ["ca", "ca-ES-valencia", "gl", "eu"] {
+            let r = lookup(tag);
+            assert_ne!(r.tag, es.tag, "{tag} has a region of its own");
+            // Numbers, dates and money are written as in Spain, so a workbook behaves the same.
+            assert_eq!(
+                (r.decimal, r.group, r.date_order, r.short_date, r.currency_format),
+                (es.decimal, es.group, es.date_order, es.short_date, es.currency_format)
+            );
+            assert_ne!(r.months, es.months, "{tag} names its months");
+            assert_ne!(r.weekdays, es.weekdays, "{tag} names its weekdays");
+        }
+        assert_eq!(lookup("ca").months[2], "març");
+    }
+
+    #[test]
     fn format_codes_typed_in_a_region_become_canonical() {
         let es = lookup("es-ES");
         assert_eq!(es.canonical_format_code("dd/mm/aaaa"), "dd/mm/yyyy");
@@ -1114,9 +1176,9 @@ mod tests {
             ("pl-PL", "pl-PL"),
             ("ro_MD", "ro-RO"),
             ("lt", "lt-LT"),
-            ("ca-ES-valencia", "es-ES"),
-            ("gl_ES.UTF-8", "es-ES"),
-            ("eu", "es-ES"),
+            ("ca-ES-valencia", "ca-ES"),
+            ("gl_ES.UTF-8", "gl-ES"),
+            ("eu", "eu-ES"),
             ("C", "en-US"),
             ("", "en-US"),
             ("xx-YY", "en-US"),
