@@ -1573,6 +1573,14 @@ funzioni"
         }
         "Not applied." => "Non applicato.",
         "This action is not available to the assistant." => "Questa azione non è disponibile per l'assistente.",
+        "{sheet}: new sheet" => "{sheet}: nuovo foglio",
+        "{sheet}: sheet removed" => "{sheet}: foglio rimosso",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet}: {n} cella/e modificata/e ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => "{sheet}: {n} cella/e modificata/e ({range}), {m} ricalcolata/e",
+        "{sheet}: {n} cell(s) recalculated" => "{sheet}: {n} cella/e ricalcolata/e",
+        "{sheet}: charts {from} → {to}" => "{sheet}: grafici {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet}: tabelle {from} → {to}",
+        "Formatting or workbook settings changed" => "Formattazione o impostazioni della cartella modificate",
         _ => return None,
     })
 }

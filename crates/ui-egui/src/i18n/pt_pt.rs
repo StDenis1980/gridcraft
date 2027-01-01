@@ -189,6 +189,14 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         }
         "Not applied." => "Não aplicado.",
         "This action is not available to the assistant." => "Esta ação não está disponível para o assistente.",
+        "{sheet}: new sheet" => "{sheet}: nova folha",
+        "{sheet}: sheet removed" => "{sheet}: folha removida",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet}: {n} célula(s) alterada(s) ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => "{sheet}: {n} célula(s) alterada(s) ({range}), {m} recalculada(s)",
+        "{sheet}: {n} cell(s) recalculated" => "{sheet}: {n} célula(s) recalculada(s)",
+        "{sheet}: charts {from} → {to}" => "{sheet}: gráficos {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet}: tabelas {from} → {to}",
+        "Formatting or workbook settings changed" => "Formatação ou definições do livro alteradas",
         _ => return None,
     })
 }

@@ -1560,6 +1560,14 @@ funkcji"
         }
         "Not applied." => "Nie zastosowano.",
         "This action is not available to the assistant." => "Ta akcja nie jest dostępna dla asystenta.",
+        "{sheet}: new sheet" => "{sheet}: nowy arkusz",
+        "{sheet}: sheet removed" => "{sheet}: arkusz usunięty",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet}: zmieniono komórek: {n} ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => "{sheet}: zmieniono komórek: {n} ({range}), przeliczono: {m}",
+        "{sheet}: {n} cell(s) recalculated" => "{sheet}: przeliczono komórek: {n}",
+        "{sheet}: charts {from} → {to}" => "{sheet}: wykresy {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet}: tabele {from} → {to}",
+        "Formatting or workbook settings changed" => "Zmieniono formatowanie lub ustawienia skoroszytu",
         _ => return None,
     })
 }

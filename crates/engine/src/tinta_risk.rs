@@ -30,7 +30,7 @@ const WRITES_DISK: &[&str] =
     &["file.save", "file.saveAs", "file.exportCsv", "file.exportHtml", "file.exportPdf", "file.print", "review.addToDictionary"];
 
 /// Commands that may reach the network.
-const NETWORK: &[&str] = &["file.errorReports"];
+const NETWORK: &[&str] = &["file.errorReports", "file.updateCheck"];
 
 /// Commands that print (`file.print` hands the PDF to the system's printing).
 const PRINT: &[&str] = &["file.print"];

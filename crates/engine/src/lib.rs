@@ -34,6 +34,7 @@ pub mod tables;
 pub mod tinta_reports;
 pub mod tinta_risk;
 pub mod tinta_templates;
+pub mod tinta_updates;
 pub mod windows;
 
 use std::collections::HashMap;
@@ -558,6 +559,9 @@ pub struct Prefs {
     /// Tinta Office: whether error reports may be sent (`file.errorReports`).
     #[serde(deserialize_with = "tinta_reports::lenient")]
     pub tinta_reports: tinta_reports::ReportsPrefs,
+    /// Tinta Office: whether the app looks for a new version at start (`file.updateCheck`).
+    #[serde(deserialize_with = "tinta_updates::lenient")]
+    pub tinta_updates: tinta_updates::UpdatePrefs,
     /// Formulas › Recently Used: the functions most recently entered in a formula, newest first
     /// (at most [`recent::MAX`]; see [`recent`]). An application list, as in Excel.
     #[serde(deserialize_with = "recent::lenient")]
@@ -619,6 +623,7 @@ impl Default for Prefs {
             region: "auto".into(),
             status_bar: StatusBarStats::default(),
             tinta_reports: tinta_reports::ReportsPrefs::default(),
+            tinta_updates: tinta_updates::UpdatePrefs::default(),
             recent_functions: recent::defaults(),
         }
     }

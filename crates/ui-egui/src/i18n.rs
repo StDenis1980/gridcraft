@@ -30,7 +30,7 @@ mod pt_pt;
 mod pt_pt_functions;
 mod ro;
 mod ru;
-mod shared;
+pub(crate) mod shared;
 mod sr;
 mod tr;
 mod uk;
