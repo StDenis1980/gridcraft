@@ -1554,6 +1554,16 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         }
         "Not applied." => "Neaplicat.",
         "This action is not available to the assistant." => "Această acțiune nu este disponibilă pentru asistent.",
+        "{sheet}: new sheet" => "{sheet}: foaie nouă",
+        "{sheet}: sheet removed" => "{sheet}: foaie eliminată",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet}: {n} celulă/celule modificată/modificate ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => {
+            "{sheet}: {n} celulă/celule modificată/modificate ({range}), {m} recalculată/recalculate"
+        }
+        "{sheet}: {n} cell(s) recalculated" => "{sheet}: {n} celulă/celule recalculată/recalculate",
+        "{sheet}: charts {from} → {to}" => "{sheet}: diagrame {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet}: tabele {from} → {to}",
+        "Formatting or workbook settings changed" => "Formatarea sau setările registrului au fost modificate",
         _ => return None,
     })
 }

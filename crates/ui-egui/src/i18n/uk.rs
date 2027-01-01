@@ -1360,6 +1360,14 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         }
         "Not applied." => "Не застосовано.",
         "This action is not available to the assistant." => "Ця дія недоступна для помічника.",
+        "{sheet}: new sheet" => "{sheet}: новий аркуш",
+        "{sheet}: sheet removed" => "{sheet}: аркуш видалено",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet}: змінено клітинок: {n} ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => "{sheet}: змінено клітинок: {n} ({range}), перераховано: {m}",
+        "{sheet}: {n} cell(s) recalculated" => "{sheet}: перераховано клітинок: {n}",
+        "{sheet}: charts {from} → {to}" => "{sheet}: діаграми {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet}: таблиці {from} → {to}",
+        "Formatting or workbook settings changed" => "Змінено форматування або параметри книги",
         _ => return None,
     })
 }

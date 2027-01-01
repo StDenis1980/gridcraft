@@ -1559,6 +1559,14 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         }
         "Not applied." => "Ez da aplikatu.",
         "This action is not available to the assistant." => "Ekintza hau ez dago laguntzailearentzat erabilgarri.",
+        "{sheet}: new sheet" => "{sheet}: orri berria",
+        "{sheet}: sheet removed" => "{sheet}: orria ezabatu da",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet}: {n} gelaxka aldatu da ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => "{sheet}: {n} gelaxka aldatu da ({range}), {m} birkalkulatu da",
+        "{sheet}: {n} cell(s) recalculated" => "{sheet}: {n} gelaxka birkalkulatu da",
+        "{sheet}: charts {from} → {to}" => "{sheet}: grafikoak {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet}: taulak {from} → {to}",
+        "Formatting or workbook settings changed" => "Formatua edo lan-liburuaren ezarpenak aldatu dira",
         _ => return None,
     })
 }

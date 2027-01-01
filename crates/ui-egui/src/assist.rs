@@ -181,7 +181,15 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
                 }
             }
             let (status, proposal) = match app.assist.driver.as_ref() {
-                Some(d) => (d.status().cloned(), d.proposal().map(|(r, c)| (r.to_string(), c.to_vec()))),
+                Some(d) => (
+                    d.status().cloned(),
+                    d.proposal().map(|(r, c)| {
+                        (
+                            r.to_string(),
+                            c.iter().map(|c| Change { summary: change_text(lang, &c.summary), location: c.location.clone() }).collect::<Vec<_>>(),
+                        )
+                    }),
+                ),
                 None => (None, None),
             };
             let view = PanelView {
@@ -322,5 +330,84 @@ pub fn options_section(app: &mut SheetApp, ui: &mut egui::Ui) {
     };
     if changed {
         ui_state.save();
+    }
+}
+
+/// The proposal's change descriptions are made in the engine in English, in a few fixed shapes
+/// (`draft::diff`). This puts one in the interface language: the shape is the catalog key, the
+/// sheet name, counts and ranges are filled in. An unknown shape is shown as it came.
+fn change_text(lang: i18n::Language, summary: &str) -> String {
+    let fill = |key: &str, args: &[(&str, &str)]| {
+        let mut out = lang.tr(key).to_string();
+        for (name, value) in args {
+            out = out.replace(name, value);
+        }
+        out
+    };
+    if summary == "Formatting or workbook settings changed" {
+        return lang.tr(summary).to_string();
+    }
+    // Sheet names cannot hold a colon, so the first ": " ends the name.
+    let Some((sheet, rest)) = summary.split_once(": ") else { return summary.to_string() };
+    let with = |key: &str, extra: &[(&str, &str)]| {
+        let mut args = vec![("{sheet}", sheet)];
+        args.extend_from_slice(extra);
+        fill(key, &args)
+    };
+    match rest {
+        "new sheet" => return with("{sheet}: new sheet", &[]),
+        "sheet removed" => return with("{sheet}: sheet removed", &[]),
+        _ => {}
+    }
+    for (word, key) in [("charts ", "{sheet}: charts {from} → {to}"), ("tables ", "{sheet}: tables {from} → {to}")] {
+        if let Some((from, to)) = rest.strip_prefix(word).and_then(|r| r.split_once(" → ")) {
+            return with(key, &[("{from}", from), ("{to}", to)]);
+        }
+    }
+    if let Some(n) = rest.strip_suffix(" cell(s) recalculated") {
+        return with("{sheet}: {n} cell(s) recalculated", &[("{n}", n)]);
+    }
+    if let Some((n, tail)) = rest.split_once(" cell(s) changed (")
+        && let Some((range, after)) = tail.split_once(')')
+    {
+        return match after.strip_prefix(", ").and_then(|a| a.strip_suffix(" recalculated")) {
+            Some(m) => with("{sheet}: {n} cell(s) changed ({range}), {m} recalculated", &[("{n}", n), ("{range}", range), ("{m}", m)]),
+            None => with("{sheet}: {n} cell(s) changed ({range})", &[("{n}", n), ("{range}", range)]),
+        };
+    }
+    summary.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::change_text;
+    use crate::i18n::Language;
+
+    #[test]
+    fn a_change_description_keeps_its_facts_in_every_shape_and_language() {
+        let shapes = [
+            "Sales: new sheet",
+            "Sales: sheet removed",
+            "Sales: 4 cell(s) changed (D1:D4)",
+            "Sales: 4 cell(s) changed (D1:D4), 3 recalculated",
+            "Sales: 3 cell(s) recalculated",
+            "Sales: charts 1 → 2",
+            "Sales: tables 0 → 1",
+        ];
+        for lang in [Language::En, Language::Es, Language::Uk, Language::De] {
+            for shape in shapes {
+                let text = change_text(lang, shape);
+                assert!(text.contains("Sales"), "{lang:?}: {text}");
+                assert!(!text.contains('{'), "{lang:?}: a placeholder is left in {text}");
+                for digit in shape.chars().filter(char::is_ascii_digit) {
+                    assert!(text.contains(digit), "{lang:?}: {digit} lost from {text}");
+                }
+            }
+        }
+        // An English description passes through; another language changes it.
+        assert_eq!(change_text(Language::En, shapes[2]), shapes[2]);
+        assert_ne!(change_text(Language::Es, shapes[2]), shapes[2]);
+        // A shape this code does not know is shown as it came.
+        assert_eq!(change_text(Language::Es, "Something else"), "Something else");
     }
 }

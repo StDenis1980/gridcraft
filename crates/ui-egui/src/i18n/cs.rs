@@ -1547,6 +1547,14 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         }
         "Not applied." => "Nepoužito.",
         "This action is not available to the assistant." => "Tato akce není pro asistenta dostupná.",
+        "{sheet}: new sheet" => "{sheet}: nový list",
+        "{sheet}: sheet removed" => "{sheet}: list odebrán",
+        "{sheet}: {n} cell(s) changed ({range})" => "{sheet}: změněno buněk: {n} ({range})",
+        "{sheet}: {n} cell(s) changed ({range}), {m} recalculated" => "{sheet}: změněno buněk: {n} ({range}), přepočteno: {m}",
+        "{sheet}: {n} cell(s) recalculated" => "{sheet}: přepočteno buněk: {n}",
+        "{sheet}: charts {from} → {to}" => "{sheet}: grafy {from} → {to}",
+        "{sheet}: tables {from} → {to}" => "{sheet}: tabulky {from} → {to}",
+        "Formatting or workbook settings changed" => "Změněno formátování nebo nastavení sešitu",
         _ => return None,
     })
 }
