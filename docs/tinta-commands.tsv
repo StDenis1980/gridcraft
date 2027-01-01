@@ -131,6 +131,7 @@ file.properties	changes_document,reads_document
 file.save	reads_document,writes_disk
 file.saveAs	reads_document,writes_disk
 file.saveBytes	reads_document
+file.updateCheck	network,reads_document
 formulas.autoSum	changes_document,reads_document
 formulas.calculateNow	reads_document
 formulas.calculateSheet	reads_document

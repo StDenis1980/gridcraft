@@ -177,6 +177,7 @@ mod tests {
             "recentFunctions",
             "sheetsInNewWorkbook",
             "statusBar",
+            "tintaUpdates",
             "userDictionary",
         ];
         assert_eq!(keys(&bundle, "ui"), reviewed_ui);
