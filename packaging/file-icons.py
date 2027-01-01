@@ -31,7 +31,7 @@ TYPES = {
     "pdf": [("pdf", "")],
     "texto": [("docx", ""), ("doc", ""), ("docm", "M"), ("dotx", "T"), ("dotm", "TM"), ("dot", "T"),
               ("odt", ""), ("rtf", ""), ("md", ""), ("txt", "")],
-    "calculo": [("xlsx", ""), ("xlsm", "M"), ("xlsb", ""), ("ods", ""), ("csv", ""), ("tsv", "")],
+    "calculo": [("xlsx", ""), ("xlsm", "M"), ("xlsb", ""), ("ods", ""), ("csv", ""), ("tsv", ""), ("xls", ""), ("xltx", "T"), ("xltm", "TM"), ("xlt", "T")],
     "presenta": [("pptx", ""), ("ppt", ""), ("potx", "T"), ("pot", "T"), ("ppsx", "S"), ("pps", "S"), ("deckcraft", "")],
     "correo": [("eml", ""), ("msg", ""), ("pst", ""), ("ics", ""), ("vcf", "")],
 }

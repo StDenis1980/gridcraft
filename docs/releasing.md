@@ -14,7 +14,7 @@ This process was copied from DesignCraft and renamed. User-facing names say
 | Display name `GridCraft`, binaries `gridcraft` + `gridcraft-cli` | every script and workflow |
 | Bundle / app id `ai.storyteller.gridcraft` | `packaging/macos/Info.plist.in`, `packaging/linux/*`, flatpak manifest |
 | WiX UpgradeCode `A4DB7C0E-D798-49C7-B32D-B7550BF1AF26` (fixed forever; Tinta Office's Tinta Calculo, upstream GridCraft's is `5511327B-F305-41BE-92D0-EB84944E7C4D`) | `packaging/windows/gridcraft.wxs` |
-| File types `.xlsx` `.xlsm` `.xlsb` `.ods` `.csv` `.tsv` | Info.plist (`CFBundleDocumentTypes`), WiX (ProgIds/OpenWithProgids), `.desktop` `MimeType=`, `ai.storyteller.gridcraft.mime.xml`, metainfo |
+| File types `.xlsx` `.xlsm` `.xlsb` `.xls` `.xltx` `.xltm` `.xlt` `.ods` `.csv` `.tsv` | Info.plist (`CFBundleDocumentTypes`), WiX (ProgIds/OpenWithProgids), `.desktop` `MimeType=`, `ai.storyteller.gridcraft.mime.xml`, metainfo |
 | Web app dir `apps/gridcraft-web` | `packaging/web/package.sh` |
 | App colour `#1f9d55` (ink `#147a40`), **proposed** | `assets/app-icon/README.md`, metainfo `<branding>` |
 
@@ -94,9 +94,9 @@ For macOS, `<arch>` is `aarch64` for Apple silicon, `x86_64` for Intel, or `univ
 
 - `Info.plist` comes from `Info.plist.in`: bundle id `ai.storyteller.gridcraft`,
   `LSMinimumSystemVersion` 11.0, `NSHighResolutionCapable`, category productivity, and
-  `CFBundleDocumentTypes` for `.xlsx`, `.xlsm`, `.xlsb`, `.ods`, `.csv` and `.tsv` with rank
+  `CFBundleDocumentTypes` for `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.xltx`, `.xltm`, `.xlt`, `.ods`, `.csv` and `.tsv` with rank
   **Alternate**, so GridCraft is offered in *Open With* without taking over Numbers' (or another
-  app's) defaults. `.xlsm` and `.xlsb` get imported UTIs in case macOS doesn't know them.
+  app's) defaults. `.xlsm`, `.xlsb`, `.xltx` and `.xltm` get imported UTIs in case macOS doesn't know them.
 - **Signing** goes inside-out with the hardened runtime and a secure timestamp; no `--deep` on
   the final signature; `entitlements.plist` is deliberately empty.
 - **Notarization:** the app is zipped and sent with `xcrun notarytool submit --wait`, then
